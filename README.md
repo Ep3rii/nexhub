@@ -1,30 +1,60 @@
 # Modelo Intranet
 
-Intranet auto-hospedada com painel administrativo e construtor visual de páginas, substituta do
-site WordPress legado. Roda com **Node.js 26** e **SQLite embutido** (`node:sqlite`), sem
-dependências nativas, no Windows e no Linux a partir do mesmo pacote.
+[![CI](https://github.com/Ep3rii/modelo-intranet/actions/workflows/ci.yml/badge.svg)](https://github.com/Ep3rii/modelo-intranet/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/badge/release-0.1.0--alpha.1-orange)](https://github.com/Ep3rii/modelo-intranet/releases)
 
-> Estado: em desenvolvimento. Especificação 001 (Fundação): instalação, serviço, HTTPS, login do
-> painel, faixas de IP, parâmetros de segurança, usuários, perfis com matriz de permissões e áreas
-> prontos; backup, auditoria pelo painel e site público vêm nas próximas etapas.
-> Detalhes em [specs/001-platform-foundation/](specs/001-platform-foundation/).
+Intranet auto-hospedada com painel administrativo e construtor visual de páginas. Substitui o site
+WordPress legado.
 
-## Instalar (pacote)
+- Roda com **Node.js 26** e **SQLite embutido** (`node:sqlite`).
+- Não tem dependências nativas.
+- O mesmo pacote serve para Windows e Linux; Docker é opcional.
 
-1. Instale o Node.js 26 LTS para todos os usuários.
-2. Extraia `modelo-intranet-<versão>.zip` fora de pastas de perfil: `C:\ModeloIntranet` no
-   Windows (a conta do serviço não lê `C:\Users\...`), `/opt/modelo-intranet` no Linux.
+> **Estado: alfa.** A versão `0.1.0-alpha.1` serve para testar em ambiente controlado, não para
+> produção. O backup pelo painel (US4) ainda não está pronto, e o caminho de atualização entre
+> versões vem junto com ele.
+
+## O que já faz
+
+| Área                           | Pronto                                                                                                                                                      |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Instalação (US1)               | Assistente `setup.mjs` e modo não interativo; serviço do Windows (WinSW, LocalService) ou systemd; HTTPS nativo (PFX/PEM); `doctor`; imagem Docker opcional |
+| Acesso ao painel (US2)         | Login com bloqueio por conta e IP; troca de senha obrigatória e voluntária; faixas de IP para o painel; parâmetros de segurança; recuperação local          |
+| Usuários, perfis e áreas (US3) | Contas com senha temporária; perfis com matriz recurso × ação (Nenhum/Próprios/Todos) e restrição por área; delegação limitada ao que quem edita já tem     |
+| Painel                         | Interface em pt-BR, acessível (WCAG 2.1 AA) e com menu conforme as permissões de cada pessoa                                                                |
+
+Próximas etapas da especificação 001: backup e restauração pelo painel (US4), auditoria no painel
+(US5), site público mínimo com PWA (US6). Veja o [roteiro](#roteiro).
+
+## Requisitos
+
+- **Node.js 26 LTS** instalado para todos os usuários.
+- Windows Server 2019+ ou Linux com systemd (x64 ou arm64). Docker é alternativa às duas.
+- Uma porta livre. HTTPS precisa de um certificado (PFX ou PEM) ou de um proxy na frente.
+
+## Instalar
+
+1. Baixe `modelo-intranet-<versão>.zip` nas [releases](https://github.com/Ep3rii/modelo-intranet/releases).
+   Confira o arquivo com o `.sha256` publicado junto.
+2. Extraia fora de pastas de perfil:
+   - Windows: `C:\ModeloIntranet` (a conta do serviço não lê `C:\Users\...`);
+   - Linux: `/opt/modelo-intranet`.
 3. Na pasta extraída, como **Administrador** (Windows) ou **root** (Linux):
 
    ```sh
    node setup.mjs
    ```
 
-O assistente pergunta nome do site, porta, transporte (HTTPS com certificado próprio, atrás de
-proxy, ou HTTP só para testes), endereço público, administrador e **senha de backup** (guarde-a:
-sem ela nenhum backup pode ser restaurado). Ele registra o serviço com início automático e
-reinício em falha: WinSW com a conta LocalService no Windows, systemd com usuário dedicado no
-Linux.
+O assistente pergunta:
+
+- o nome do site e a porta;
+- o transporte: HTTPS com certificado próprio, atrás de proxy, ou HTTP só para testes;
+- o endereço público;
+- o administrador;
+- a **senha de backup**. Guarde-a: sem ela nenhum backup pode ser restaurado.
+
+Depois, ele registra o serviço com início automático e reinício em caso de falha. O painel fica em
+`<endereço>/#/admin`.
 
 | Comando                                                          | Para quê                                                                     |
 | ---------------------------------------------------------------- | ---------------------------------------------------------------------------- |
@@ -35,23 +65,82 @@ Linux.
 | `node setup.mjs reset-ip-ranges`                                 | Recuperação: volta as faixas de acesso ao painel às redes privadas           |
 | `node setup.mjs reset-admin-password --user=...`                 | Recuperação: senha temporária para um administrador (troca no próximo login) |
 
-Modo não interativo e demais opções: [quickstart](specs/001-platform-foundation/quickstart.md) e
-[contracts/cli.md](specs/001-platform-foundation/contracts/cli.md). Docker (opcional):
-[deploy/docker/README.md](deploy/docker/README.md).
+Mais detalhes:
+
+- Modo não interativo e demais opções: [quickstart](specs/001-platform-foundation/quickstart.md) e
+  [contracts/cli.md](specs/001-platform-foundation/contracts/cli.md).
+- Docker: [deploy/docker/README.md](deploy/docker/README.md).
+
+### Primeiros passos no painel
+
+1. Entre com o administrador criado na instalação.
+2. Em **Configurações**, revise:
+   - as faixas de IP que podem abrir o painel;
+   - os parâmetros de senha e de bloqueio.
+3. Em **Áreas**, cadastre os setores (ex.: RH, Comunicação).
+4. Em **Perfis e permissões**, crie os perfis e marque na matriz o que cada um pode fazer.
+5. Em **Usuários**, cadastre as pessoas. Cada uma troca a senha no primeiro acesso.
 
 ## Desenvolver
 
 ```sh
 npm ci
+npx playwright install chromium   # só na primeira vez, para os testes no navegador
 npm run dev       # servidor (8020) + Vite (5173); na 1ª vez imprime a senha do admin de dev
-npm run check     # tipos + Biome + testes
+npm run check     # tipos + Biome + testes (Vitest)
 npm run build && npm run test:e2e   # painel no navegador contra o build instalado (Playwright)
 npm run test:a11y                   # axe (WCAG 2.1 A/AA) e teclado nas telas do painel
 npm run package   # release/modelo-intranet-<versão>.zip
 ```
 
-Na primeira vez, `npx playwright install chromium` baixa o navegador dos testes.
+| Pasta             | Conteúdo                                                                                     |
+| ----------------- | -------------------------------------------------------------------------------------------- |
+| `apps/server`     | API (Hono + Zod), núcleo (módulos, migrações, sessão, CSRF, auditoria, jobs) e módulos       |
+| `apps/web`        | Painel e site (React + Vite + Tailwind, componentes Radix)                                   |
+| `packages/shared` | Esquemas Zod e tipos compartilhados entre servidor e navegador                               |
+| `scripts`         | `setup.mjs` (instalação, serviço, doctor, recuperação), empacotamento e verificações         |
+| `deploy`          | Arquivos de serviço do Windows e do Linux e a imagem Docker                                  |
+| `specs`           | Especificações no fluxo [spec-kit](https://github.com/github/spec-kit): spec, plano, tarefas |
 
-O fluxo de trabalho segue o spec-kit (`specs/`, `.specify/`). A CI roda `check` no Ubuntu e no
-Windows, os testes E2E e de acessibilidade, gera o pacote e testa a instalação dele (inclusive
-como serviço do Windows e em Docker).
+O trabalho segue o spec-kit: cada etapa tem especificação, plano e tarefas em `specs/`, e a
+constituição do projeto fica em `.specify/memory/constitution.md`.
+
+O CI roda nos pushes e PRs:
+
+- `check` no Ubuntu e no Windows;
+- os testes E2E e de acessibilidade;
+- o pacote e a instalação dele, inclusive como serviço do Windows e em Docker.
+
+Para contribuir, siga o modelo de PR do repositório.
+
+## Releases
+
+1. Atualize a versão: `npm version <versão> --no-git-tag-version --workspaces --include-workspace-root`.
+2. Mova as notas de "Não lançado" para a seção da versão no [CHANGELOG](CHANGELOG.md).
+3. Faça o commit, crie a tag `v<versão>` e envie a tag.
+
+O workflow [release.yml](.github/workflows/release.yml) então:
+
+1. roda o CI inteiro;
+2. confere que a tag bate com o `package.json` e com o CHANGELOG;
+3. publica o zip e o `.sha256`.
+
+Versões com sufixo (`-alpha`, `-beta`, `-rc`) saem como pré-release.
+
+## Roteiro
+
+| Spec | Conteúdo                                                                                    | Situação        |
+| ---- | ------------------------------------------------------------------------------------------- | --------------- |
+| 001  | Fundação: instalação, serviço, login, usuários e perfis, backup, auditoria, site mínimo/PWA | US1–US3 prontas |
+| 002  | Construtor visual (Puck) e site público com várias páginas, menu e cabeçalho/rodapé         | Planejada       |
+| 003  | Notícias (grade e destaque)                                                                 | Planejada       |
+| 004  | Aniversariantes e datas comemorativas                                                       | Planejada       |
+| 005  | Biblioteca de mídia e tutoriais                                                             | Planejada       |
+
+## Segurança e licença
+
+Para reportar uma vulnerabilidade, veja o [SECURITY.md](SECURITY.md). O histórico de versões
+está no [CHANGELOG.md](CHANGELOG.md).
+
+Software proprietário, todos os direitos reservados; o uso depende de autorização dos mantenedores.
+As licenças dos componentes de terceiros vão no pacote, em `dist/THIRD-PARTY-LICENSES.txt`.

@@ -1,0 +1,31 @@
+name: Sugestão
+description: Uma melhoria ou funcionalidade nova.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Que problema isso resolve
+      description: Quem precisa, em que situação e como faz hoje.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: O que você propõe
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Parte do sistema
+      options:
+        - Instalação e serviço
+        - Login e segurança
+        - Usuários, perfis e áreas
+        - Backup
+        - Construtor visual / site público
+        - Notícias
+        - Aniversariantes e datas
+        - Mídia e tutoriais
+        - Outra

@@ -1,0 +1,49 @@
+name: Problema
+description: Algo não funciona como deveria.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Falha de segurança? **Não use este formulário**: veja o [SECURITY.md](../blob/main/SECURITY.md).
+  - type: textarea
+    id: what
+    attributes:
+      label: O que aconteceu
+      description: O que você fez, o que esperava e o que viu.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Como reproduzir
+      placeholder: |
+        1. Entrar no painel como ...
+        2. Abrir ...
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versão
+      placeholder: "0.1.0-alpha.1"
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Onde roda
+      options:
+        - Windows (serviço)
+        - Linux (systemd)
+        - Docker
+        - Desenvolvimento (npm run dev)
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs e saída do doctor
+      description: "`node setup.mjs doctor` e trechos de `data/logs`. Tire senhas, cookies, chaves e dados pessoais."
+      render: text
