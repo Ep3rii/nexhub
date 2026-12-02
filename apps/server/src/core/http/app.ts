@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
-import { secureHeaders } from "hono/secure-headers";
+import { NONCE, secureHeaders } from "hono/secure-headers";
 import { ZodError } from "zod";
 import { DbClosedError } from "../db/connection.ts";
 import { maintenanceMiddleware } from "../maintenance/index.ts";
@@ -51,14 +51,16 @@ export function buildApp(core: Core, opts: BuildAppOptions = {}): Hono<AppEnv> {
     await next();
   });
 
-  // 2. cabeçalhos de segurança (CSP de contracts/api.md; HSTS só em requisição segura)
+  // 2. cabeçalhos de segurança (CSP de contracts/api.md; HSTS só em requisição segura).
+  //    `style-src` aceita, além de 'self', só o nonce aleatório desta resposta: a Radix injeta
+  //    `<style>` com ele (o index.html o recebe em static.ts). Nada de 'unsafe-inline'.
   app.use(
     "*",
     secureHeaders({
       contentSecurityPolicy: {
         defaultSrc: ["'self'"],
         imgSrc: ["'self'", "data:", "blob:"],
-        styleSrc: ["'self'"],
+        styleSrc: ["'self'", NONCE],
         scriptSrc: ["'self'"],
         connectSrc: ["'self'"],
         frameAncestors: ["'none'"],

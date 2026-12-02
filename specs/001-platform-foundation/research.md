@@ -133,6 +133,13 @@ Pesquisa de 2026-12-02. Cada item: Decisão / Justificativa / Alternativas.
   (diálogo, menu, abas), e os ícones vêm do `lucide-react`.
 - **Justificativa**: alinhado ao modelo de referência. O roteador próprio evita uma dependência
   para só 2 áreas de rotas. A Radix resolve foco e ARIA (Constituição VII).
+- **CSP e Radix (decidido na Phase 2)**: Dialog e Select da Radix injetam `<style>` em tempo de
+  execução (`react-remove-scroll` e a lista do Select). Para manter `style-src` sem
+  `'unsafe-inline'`, o servidor gera um nonce por resposta, o injeta no `index.html` e o
+  frontend o repassa à Radix (contracts/api.md, cabeçalhos). Alternativas avaliadas: elementos
+  nativos `<dialog>`/`<select>` (0 KB, mas lista sem estilo uniforme) e `'unsafe-inline'`
+  (enfraquece a proteção contra estilos injetados em conteúdo publicado). Custo medido: +≈24 KB
+  gzip no chunk do painel.
 - **Alternativas**: React Router ou TanStack Router (mais do que o necessário nesta fase,
   podem ser reconsiderados na 002); shadcn/ui (gera código copiado, bom candidato para a
   base visual).

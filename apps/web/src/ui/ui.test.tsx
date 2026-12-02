@@ -49,17 +49,37 @@ describe("campos", () => {
     expect(toggle.getAttribute("aria-label")).toBe("Ocultar senha");
   });
 
-  it("Select nativo com opção vazia", () => {
+  it("Select (Radix) liga o rótulo ao combobox e mostra o placeholder", () => {
     const el = render(
       <Select
         label="Perfil"
+        id="role"
         placeholder="Selecione…"
+        error="Obrigatório"
         options={[{ value: "1", label: "Editor" }]}
-        defaultValue=""
       />,
     );
-    const options = [...el.querySelectorAll("option")].map((o) => o.textContent);
-    expect(options).toEqual(["Selecione…", "Editor"]);
+    const trigger = q<HTMLButtonElement>(el, "#role");
+    expect(q<HTMLLabelElement>(el, "label").htmlFor).toBe("role");
+    expect(trigger.getAttribute("role")).toBe("combobox");
+    expect(trigger.getAttribute("aria-invalid")).toBe("true");
+    expect(trigger.getAttribute("aria-describedby")).toBe("role-error");
+    expect(trigger.textContent).toContain("Selecione…");
+  });
+
+  it("Select mostra o rótulo da opção escolhida", () => {
+    const el = render(
+      <Select
+        label="Perfil"
+        id="role"
+        value="2"
+        options={[
+          { value: "1", label: "Editor" },
+          { value: "2", label: "Autor" },
+        ]}
+      />,
+    );
+    expect(q(el, "#role").textContent).toContain("Autor");
   });
 });
 
@@ -142,18 +162,38 @@ describe("Alert e FormErrors", () => {
 });
 
 describe("Dialog", () => {
-  it("abre com título ligado por aria-labelledby e fecha pelo botão", () => {
+  it("abre em portal com título ligado por aria-labelledby e fecha pelo botão", () => {
     const onClose = vi.fn();
-    const el = render(
-      <Dialog open onClose={onClose} title="Excluir usuário" description="Esta ação não pode ser desfeita.">
+    render(
+      <Dialog open onClose={onClose} title="Editar usuário" description="Altere os dados.">
         corpo
       </Dialog>,
     );
-    const dialog = q<HTMLDialogElement>(el, "dialog");
-    expect(dialog.hasAttribute("open")).toBe(true);
+    const dialog = q<HTMLElement>(document.body, "[role=dialog]");
     const labelledBy = dialog.getAttribute("aria-labelledby") ?? "";
-    expect(document.getElementById(labelledBy)?.textContent).toBe("Excluir usuário");
-    act(() => q<HTMLButtonElement>(el, "button[aria-label=Fechar]").click());
+    expect(document.getElementById(labelledBy)?.textContent).toBe("Editar usuário");
+    const describedBy = dialog.getAttribute("aria-describedby") ?? "";
+    expect(document.getElementById(describedBy)?.textContent).toBe("Altere os dados.");
+    act(() => q<HTMLButtonElement>(dialog, "button[aria-label=Fechar]").click());
     expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("confirmação destrutiva usa alertdialog", () => {
+    render(
+      <Dialog
+        open
+        onClose={() => {}}
+        role="alertdialog"
+        title="Excluir usuário?"
+        footer={<Button>Excluir</Button>}
+      />,
+    );
+    const dialog = q<HTMLElement>(document.body, "[role=alertdialog]");
+    expect(dialog.textContent).toContain("Excluir usuário?");
+  });
+
+  it("fechado não renderiza nada", () => {
+    render(<Dialog open={false} onClose={() => {}} title="X" />);
+    expect(document.body.querySelector("[role=dialog]")).toBeNull();
   });
 });

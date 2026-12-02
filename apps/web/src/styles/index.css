@@ -10,10 +10,6 @@
   outline-offset: 2px;
 }
 
-dialog::backdrop {
-  background: rgb(15 23 42 / 0.55);
-}
-
 /* Quem pede menos movimento não vê animações (WCAG 2.3.3); !important é necessário para
    vencer as utilidades do Tailwind. */
 @media (prefers-reduced-motion: reduce) {

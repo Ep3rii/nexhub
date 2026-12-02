@@ -4,6 +4,8 @@ import { defineConfig } from "vite";
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  // Marcador trocado pelo servidor a cada resposta pelo nonce da CSP (core/http/static.ts).
+  html: { cspNonce: "__MI_CSP_NONCE__" },
   server: {
     port: 5173,
     strictPort: true,

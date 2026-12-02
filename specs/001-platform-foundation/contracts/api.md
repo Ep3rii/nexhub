@@ -114,9 +114,15 @@ Não há `POST/PATCH/DELETE` (FR-031).
 
 ## Cabeçalhos de segurança (FR-051) em todas as respostas
 
-`Content-Security-Policy: default-src 'self'; img-src 'self' data: blob:; style-src 'self';
-script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action
+`Content-Security-Policy: default-src 'self'; img-src 'self' data: blob:; style-src 'self'
+'nonce-<aleatório por resposta>'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action
 'self'`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`,
 `Cross-Origin-Opener-Policy: same-origin`, `Permissions-Policy: camera=(), microphone=(),
 geolocation=()`, `Strict-Transport-Security` (só em HTTPS), `Cache-Control: no-store` em
 `/api/*`.
+
+O nonce de `style-src` é novo a cada resposta e é o único jeito de um `<style>` em linha ser
+aceito (nunca `'unsafe-inline'`). O `index.html` (servido em `/` e `/index.html` com
+`Cache-Control: no-store`) recebe o mesmo nonce no lugar do marcador `__MI_CSP_NONCE__` gravado
+pelo build (`html.cspNonce` do Vite); o frontend o entrega à Radix (`get-nonce` e
+`Select.Viewport nonce`), que injeta `<style>` ao abrir diálogos e listas.

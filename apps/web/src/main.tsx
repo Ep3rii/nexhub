@@ -1,5 +1,6 @@
 import { lazy, StrictMode, Suspense } from "react";
 import { createRoot } from "react-dom/client";
+import { initCspNonce } from "./csp.ts";
 import { PublicApp } from "./public/index.tsx";
 import { isAdminPath, useHashPath } from "./router/index.ts";
 import "./styles/index.css";
@@ -29,6 +30,7 @@ export function App() {
 
 const container = document.getElementById("root");
 if (container) {
+  initCspNonce();
   createRoot(container).render(
     <StrictMode>
       <App />
