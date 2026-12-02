@@ -1,12 +1,3 @@
-<!--
-Sync Impact Report
-- Version change: 1.0.0 → 1.0.1 (PATCH: atualização de versão do runtime; nenhum princípio mudou)
-- Modificado: II. Instalação Mínima e Portável e Restrições Técnicas — "Node.js 24 LTS" →
-  "Node.js 26 LTS" (LTS ativo desde 2026-10-28), por decisão do responsável em 2026-12-02
-- Seções adicionadas/removidas: nenhuma
-- Templates: sem alteração (lidos em tempo de execução)
-- TODOs adiados: nenhum
--->
 # Modelo Intranet Constitution
 
 ## Core Principles

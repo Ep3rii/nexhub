@@ -41,3 +41,4 @@ Na primeira execução de `dev`, um `.env.development` é criado com `MI_TRANSPO
 | 15 | Isolamento do painel (FR-061) | `npm run test -- bundle` | Nenhum chunk público referencia código de `src/admin` |
 | 16 | Acessibilidade (SC-009) | `npm run test:a11y` (axe nas telas desta fase) | Zero violações WCAG 2.2 AA |
 | 17 | Docker (opcional) | `docker compose up` | Mesmo comportamento do cenário 1 com volume `/data` |
+| 18 | PWA do site público (Constituição VII) | Abrir `#/` no Chrome/Edge → "Instalar app"; abrir o app instalado; DevTools → Application → Cache Storage | App instala e abre o site; o cache contém só o shell público, sem `/api/*` nem arquivos do painel |

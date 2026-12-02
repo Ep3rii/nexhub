@@ -144,7 +144,7 @@ confirmar que o usuário voltou.
 1. **Given** um horário configurado, **When** chega o horário, **Then** um backup completo é
    gerado sem interromper o site e aparece na lista com data, tamanho e status.
 2. **Given** a retenção de N dias, **When** um backup automático conclui, **Then** backups
-   automáticos mais antigos que N dias são removidos; backups manuais só saem por exclusão
+   automáticos mais antigos que N dias são removidos; backups manuais, de segurança e enviados só saem por exclusão
    explícita.
 3. **Given** um backup da lista ou um arquivo enviado, **When** o administrador confirma a
    restauração digitando a palavra de confirmação e a senha de backup, **Then** o sistema primeiro gera um backup de

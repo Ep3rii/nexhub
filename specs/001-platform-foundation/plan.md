@@ -91,6 +91,7 @@ deploy/
 ├── linux/                   # modelo-intranet.service.tpl
 └── docker/                  # Dockerfile, compose.yaml
 scripts/                     # package.mjs, check-native-deps.mjs, bench-backup.mjs
+└── setup/                   # cli, install, env-file, service, doctor, recovery (.mjs, JS puro)
 packages/
 └── shared/src/
     ├── schemas/             # Zod: auth, users, roles, areas, settings, backup, errors
@@ -100,6 +101,7 @@ apps/
 ├── server/
 │   ├── src/
 │   │   ├── main.ts          # boot: config → db → migrations → módulos → http → jobs
+│   │   ├── bootstrap.ts     # modo --bootstrap chamado pelo setup (migrações, admin, settings)
 │   │   ├── core/
 │   │   │   ├── config/      # leitura e validação do .env
 │   │   │   ├── db/          # conexão, pragmas, transação, migrador
@@ -154,7 +156,7 @@ processo. O release é um zip único com `dist/server.mjs` (todo o servidor empa
 - [contracts/api.md](contracts/api.md), [contracts/config.md](contracts/config.md),
   [contracts/cli.md](contracts/cli.md), [contracts/backup-format.md](contracts/backup-format.md),
   [contracts/module-contract.md](contracts/module-contract.md).
-- [quickstart.md](quickstart.md): 17 cenários de validação.
+- [quickstart.md](quickstart.md): 18 cenários de validação.
 
 **Re-check pós-design**: todos os princípios ✅. Itens que a implementação precisa garantir:
 script `check-native-deps` no CI (só a árvore de produção); teste de varredura de autorização; teste do bundle público;

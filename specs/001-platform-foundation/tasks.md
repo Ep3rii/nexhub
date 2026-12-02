@@ -29,7 +29,7 @@ são escritos primeiro e devem falhar antes da implementação.
 
 **Purpose**: monorepo, ferramentas e gates de qualidade
 
-- [ ] T001 Criar `package.json` raiz com npm workspaces (`apps/*`, `packages/*`), `engines.node >= 26`, scripts `dev`, `check`, `build`, `package`, `test`, `test:e2e`, `test:a11y`; `.nvmrc` = 26; `.editorconfig`; `.gitignore` (`node_modules`, `dist`, `release`, `.data`, `.env*`)
+- [ ] T001 Criar `package.json` raiz com npm workspaces (`apps/*`, `packages/*`), `engines.node >= 26`, scripts `dev`, `check`, `build`, `package`, `test`, `test:e2e`, `test:a11y`; `.nvmrc` = 26; `.editorconfig`; `.gitignore` (`node_modules`, `dist`, `release`, `.data`, `.env*`); `.gitattributes` com `* text=auto eol=lf` e exceções `*.ps1`, `*.cmd`, `*.bat` → `eol=crlf`, `*.exe` → `binary`
 - [ ] T002 [P] Criar `tsconfig.base.json` (strict, `noUncheckedIndexedAccess`, ES2024, `moduleResolution: bundler`) e `tsconfig.json` de cada workspace em `apps/server/`, `apps/web/`, `packages/shared/`
 - [ ] T003 [P] Configurar Biome 2 em `biome.json` (formatação, lint, `noRestrictedImports` impedindo `apps/server/src/core/**` de importar `apps/server/src/modules/**` e `apps/web/src/public/**` de importar `apps/web/src/admin/**`)
 - [ ] T004 [P] Inicializar `packages/shared` (`package.json`, `src/index.ts`) com dependência Zod 4.x
@@ -54,8 +54,8 @@ perfis que todas as histórias usam
 
 - [ ] T010 [P] Definir tipos `Action`, `Scope`, `ResourceDefinition` e o esquema de permissão (`resource`, `action`, `scope`, `areaIds`) em `packages/shared/src/permissions.ts` conforme [contracts/module-contract.md](contracts/module-contract.md) e data-model.md `access_role_permissions.action`/`.scope`
 - [ ] T011 [P] Definir o esquema de erro `{ error: { code, message, fields? } }` e a paginação `{ items, page, pageSize, total }` em `packages/shared/src/schemas/common.ts` ([contracts/api.md](contracts/api.md), Convenções)
-- [ ] T012a [P] Definir os esquemas Zod de autenticação (login, troca de senha, resposta de `me`) em `packages/shared/src/schemas/auth.ts` e de backup (lista, schedule, password, restore com `confirm: "RESTAURAR"`) em `packages/shared/src/schemas/backup.ts`, conforme [contracts/api.md](contracts/api.md)
 - [ ] T012 [P] Definir os esquemas Zod de `system_settings` (`site.name`, `security.params`, `access.ipRanges`, `backup.schedule`) com limites e padrões em `packages/shared/src/schemas/settings.ts`, citando data-model.md `system_settings.value` (chaves e faixas)
+- [ ] T012a [P] Definir os esquemas Zod de autenticação (login, troca de senha, resposta de `me`) em `packages/shared/src/schemas/auth.ts` e de backup (lista, schedule, password, restore com `confirm: "RESTAURAR"`) em `packages/shared/src/schemas/backup.ts`, conforme [contracts/api.md](contracts/api.md)
 
 ### Núcleo do servidor
 
@@ -130,7 +130,7 @@ reinício, idempotência, HTTPS)
 - [ ] T051 [US1] Implementar `service install|uninstall|start|stop|status` (Windows via WinSW; Linux via `useradd --system` + `systemctl`; detecção de privilégio com código 2 e o comando exato; `uninstall` preserva `data/`, FR-004/008) em `scripts/setup/service.mjs`
 - [ ] T052 [P] [US1] Implementar `doctor` (Node, porta, certificado, permissões, disco, serviço) em `scripts/setup/doctor.mjs`
 - [ ] T053 [P] [US1] Criar `deploy/docker/Dockerfile` (Node 26 slim, usuário não-root, volume `/data`, healthcheck em `/api/v1/health`) e `deploy/docker/compose.yaml`
-- [ ] T054 [US1] Criar `scripts/package.mjs`: build do web → build do servidor num único `dist/server.mjs` com **esbuild** (devDependency; `platform=node`, `format=esm`, `target=node26`) → zip `release/modelo-intranet-<versão>.zip` com `dist/`, `setup.mjs`, `scripts/setup/`, `deploy/`, `LICENSES/`
+- [ ] T054 [US1] Criar `scripts/package.mjs`: build do web → build do servidor num único `dist/server.mjs` com **esbuild** (devDependency; `platform=node`, `format=esm`, `target=node26`) → zip `release/modelo-intranet-<versão>.zip` com `dist/`, `setup.mjs`, `scripts/setup/`, `deploy/`, `LICENSES/`; falha se algum template de `deploy/linux/` ou arquivo `.mjs`/`.sh` do pacote contiver CRLF
 - [ ] T055 [US1] Exibir no fim do `install` a URL do site e do `#/admin` e o aviso permanente quando `MI_TRANSPORT=http`, em `scripts/setup/install.mjs`
 
 **Checkpoint**: o zip instala e roda em VMs Windows e Linux limpas (quickstart 1–5)
@@ -188,7 +188,7 @@ reinício, idempotência, HTTPS)
 
 - [ ] T074 [P] [US3] Definir os esquemas Zod de usuário (data-model.md `access_users.username` 3–40 `[a-z0-9._-]`, `access_users.display_name` 1–120, `access_users.email` opcional), perfil (`access_roles.name` 1–60, `access_roles.description` ≤ 300), matriz e área (`access_areas.name` 1–80) em `packages/shared/src/schemas/access.ts`
 - [ ] T075 [US3] Implementar o serviço de usuários (criar com política de senha; editar com `version` de data-model.md `access_users.version`; marcar data-model.md `access_users.must_change_password` na redefinição pelo admin e limpar na troca de senha; transições de data-model.md `access_users.status`; invariante do último admin na mesma transação; redefinição de senha temporária, FR-018/020/021/027) em `apps/server/src/modules/access/users.service.ts`
-- [ ] T076 [US3] Implementar o serviço de perfis e matriz (validação contra o registro de recursos; data-model.md `access_role_permissions.scope` com `own` só em `ownable`; data-model.md `access_role_permission_areas.area_id` só em recursos `areaScoped`, sem linhas = todas as áreas; data-model.md `access_roles.version` otimista; exclusão restrita) em `apps/server/src/modules/access/roles.service.ts`
+- [ ] T076 [US3] Implementar o serviço de perfis e matriz (validação de data-model.md `access_role_permissions.resource` contra o registro de recursos, recusando ids desconhecidos; data-model.md `access_role_permissions.scope` com `own` só em `ownable`; data-model.md `access_role_permission_areas.area_id` só em recursos `areaScoped`, sem linhas = todas as áreas; data-model.md `access_roles.version` otimista; exclusão restrita) em `apps/server/src/modules/access/roles.service.ts`
 - [ ] T077 [US3] Implementar o serviço de áreas (data-model.md `access_areas.active`; desativar no lugar de excluir quando houver vínculos, FR-023b) em `apps/server/src/modules/access/areas.service.ts`
 - [ ] T078 [US3] Implementar as rotas `/users`, `/roles`, `/resources`, `/areas` com `require()` e auditoria com resumo das alterações em `apps/server/src/modules/access/routes.ts`; registrar recursos e módulo em `apps/server/src/modules/access/index.ts`
 - [ ] T079 [P] [US3] Criar as telas de usuários (lista com busca e filtros, formulário, desativar/reativar, redefinir senha com a senha temporária exibida uma vez) em `apps/web/src/admin/modules/users/`
@@ -218,7 +218,7 @@ reinício, idempotência, HTTPS)
 - [ ] T087 [US4] Implementar `stream-aead` (STREAM com AES-256-GCM, chunks de 1 MiB, nonce = prefixo 7 B ‖ contador u32 ‖ flag de último, header como AAD) como Transform streams em `apps/server/src/core/crypto/stream-aead.ts`, conforme [contracts/backup-format.md](contracts/backup-format.md)
 - [ ] T088 [US4] Criar a migração de `backup_runs` (data-model.md `backup_runs.kind`, `backup_runs.status` com índice parcial único para `running`, `backup_runs.schema_versions`, `backup_runs.sha256`) em `apps/server/src/modules/backup/migrations/001.ts`
 - [ ] T089 [US4] Implementar o escritor e leitor do formato `.mibk` (header JSON, KDF scrypt por arquivo, tar via node-tar 8 com `Readable.fromWeb`, gzip, filtro que recusa links e limita tamanho) em `apps/server/src/modules/backup/format.ts`
-- [ ] T090 [US4] Implementar o runner de backup (trava de exclusão mútua FR-045; snapshot com `sqlite.backup()`; inclusão dos caminhos `backup.paths` declarados pelos módulos; manifesto; status `running→completed|failed` sem arquivo parcial válido; data-model.md `backup_runs.error` com o detalhe técnico só no log e no registro, e a tela mostra mensagem amigável + id do backup (FR-052); reconstrução da lista a partir dos arquivos) em `apps/server/src/modules/backup/runner.ts`
+- [ ] T090 [US4] Implementar o runner de backup (data-model.md `backup_runs.file_name` sempre dentro de `MI_DATA_DIR/backups/`, nome no padrão de [contracts/backup-format.md](contracts/backup-format.md); trava de exclusão mútua FR-045; snapshot com `sqlite.backup()`; inclusão dos caminhos `backup.paths` declarados pelos módulos; manifesto; status `running→completed|failed` sem arquivo parcial válido; data-model.md `backup_runs.error` com o detalhe técnico só no log e no registro, e a tela mostra mensagem amigável + id do backup (FR-052); reconstrução da lista a partir dos arquivos) em `apps/server/src/modules/backup/runner.ts`
 - [ ] T091 [US4] Implementar a restauração (validações 1–5 do contrato; modo manutenção; backup `safety`; troca atômica de `db/` e `uploads/`; migrações; invalidar todas as sessões; auditoria, FR-044) em `apps/server/src/modules/backup/restore.ts`
 - [ ] T092 [US4] Implementar a senha de backup (definir/trocar com verificador em data-model.md `system_settings.value` chave `backup.keyCheck`, sem guardar a senha; avisos FR-042a/042b) em `apps/server/src/modules/backup/password.ts`
 - [ ] T093 [US4] Implementar o agendamento diário e a retenção (data-model.md `system_settings.value` chave `backup.schedule`; remove só `scheduled` mais antigos que `retentionDays`) e o alerta FR-046 em `apps/server/src/modules/backup/schedule.ts`
@@ -283,7 +283,7 @@ reinício, idempotência, HTTPS)
 - [ ] T112 [P] Escrever `README.md` (visão geral, requisitos, instalação Windows/Linux/Docker, operação, backup e restauração, solução de problemas) e `docs/arquitetura.md` (núcleo, contrato de módulo, como criar um módulo)
 - [ ] T113 [P] Criar `LICENSES/` com os avisos de terceiros (Hono, Zod, node-tar BlueOak, React, Radix, WinSW, lucide) gerados por `scripts/package.mjs`
 - [ ] T114 Rodar `/simplify` e `/code-review` nas mudanças da fase e corrigir os achados
-- [ ] T115 Executar a validação completa do [quickstart.md](quickstart.md) (cenários 1–17) em VMs Windows Server e Linux e registrar os resultados em `specs/001-platform-foundation/checklists/quickstart-run.md`
+- [ ] T115 Executar a validação completa do [quickstart.md](quickstart.md) (cenários 1–18) em VMs Windows Server e Linux e registrar os resultados em `specs/001-platform-foundation/checklists/quickstart-run.md`
 
 ---
 
