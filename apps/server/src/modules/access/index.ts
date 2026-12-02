@@ -1,13 +1,18 @@
 import type { CoreContext, ServerModule } from "../../core/modules/types.ts";
+import type { AccessService } from "../service-contracts.ts";
+import { createAreasService } from "./areas.service.ts";
 import { m001 } from "./migrations/001.ts";
 import { m002 } from "./migrations/002-seed.ts";
 import { createPermissionProvider, syncKnownResources } from "./providers.ts";
 import { type AccessRepo, createRepo } from "./repo.ts";
+import { createRolesService } from "./roles.service.ts";
+import { accessRoutes } from "./routes.ts";
+import { createUserAdmin } from "./users.admin.ts";
 import { createUsersService, type UsersServiceOptions } from "./users.service.ts";
 
 /**
  * Módulo `access`: usuários, perfis, áreas e permissões. Os três recursos ficam na matriz
- * (FR-024), sem `defaultGrants`: Editor e Autor começam com Nenhum. As rotas entram na US3.
+ * (FR-024), sem `defaultGrants`: Editor e Autor começam com Nenhum. Rotas da US3 em `routes.ts`.
  * `opts.hash` só é usado nos testes.
  */
 export function createAccessModule(opts: UsersServiceOptions = {}): ServerModule {
@@ -49,6 +54,14 @@ export function createAccessModule(opts: UsersServiceOptions = {}): ServerModule
     services: (ctx) => createUsersService(ctx, repoFor(ctx), opts),
     providers: (ctx) => ({ permissionProvider: createPermissionProvider(repoFor(ctx)) }),
     onBoot: (ctx) => syncKnownResources(ctx, repoFor(ctx)),
+    routes: (router, ctx) => {
+      const repo = repoFor(ctx);
+      accessRoutes(router, ctx, {
+        users: createUserAdmin(ctx, repo, ctx.service<AccessService>("access")),
+        roles: createRolesService(ctx, repo),
+        areas: createAreasService(ctx, repo),
+      });
+    },
   };
 }
 

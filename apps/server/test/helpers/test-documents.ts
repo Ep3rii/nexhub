@@ -59,6 +59,20 @@ export const testDocumentsModule: ServerModule = {
       },
     },
   ],
+  // itens por área, para a exclusão de área recusar com `area_in_use` (FR-023b)
+  providers: (ctx) => ({
+    areaUsage: [
+      {
+        async countItemsInArea(areaId) {
+          const row = ctx.db
+            .get()
+            .prepare("SELECT count(*) AS n FROM test_documents WHERE area_id = ?")
+            .get(areaId) as { n: number };
+          return row.n;
+        },
+      },
+    ],
+  }),
   resources: [
     {
       id: "test.documents",

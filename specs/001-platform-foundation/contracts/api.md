@@ -58,11 +58,18 @@ Base: `/api/v1`. JSON UTF-8. Toda entrada é validada por esquemas do pacote `sh
 | Método | Rota | Ação | Notas |
 |---|---|---|---|
 | GET | `/users?q=&status=&roleId=` | view | paginado |
-| POST | `/users` | create | `{ username, displayName, email?, roleId, password }` |
+| GET | `/users/role-options` | view | `{ items: [{ id, name, isSystem }] }`: perfis para o formulário, sem exigir "ver perfis" |
+| POST | `/users` | create | `{ username, displayName, email?, roleId, password }`; a conta nasce com `mustChangePassword` (quem criou conhece a senha) |
 | GET | `/users/:id` | view | |
 | PATCH | `/users/:id` | edit | `{ displayName?, email?, roleId?, status?, version }`; `409 conflict/last_admin` se violar FR-027 |
 | DELETE | `/users/:id` | delete | idem FR-027 |
-| POST | `/users/:id/reset-password` | edit | `200 { temporaryPassword }` exibida uma vez (FR-018) |
+| POST | `/users/:id/reset-password` | edit | `200 { temporaryPassword }` exibida uma vez (FR-018); encerra as sessões da conta (menos a atual, se for a própria) |
+
+Escalada de privilégio: só um administrador cria conta com o perfil Administrador, atribui ou
+retira esse perfil, ou altera, exclui ou redefine a senha de uma conta de administrador (`403`).
+Quem tem só a permissão da matriz administra as demais contas. Desativar encerra as sessões na
+hora (US3-5). Nomes de perfis e áreas são únicos sem diferenciar maiúsculas nem acentos de
+caixa ("Comunicação" = "COMUNICAÇÃO").
 
 ## Perfis (`access.roles`)
 
