@@ -5,9 +5,17 @@ on:
     branches: [main, "0*"]
   pull_request:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   check:
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
@@ -21,3 +29,36 @@ jobs:
       - run: npm run check:native
       - run: npm run check
       - run: npm run build
+
+  package:
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      # build + WinSW com hash conferido + verificação de CRLF + zip
+      - run: npm run package
+      - name: Teste do pacote (install + health)
+        shell: bash
+        run: |
+          set -euo pipefail
+          dir="$(mktemp -d)"
+          unzip -q release/modelo-intranet-*.zip -d "$dir"
+          cd "$dir"/modelo-intranet-*
+          MI_SETUP_ADMIN_PASSWORD="ci-$(openssl rand -hex 12)" \
+          MI_SETUP_BACKUP_PASSWORD="ci-$(openssl rand -hex 12)" \
+            node setup.mjs install --non-interactive --skip-service --site-name=CI --port=18080 \
+              --transport=http --public-origin=http://localhost:18080 --admin-user=admin --admin-name=Admin
+          node dist/server.mjs --env=.env &
+          for i in $(seq 1 30); do curl -fs http://127.0.0.1:18080/api/v1/health && break; sleep 1; done
+          curl -fs http://127.0.0.1:18080/api/v1/health | grep -q '"status":"ok"'
+          kill %1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: modelo-intranet-pacote
+          path: release/*.zip
+          retention-days: 14

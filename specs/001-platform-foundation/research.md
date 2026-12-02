@@ -118,9 +118,13 @@ Pesquisa de 2026-12-02. Cada item: Decisão / Justificativa / Alternativas.
     (`ProtectSystem=strict`, `NoNewPrivileges`, `ReadWritePaths`).
 - **Justificativa**: o WinSW voltou a ter manutenção (v2.14.2 em 2026-11-29); a v3 continua
   alpha desde 2023 e foi descartada. A LocalService evita gerenciar senha de conta.
-- **A verificar na implementação**: se os executáveis x64 e arm64 do WinSW são autocontidos
-  (sem .NET Framework); se não forem, usar `WinSW.NET462.exe`, já que o .NET 4.6.2+ existe em
-  todo Windows Server 2019+.
+- **Verificado na implementação (US1)**: `WinSW-x64.exe` e `WinSW-arm64.exe` da v2.14.2 são
+  autocontidos (~18 MB, sem .NET Framework); o `WinSW.NET462.exe` não é necessário. Os binários
+  **não ficam no repositório**: `scripts/package.mjs` os baixa do release oficial e confere o
+  SHA-256 fixado em `scripts/winsw.mjs` (x64 `77bc980a…f622448`, arm64 `064557d9…302a903`);
+  hash divergente aborta o empacotamento. A licença vai em `deploy/windows/LICENSE-WinSW.txt`.
+  O `service install` copia o executável para `service/modelo-intranet.exe` com o XML gerado do
+  template ao lado (mesmo nome-base, exigência do WinSW).
 - **Alternativas**: NSSM (sem manutenção desde 2017); `node-windows` (gera o WinSW por baixo,
   com camada extra); conta virtual `NT SERVICE\…` (suporte incerto no WinSW v2).
 
