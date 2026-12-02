@@ -101,7 +101,7 @@ describe("CSRF", () => {
     });
     expect(plain.status).toBe(401);
     expect((await t.request("GET", "/test/documents", { session: s })).status).toBe(200);
-    expect((await t.request("GET", "/test/public")).headers.get("strict-transport-security")).toContain(
+    expect((await t.request("GET", "/public/test")).headers.get("strict-transport-security")).toContain(
       "max-age",
     );
   });

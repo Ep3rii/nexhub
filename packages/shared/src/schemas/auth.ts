@@ -31,6 +31,8 @@ export type AuthUserDto = z.infer<typeof authUserSchema>;
 
 export const meResponseSchema = z.object({
   user: authUserSchema,
+  /** Perfil de sistema "Administrador": vê tudo, inclusive o que é só de administrador. */
+  isAdmin: z.boolean(),
   permissions: z.array(
     z.object({
       resource: z.string(),

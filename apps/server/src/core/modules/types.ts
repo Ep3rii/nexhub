@@ -53,8 +53,14 @@ export interface AuditSink {
   record(event: AuditEvent): void;
 }
 
+/** Faixas de IP que podem usar o login e o painel (FR-010a). */
+export interface IpAllowlist {
+  allows(ip: string): boolean;
+}
+
 export interface CoreProviders {
   sessionResolver: SessionResolver;
+  ipAllowlist: IpAllowlist;
   permissionProvider: PermissionProvider;
   areaUsage: AreaUsageProvider[];
   auditSink: AuditSink;

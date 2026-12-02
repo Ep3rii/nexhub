@@ -119,3 +119,37 @@ export const settingDefaults: Partial<{ [K in SettingKey]: SettingValue<K> }> = 
   "backup.schedule": backupScheduleSchema.parse({}),
   "jobs.lastRun": {},
 };
+
+// ------------------------------------------------------------------ requisições do painel
+
+/** `PATCH /settings/security`: só os campos enviados mudam; limites de FR-016a. */
+export const securityPatchSchema = z
+  .object({
+    idleMinutes: z.number().int().min(15).max(1440).optional(),
+    maxSessionHours: z.number().int().min(1).max(720).optional(),
+    maxAttempts: z.number().int().min(3).max(10).optional(),
+    lockWindowMinutes: z.number().int().min(5).max(60).optional(),
+    minPasswordLength: z.number().int().min(10).max(64).optional(),
+    version: z.number().int().min(1),
+  })
+  .strict();
+export type SecurityPatch = z.infer<typeof securityPatchSchema>;
+
+/** `PUT /settings/ip-ranges` (FR-010b). */
+export const ipRangesPutSchema = z
+  .object({
+    ranges: ipRangesSchema,
+    version: z.number().int().min(1),
+  })
+  .strict();
+export type IpRangesPut = z.infer<typeof ipRangesPutSchema>;
+
+export const settingsResponseSchema = z.object({
+  site: z.object({ name: z.string() }),
+  security: securityParamsSchema,
+  ipRanges: ipRangesSchema,
+  versions: z.object({ site: z.number().int(), security: z.number().int(), ipRanges: z.number().int() }),
+  /** IP de quem está vendo, para o aviso de auto-bloqueio no editor de faixas. */
+  currentIp: z.string(),
+});
+export type SettingsResponse = z.infer<typeof settingsResponseSchema>;

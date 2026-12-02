@@ -1,7 +1,9 @@
 import type { ServerModule } from "../../core/modules/types.ts";
+import { createIpAllowlist } from "./ip-allowlist.ts";
 import { m001 } from "./migrations/001.ts";
 import { type DiskProbe, statfsProbe, systemRoutes } from "./routes.ts";
 import { createSettingsService } from "./service.ts";
+import { settingsRoutes } from "./settings.routes.ts";
 
 export interface SystemModuleOptions {
   /** Medição de disco do health; injetável nos testes (`disk: low` simulado). */
@@ -27,7 +29,11 @@ export function createSystemModule(opts: SystemModuleOptions = {}): ServerModule
       },
     ],
     services: (ctx) => createSettingsService(ctx),
-    routes: (r, ctx) => systemRoutes(r, ctx, opts.diskProbe ?? statfsProbe),
+    providers: (ctx) => ({ ipAllowlist: createIpAllowlist(ctx) }),
+    routes: (r, ctx) => {
+      systemRoutes(r, ctx, opts.diskProbe ?? statfsProbe);
+      settingsRoutes(r, ctx);
+    },
   };
 }
 

@@ -57,6 +57,8 @@ function accessKinds(opts: RouteOptions): number {
   return ["public", "authenticated", "adminOnly", "resource"].filter((k) => a[k] !== undefined).length;
 }
 
+const REQUIRED_PROVIDERS = ["sessionResolver", "permissionProvider", "auditSink", "ipAllowlist"] as const;
+
 /**
  * Registra os módulos na ordem dada (ordem de boot): migrações → serviços → providers →
  * onBoot → rotas → jobs. O núcleo conhece apenas o contrato, nunca um módulo específico.
@@ -119,7 +121,7 @@ export async function bootCore(opts: BootOptions): Promise<Core> {
   for (const m of modules) {
     const p = m.providers?.(ctx);
     if (!p) continue;
-    for (const key of ["sessionResolver", "permissionProvider", "auditSink"] as const) {
+    for (const key of REQUIRED_PROVIDERS) {
       if (p[key]) {
         if (merged[key]) throw new Error(`Provider "${key}" fornecido por mais de um módulo`);
         (merged as Record<string, unknown>)[key] = p[key];
@@ -127,7 +129,7 @@ export async function bootCore(opts: BootOptions): Promise<Core> {
     }
     if (p.areaUsage) merged.areaUsage!.push(...p.areaUsage);
   }
-  const missing = (["sessionResolver", "permissionProvider", "auditSink"] as const).filter((k) => !merged[k]);
+  const missing = REQUIRED_PROVIDERS.filter((k) => !merged[k]);
   if (missing.length) throw new Error(`Providers obrigatórios ausentes: ${missing.join(", ")}`);
   providers = merged as CoreProviders;
 

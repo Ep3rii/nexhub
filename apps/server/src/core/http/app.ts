@@ -11,6 +11,7 @@ import type { AppEnv } from "../modules/types.ts";
 import { CidrList } from "./cidr.ts";
 import { resolveClientIp } from "./client-ip.ts";
 import { AppError } from "./errors.ts";
+import { ipAllowlistMiddleware } from "./ip-allowlist.ts";
 import { routeGuard, sessionMiddleware } from "./session-middleware.ts";
 
 export const API_PREFIX = "/api/v1";
@@ -91,10 +92,13 @@ export function buildApp(core: Core, opts: BuildAppOptions = {}): Hono<AppEnv> {
     c.header("Cache-Control", "no-store");
   });
 
-  // 4. sessão + verificação de origem (CSRF parte 1)
+  // 4. faixas de IP do login e do painel (FR-010a), antes de tocar na sessão
+  app.use(`${API_PREFIX}/*`, ipAllowlistMiddleware(ctx, API_PREFIX));
+
+  // 5. sessão + verificação de origem (CSRF parte 1)
   app.use(`${API_PREFIX}/*`, sessionMiddleware(ctx));
 
-  // 5. rotas dos módulos, cada uma com limite de corpo e guarda própria
+  // 6. rotas dos módulos, cada uma com limite de corpo e guarda própria
   const limit = bodyLimit({
     maxSize: MAX_BODY_BYTES,
     onError: () => {

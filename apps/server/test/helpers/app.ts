@@ -14,6 +14,19 @@ export const TEST_PASSWORD = "Correta-Cavalo-Bateria-9";
 /** Hash falso e rápido: os testes de API não pagam o scrypt de produção (testado em T017). */
 const fakeHash = async (p: string) => `scrypt$test$${Buffer.from(p).toString("base64url")}`;
 
+/** Senhas rápidas compatíveis com `fakeHash`; `calls` conta verificações (FR-013: nenhuma no bloqueio). */
+export const fakePasswords = {
+  calls: 0,
+  hash: fakeHash,
+  async verify(p: string, stored: string) {
+    fakePasswords.calls += 1;
+    return { ok: stored === (await fakeHash(p)), needsRehash: false };
+  },
+  async dummy(_p: string) {
+    fakePasswords.calls += 1;
+  },
+};
+
 export function testConfig(overrides: Partial<Config> = {}): Config {
   const base: Config = {
     dataDir: ".data-test",
@@ -82,7 +95,11 @@ export async function createTestApp(opts: TestAppOptions = {}) {
   let now = opts.now ?? new Date("2026-12-02T12:00:00Z");
   const core: Core = await bootCore({
     modules: [
-      ...productModules({ ...opts.moduleOptions, access: { hash: fakeHash } }),
+      ...productModules({
+        auth: { passwords: fakePasswords },
+        ...opts.moduleOptions,
+        access: { hash: fakeHash },
+      }),
       ...(opts.modules ?? [testDocumentsModule]),
     ],
     db,
