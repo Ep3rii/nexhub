@@ -1,0 +1,224 @@
+import { type ErrorCode, type ErrorReason, errorBodySchema } from "@mi/shared";
+
+/**
+ * Cliente HTTP tipado do painel (T039): valida respostas com os esquemas do `shared`, envia
+ * `X-CSRF-Token` automaticamente e converte erros em `ApiError` com mensagem em pt-BR.
+ */
+
+export const API_BASE = "/api/v1";
+
+type ClientCode = ErrorCode | "network" | "bad_response";
+
+/** Mensagens de reserva quando a resposta não traz uma (FR-052: amigáveis, sem detalhes). */
+const FALLBACK: Record<ClientCode, string> = {
+  validation: "Verifique os dados informados.",
+  unauthenticated: "Sua sessão terminou. Entre novamente.",
+  forbidden: "Você não tem permissão para esta ação.",
+  not_found: "O item não foi encontrado.",
+  conflict: "Não foi possível concluir por um conflito com os dados atuais.",
+  payload_too_large: "O conteúdo enviado é grande demais.",
+  unprocessable: "Não foi possível processar a solicitação.",
+  locked: "Muitas tentativas. Aguarde e tente novamente.",
+  internal: "Ocorreu um erro inesperado. Tente novamente.",
+  maintenance: "O sistema está em manutenção. Tente novamente em instantes.",
+  network: "Não foi possível conectar ao servidor. Verifique sua conexão.",
+  bad_response: "O servidor enviou uma resposta inesperada. Recarregue a página.",
+};
+
+const REASON_MESSAGES: Partial<Record<ErrorReason, string>> = {
+  version_mismatch:
+    "Outra pessoa alterou este item enquanto você editava. Recarregue para ver a versão atual.",
+};
+
+const STATUS_CODE: Record<number, ErrorCode> = {
+  400: "validation",
+  401: "unauthenticated",
+  403: "forbidden",
+  404: "not_found",
+  409: "conflict",
+  413: "payload_too_large",
+  422: "unprocessable",
+  429: "locked",
+  503: "maintenance",
+};
+
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: ClientCode;
+  readonly reason: ErrorReason | undefined;
+  readonly fields: Record<string, string> | undefined;
+  /** Código de referência a mostrar ao usuário (FR-052). */
+  readonly ref: string | undefined;
+  readonly retryAfterSeconds: number | undefined;
+
+  constructor(init: {
+    status: number;
+    code: ClientCode;
+    message: string;
+    reason?: ErrorReason | undefined;
+    fields?: Record<string, string> | undefined;
+    ref?: string | undefined;
+    retryAfterSeconds?: number | undefined;
+  }) {
+    super(init.message);
+    this.name = "ApiError";
+    this.status = init.status;
+    this.code = init.code;
+    this.reason = init.reason;
+    this.fields = init.fields;
+    this.ref = init.ref;
+    this.retryAfterSeconds = init.retryAfterSeconds;
+  }
+}
+
+interface Schema<T> {
+  parse(value: unknown): T;
+}
+
+export interface ApiClientOptions {
+  baseUrl?: string;
+  fetch?: typeof fetch;
+  /** 401: sessão inexistente ou expirada → tela de login. */
+  onUnauthenticated?: (err: ApiError) => void;
+  /** 403 `must_change_password` → tela de troca obrigatória. */
+  onMustChangePassword?: (err: ApiError) => void;
+  /** 503 `maintenance` → aviso global de manutenção. */
+  onMaintenance?: (err: ApiError) => void;
+}
+
+export interface RequestOptions {
+  query?: Record<string, string | number | boolean | undefined | null>;
+  signal?: AbortSignal;
+}
+
+const SAFE = new Set(["GET", "HEAD"]);
+
+export function createApiClient(opts: ApiClientOptions = {}) {
+  const base = opts.baseUrl ?? API_BASE;
+  const doFetch =
+    opts.fetch ?? ((input: RequestInfo | URL, init?: RequestInit) => globalThis.fetch(input, init));
+  let csrfToken: string | null = null;
+
+  function url(path: string, query?: RequestOptions["query"]): string {
+    const qs = new URLSearchParams();
+    for (const [k, v] of Object.entries(query ?? {})) {
+      if (v !== undefined && v !== null && v !== "") qs.set(k, String(v));
+    }
+    const s = qs.toString();
+    return `${base}${path}${s ? `?${s}` : ""}`;
+  }
+
+  async function toError(res: Response): Promise<ApiError> {
+    let body: unknown = null;
+    try {
+      body = await res.json();
+    } catch {
+      // corpo vazio ou não-JSON (ex.: proxy)
+    }
+    const parsed = errorBodySchema.safeParse(body);
+    const retryHeader = Number(res.headers.get("retry-after"));
+    if (parsed.success) {
+      const e = parsed.data.error;
+      return new ApiError({
+        status: res.status,
+        code: e.code,
+        message: (e.reason && REASON_MESSAGES[e.reason]) || e.message || FALLBACK[e.code],
+        reason: e.reason,
+        fields: e.fields,
+        ref: e.ref,
+        retryAfterSeconds:
+          e.retryAfterSeconds ?? (Number.isFinite(retryHeader) && retryHeader > 0 ? retryHeader : undefined),
+      });
+    }
+    const code: ClientCode = STATUS_CODE[res.status] ?? (res.status >= 500 ? "internal" : "bad_response");
+    return new ApiError({
+      status: res.status,
+      code,
+      message: FALLBACK[code],
+      ref: res.headers.get("x-request-id") ?? undefined,
+    });
+  }
+
+  function notify(err: ApiError) {
+    if (err.code === "unauthenticated") {
+      csrfToken = null;
+      opts.onUnauthenticated?.(err);
+    } else if (err.code === "forbidden" && err.reason === "must_change_password") {
+      opts.onMustChangePassword?.(err);
+    } else if (err.code === "maintenance") {
+      opts.onMaintenance?.(err);
+    }
+  }
+
+  async function request<T>(
+    method: string,
+    path: string,
+    schema: Schema<T> | null,
+    body: unknown,
+    o: RequestOptions = {},
+  ): Promise<T> {
+    const headers: Record<string, string> = { Accept: "application/json" };
+    if (body !== undefined) headers["Content-Type"] = "application/json";
+    if (!SAFE.has(method) && csrfToken) headers["X-CSRF-Token"] = csrfToken;
+    let res: Response;
+    try {
+      res = await doFetch(url(path, o.query), {
+        method,
+        headers,
+        credentials: "same-origin",
+        cache: "no-store",
+        ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+        ...(o.signal ? { signal: o.signal } : {}),
+      });
+    } catch (cause) {
+      if ((cause as Error)?.name === "AbortError") throw cause;
+      throw new ApiError({ status: 0, code: "network", message: FALLBACK.network });
+    }
+    if (!res.ok) {
+      const err = await toError(res);
+      notify(err);
+      throw err;
+    }
+    if (res.status === 204 || schema === null) return undefined as T;
+    let json: unknown;
+    try {
+      json = await res.json();
+    } catch {
+      throw new ApiError({ status: res.status, code: "bad_response", message: FALLBACK.bad_response });
+    }
+    try {
+      return schema.parse(json);
+    } catch {
+      throw new ApiError({
+        status: res.status,
+        code: "bad_response",
+        message: FALLBACK.bad_response,
+        ref: res.headers.get("x-request-id") ?? undefined,
+      });
+    }
+  }
+
+  return {
+    /** Token recebido em `/auth/login` ou `/auth/me`. */
+    setCsrfToken(token: string | null) {
+      csrfToken = token;
+    },
+    get: <T>(path: string, schema: Schema<T>, o?: RequestOptions) =>
+      request("GET", path, schema, undefined, o),
+    post: <T>(path: string, body: unknown, schema: Schema<T> | null, o?: RequestOptions) =>
+      request("POST", path, schema, body, o),
+    put: <T>(path: string, body: unknown, schema: Schema<T> | null, o?: RequestOptions) =>
+      request("PUT", path, schema, body, o),
+    patch: <T>(path: string, body: unknown, schema: Schema<T> | null, o?: RequestOptions) =>
+      request("PATCH", path, schema, body, o),
+    delete: (path: string, o?: RequestOptions) => request<void>("DELETE", path, null, undefined, o),
+  };
+}
+
+export type ApiClient = ReturnType<typeof createApiClient>;
+
+/** Texto completo para exibir um erro, com o código de referência quando houver. */
+export function describeError(err: unknown): { message: string; reference: string | undefined } {
+  if (err instanceof ApiError) return { message: err.message, reference: err.ref };
+  return { message: FALLBACK.internal, reference: undefined };
+}

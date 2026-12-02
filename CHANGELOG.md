@@ -1,0 +1,47 @@
+# Histórico de versões
+
+Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem
+[SemVer](https://semver.org/lang/pt-BR/). Versões com sufixo (`-alpha`, `-beta`, `-rc`) são
+pré-releases para teste, não para produção.
+
+A release no GitHub usa a seção da versão como notas (ver `.github/workflows/release.yml`).
+
+## [Não lançado]
+
+- Backup e restauração pelo painel (US4), auditoria no painel (US5) e site público com PWA (US6).
+
+## [0.1.0-alpha.1] - 2026-12-02
+
+Primeira pré-release da especificação 001 (Fundação), para testes em ambiente controlado.
+
+### Adicionado
+
+- **Instalação e serviço (US1):**
+  - `setup.mjs` com assistente e modo não interativo; é idempotente e desfaz a primeira instalação se ela falhar.
+  - Serviço do Windows (WinSW, conta LocalService) e systemd com usuário dedicado.
+  - HTTPS nativo com certificado PFX ou PEM; `doctor` para diagnóstico.
+  - Pacote zip único para Windows e Linux e imagem Docker opcional.
+- **Acesso ao painel (US2):**
+  - Login com mensagem genérica e bloqueio por conta e por IP.
+  - Troca de senha obrigatória e voluntária, com política de tamanho e senhas comuns.
+  - Faixas de IP para o painel, com recusa de bloquear a si mesmo.
+  - Parâmetros de segurança configuráveis.
+  - Recuperação local com `reset-ip-ranges` e `reset-admin-password`.
+- **Usuários, perfis e áreas (US3):**
+  - Cadastro de usuários com senha temporária e troca obrigatória no primeiro acesso.
+  - Perfis com matriz recurso × ação (Nenhum, Próprios ou Todos) e restrição por área.
+  - Áreas que podem ser desativadas; área em uso não pode ser excluída.
+- Painel administrativo em pt-BR com menu conforme as permissões e aviso de conexão sem HTTPS.
+
+### Segurança
+
+- Senhas com scrypt, cookies `HttpOnly`/`SameSite=Strict`, CSRF e CSP com nonce.
+- Toda rota é testada sem sessão, sem permissão e com permissão.
+- Proteções do administrador:
+  - O último administrador não pode ser removido.
+  - Quem não é administrador não altera contas de administrador.
+  - Quem não é administrador só concede permissões que já tem e não altera o próprio perfil.
+- Alterações administrativas registradas na auditoria, com o resumo do que mudou.
+
+[Não lançado]: https://github.com/Ep3rii/modelo-intranet/compare/v0.1.0-alpha.1...HEAD
+[0.1.0-alpha.1]: https://github.com/Ep3rii/modelo-intranet/releases/tag/v0.1.0-alpha.1

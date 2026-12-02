@@ -1,0 +1,37 @@
+{
+  "name": "modelo-intranet",
+  "version": "0.1.0-alpha.1",
+  "private": true,
+  "description": "Modelo Intranet — intranet auto-hospedada com construtor visual",
+  "license": "UNLICENSED",
+  "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "typecheck": "tsc -p packages/shared && tsc -p apps/server && tsc -p apps/web",
+    "lint": "biome check .",
+    "format": "biome format --write .",
+    "test": "vitest run",
+    "check": "npm run typecheck && npm run lint && npm run test",
+    "build": "npm run build -w @mi/web && npm run build -w @mi/server",
+    "package": "node scripts/package.mjs",
+    "test:e2e": "playwright test --config apps/server/test/e2e/playwright.config.ts",
+    "test:a11y": "playwright test --config apps/server/test/a11y/playwright.config.ts",
+    "bench:backup": "node scripts/bench-backup.mjs",
+    "check:native": "node scripts/check-native-deps.mjs"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@biomejs/biome": "2.6.9",
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^26.6.11",
+    "typescript": "7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

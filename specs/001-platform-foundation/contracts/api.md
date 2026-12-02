@@ -1,0 +1,139 @@
+# Contrato da API HTTP — Fundação
+
+Base: `/api/v1`. JSON UTF-8. Toda entrada é validada por esquemas do pacote `shared`
+(Constituição III). Datas ISO-8601 UTC.
+
+## Convenções
+
+- **Origem pública**: `MI_PUBLIC_ORIGIN` (ex.: `https://intranet.org.local`) é a origem que o
+  navegador usa. Obrigatória em todos os modos (perguntada pelo instalador; em desenvolvimento
+  `http://localhost:5173`). O painel só funciona pela origem configurada. Uma requisição é "segura" quando `MI_TRANSPORT=https`, ou quando
+  `MI_TRANSPORT=proxy` e `MI_PUBLIC_ORIGIN` começa com `https://`.
+- **Autenticação**: em requisição segura, cookie `__Host-mi_session` (HttpOnly, Secure,
+  SameSite=Strict, Path=/). Caso contrário, `mi_session` (HttpOnly, SameSite=Strict, sem Secure).
+- **CSRF**: toda requisição não-GET exige `X-CSRF-Token` igual ao token da sessão (obtido em
+  `GET /auth/me`) **e** cabeçalho `Origin` igual a `MI_PUBLIC_ORIGIN` (ou, na ausência de
+  `Origin`, `Sec-Fetch-Site: same-origin`). Nunca se compara com a URL interna vista pelo
+  servidor.
+- **Limite de corpo**: 1 MB em todas as rotas, exceto `PUT /backups/upload` (streaming, limite
+  `MI_UPLOAD_MAX_BYTES`).
+- **Faixas de IP** (FR-010a): todo `/api/v1/*` exceto `/api/v1/public/*` e `/api/v1/health`
+  responde `403 forbidden` para origens fora de `access.ipRanges`.
+- **Permissão**: cada rota declara `resource` + `action`; o escopo (`own`/`all`, áreas) é
+  aplicado no serviço. Recusa → `403` + evento de auditoria `outcome=denied`.
+- **Concorrência**: recursos editáveis retornam `version`; `PATCH`/`PUT` exigem `version`;
+  divergência → `409 conflict`.
+- **Paginação**: `?page=1&pageSize=25` (máx. 100) → `{ items, page, pageSize, total }`.
+- **Erros**: `{ "error": { "code": <genérico>, "reason"?: <específico>, "message": "<pt-BR>",
+  "fields"?: { "<campo>": "<mensagem>" }, "ref": "<id da requisição>" } }`. Sem stack trace.
+  - `code` (enum fechado): `validation` (400) \| `unauthenticated` (401) \| `forbidden` (403) \|
+    `not_found` (404) \| `conflict` (409) \| `payload_too_large` (413) \| `unprocessable` (422)
+    \| `locked` (429) \| `maintenance` (503) \| `internal` (500).
+  - `reason` (enum fechado, nesta fase): `version_mismatch`, `last_admin`, `role_in_use`,
+    `area_in_use`, `self_lockout`, `busy`, `bad_backup_password`, `invalid_backup`,
+    `newer_version`, `unverified_backup`, `password_policy`, `must_change_password`.
+  - `ref` (FR-052): id aleatório gerado por requisição, enviado também no cabeçalho
+    `X-Request-Id` e gravado em todo log da requisição. A interface mostra "Código de referência:
+    `<ref>`".
+- **Manutenção**: durante restauração toda rota responde `503 maintenance` (exceto health).
+
+## Públicas
+
+| Método | Rota | Resposta |
+|---|---|---|
+| GET | `/health` | `200 { status: "ok", db: "ok", disk: "ok"\|"low" }` ou `503` — sem versões/caminhos (FR-009) |
+| GET | `/public/site` | `{ name }` (FR-060) |
+
+## Autenticação (`auth`)
+
+| Método | Rota | Corpo | Resposta / regras |
+|---|---|---|---|
+| POST | `/auth/login` | `{ username, password }` | `200 { user, csrfToken, mustChangePassword }` + cookie; `401 unauthenticated` genérico; `429 locked` com `retryAfterSeconds` (FR-013). Isento de CSRF por token, mas exige `Origin` same-origin. |
+| POST | `/auth/logout` | — | `204`; invalida sessão (FR-014) |
+| GET | `/auth/me` | — | `{ user: { id, username, displayName, role }, permissions: [{ resource, action, scope, areaIds }], csrfToken, mustChangePassword }` |
+| POST | `/auth/password` | `{ currentPassword, newPassword }` | `204`; encerra as outras sessões (US2-3). Quando `mustChangePassword`, é a única rota (além de `me`/`logout`) liberada. |
+
+## Usuários (`access.users`)
+
+| Método | Rota | Ação | Notas |
+|---|---|---|---|
+| GET | `/users?q=&status=&roleId=` | view | paginado |
+| GET | `/users/role-options` | view | `{ items: [{ id, name, isSystem }] }`: perfis para o formulário, sem exigir "ver perfis" |
+| POST | `/users` | create | `{ username, displayName, email?, roleId, password }`; a conta nasce com `mustChangePassword` (quem criou conhece a senha) |
+| GET | `/users/:id` | view | |
+| PATCH | `/users/:id` | edit | `{ displayName?, email?, roleId?, status?, version }`; `409 conflict/last_admin` se violar FR-027 |
+| DELETE | `/users/:id` | delete | idem FR-027 |
+| POST | `/users/:id/reset-password` | edit | `200 { temporaryPassword }` exibida uma vez (FR-018); encerra as sessões da conta (menos a atual, se for a própria) |
+
+Escalada de privilégio: só um administrador cria conta com o perfil Administrador, atribui ou
+retira esse perfil, ou altera, exclui ou redefine a senha de uma conta de administrador (`403`).
+Quem tem só a permissão da matriz administra as demais contas. Delegação (decisão do checkpoint
+da US3): quem não é administrador só concede o que já tem. Em `PUT /roles/:id`, cada célula que
+amplia o perfil precisa caber nas permissões de quem edita (alcance e áreas); reduzir ou manter é
+sempre permitido; o próprio perfil não pode ser alterado. Em `/users`, só atribui perfis cujas
+permissões estão todas cobertas pelas suas e não troca o próprio perfil (`403` com a mensagem). Desativar encerra as sessões na
+hora (US3-5). Nomes de perfis e áreas são únicos sem diferenciar maiúsculas nem acentos de
+caixa ("Comunicação" = "COMUNICAÇÃO").
+
+## Perfis (`access.roles`)
+
+| Método | Rota | Ação | Notas |
+|---|---|---|---|
+| GET | `/roles` | view | inclui `userCount` |
+| POST | `/roles` | create | `{ name, description }` |
+| GET | `/roles/:id` | view | `{ ..., permissions: [{ resource, action, scope, areaIds }], version }` |
+| PUT | `/roles/:id` | edit | substitui nome/descrição/matriz atomicamente; `version` obrigatório; perfil de sistema → `403` |
+| DELETE | `/roles/:id` | delete | `409 conflict/role_in_use` se houver usuários (US3-7) |
+| GET | `/resources` | view (`access.roles`) | catálogo da matriz: `{ items: [{ id, label, actions, ownable, areaScoped }], areas: [{ id, name, active, version }] }` (as áreas vêm junto para quem edita perfis sem "ver áreas") |
+
+## Áreas (`access.areas`)
+
+`GET /areas`, `POST /areas { name }`, `PATCH /areas/:id { name?, active?, version }`,
+`DELETE /areas/:id` (`409 conflict/area_in_use` se houver vínculos → usar `active=false`).
+
+## Auditoria (`audit.events`)
+
+| Método | Rota | Notas |
+|---|---|---|
+| GET | `/audit?from=&to=&userId=&action=&resource=&outcome=` | paginado, mais recente primeiro |
+| GET | `/audit/export.csv?<mesmos filtros>` | CSV UTF-8 com BOM, `;` como separador, máx. 100 mil linhas |
+
+Não há `POST/PATCH/DELETE` (FR-031).
+
+## Configurações do sistema (`system.settings`, somente Administrador)
+
+| Método | Rota | Corpo |
+|---|---|---|
+| GET | `/settings` | `{ site: { name }, security: {...}, ipRanges: [...], versions }` |
+| PATCH | `/settings/site` | `{ name, version }` |
+| PATCH | `/settings/security` | parâmetros FR-016a + `version`; fora dos limites → `400` |
+| PUT | `/settings/ip-ranges` | `{ ranges: [{ cidr, description }], version }`; `409 conflict/self_lockout` se excluir o IP atual (FR-010b) |
+
+## Backup (`backup.runs`, somente Administrador)
+
+| Método | Rota | Notas |
+|---|---|---|
+| GET | `/backups` | lista + `{ schedule, lastSuccessAt, alert }` (FR-046) |
+| POST | `/backups` | inicia backup manual → `202 { id }`; `409 conflict/busy` se outro em andamento |
+| GET | `/backups/:id` | status |
+| GET | `/backups/:id/download` | stream do arquivo `.mibk` |
+| DELETE | `/backups/:id` | |
+| PUT | `/backups/schedule` | `{ enabled, time, retentionDays, version }` |
+| PUT | `/backups/password` | `{ currentPassword, newPassword }` — ambos obrigatórios; nova senha com no mínimo 12 caracteres; gera um novo par de chaves e recifra o cofre do keyring (FR-042b, backup-format.md); senha atual errada → `400 validation/bad_backup_password` + auditoria |
+| PUT | `/backups/upload` | Corpo bruto `application/octet-stream` (o arquivo `.mibk`), gravado em stream em `data/tmp/` com contador de bytes (acima de `MI_UPLOAD_MAX_BYTES` → `413`, arquivo parcial removido); valida magic e header e move para `data/backups/` com nome gerado pelo servidor (`kind=uploaded`) → `201 { id }`. Sem multipart. |
+| POST | `/backups/:id/restore` | `{ confirm: "RESTAURAR", backupPassword, acceptUnverified? }` (`acceptUnverified` obrigatório quando o backup não é verificado → senão `422 unprocessable/unverified_backup`, backup-format.md); header e senha verificados **antes** de responder, sem manutenção nem backup de segurança → `202`; senha errada → `400 validation/bad_backup_password` (+ auditoria); 5 senhas erradas em 15 min → `429 locked` por 15 min; arquivo inválido → `422 unprocessable/invalid_backup`; versão mais nova → `422 unprocessable/newer_version` |
+
+## Cabeçalhos de segurança (FR-051) em todas as respostas
+
+`Content-Security-Policy: default-src 'self'; img-src 'self' data: blob:; style-src 'self'
+'nonce-<aleatório por resposta>'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action
+'self'`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`,
+`Cross-Origin-Opener-Policy: same-origin`, `Permissions-Policy: camera=(), microphone=(),
+geolocation=()`, `Strict-Transport-Security` (só em HTTPS), `Cache-Control: no-store` em
+`/api/*`.
+
+O nonce de `style-src` é novo a cada resposta e é o único jeito de um `<style>` em linha ser
+aceito (nunca `'unsafe-inline'`). O `index.html` (servido em `/` e `/index.html` com
+`Cache-Control: no-store`) recebe o mesmo nonce no lugar do marcador `__MI_CSP_NONCE__` gravado
+pelo build (`html.cspNonce` do Vite); o frontend o entrega à Radix (`get-nonce` e
+`Select.Viewport nonce`), que injeta `<style>` ao abrir diálogos e listas.

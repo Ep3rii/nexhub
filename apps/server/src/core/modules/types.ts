@@ -1,0 +1,200 @@
+import type { DatabaseSync } from "node:sqlite";
+import type { Action, Grant, ResourceDefinition } from "@mi/shared";
+import type { Context } from "hono";
+import type { Config } from "../config/index.ts";
+import type { DbHandle } from "../db/connection.ts";
+import type { Migration } from "../db/migrator.ts";
+import type { Logger } from "../log/index.ts";
+
+// Contrato: specs/001-platform-foundation/contracts/module-contract.md
+
+/** Usuário autenticado como o núcleo o enxerga. */
+export interface AuthUser {
+  id: number;
+  username: string;
+  displayName: string;
+  role: { id: number; name: string; isSystem: boolean };
+  mustChangePassword: boolean;
+}
+
+export interface SessionInfo {
+  sessionId: string;
+  user: AuthUser;
+  csrfToken: string;
+}
+
+// ---------------------------------------------------------------- providers
+
+export interface SessionResolver {
+  /** `null` (e sessão apagada) se inválida, expirada ou de usuário inexistente/desativado. */
+  resolve(token: string, now: Date): Promise<SessionInfo | null>;
+}
+
+export interface PermissionProvider {
+  grantsFor(userId: number): Promise<{ isAdmin: boolean; grants: Grant[] }>;
+}
+
+export interface AreaUsageProvider {
+  countItemsInArea(areaId: number): Promise<number>;
+}
+
+export interface AuditEvent {
+  userId: number | null;
+  username: string;
+  action: string;
+  resource?: string;
+  itemId?: string;
+  outcome: "success" | "denied" | "error";
+  summary?: Record<string, unknown>;
+  ip?: string;
+}
+
+export interface AuditSink {
+  record(event: AuditEvent): void;
+}
+
+/** Faixas de IP que podem usar o login e o painel (FR-010a). */
+export interface IpAllowlist {
+  allows(ip: string): boolean;
+}
+
+export interface CoreProviders {
+  sessionResolver: SessionResolver;
+  ipAllowlist: IpAllowlist;
+  permissionProvider: PermissionProvider;
+  areaUsage: AreaUsageProvider[];
+  auditSink: AuditSink;
+}
+
+// ---------------------------------------------------------------- rotas
+
+export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+
+/** Quem pode chamar a rota. Toda rota declara exatamente um destes (SC-003). */
+export type RouteAccess =
+  | { public: true }
+  | { authenticated: true }
+  | { adminOnly: true }
+  | { resource: string; action: Action };
+
+/** Dados válidos para a varredura de autorização exercitar a rota (module-contract). */
+export interface RouteFixture {
+  params?: Record<string, string>;
+  query?: Record<string, string>;
+  body?: unknown;
+  /** Status esperado para o usuário com permissão. */
+  expect: number;
+  /** Prepara dados antes da chamada (ex.: cria o item a editar); pode devolver params. */
+  setup?: (
+    ctx: CoreContext,
+    actor: AuthUser,
+  ) => Promise<Record<string, string> | undefined> | Record<string, string> | undefined;
+}
+
+export interface RouteOptions {
+  access: RouteAccess;
+  fixture?: RouteFixture;
+  /** Liberada mesmo com troca de senha obrigatória (`me`, `password`, `logout`). */
+  allowDuringPasswordChange?: boolean;
+  /** Dispensa o token CSRF (só login); a verificação de `Origin` continua. */
+  csrfTokenExempt?: boolean;
+  /** Corpo maior que 1 MB em stream (upload de backup). */
+  streamingBody?: boolean;
+}
+
+export type RouteHandler = (c: Context<AppEnv>) => Response | Promise<Response>;
+
+export interface RouteDefinition extends RouteOptions {
+  module: string;
+  method: HttpMethod;
+  /** Relativo a /api/v1, ex.: "/users/:id" */
+  path: string;
+  handler: RouteHandler;
+}
+
+export interface Router {
+  get(path: string, opts: RouteOptions, handler: RouteHandler): void;
+  post(path: string, opts: RouteOptions, handler: RouteHandler): void;
+  put(path: string, opts: RouteOptions, handler: RouteHandler): void;
+  patch(path: string, opts: RouteOptions, handler: RouteHandler): void;
+  delete(path: string, opts: RouteOptions, handler: RouteHandler): void;
+}
+
+// ---------------------------------------------------------------- jobs
+
+export interface JobDefinition {
+  id: string;
+  /** Horário local diário "HH:MM", ou função lida a cada agendamento (null = desativado). */
+  dailyAt: string | (() => string | null);
+  run(): Promise<void> | void;
+}
+
+// ---------------------------------------------------------------- módulo
+
+export interface ServerModule {
+  name: string;
+  migrations: Migration[];
+  resources?: ResourceDefinition[];
+  services?(ctx: CoreContext): object;
+  /** Chamado após serviços e providers, antes das rotas (ex.: sincronizar recursos). */
+  onBoot?(ctx: CoreContext): void | Promise<void>;
+  routes?(router: Router, ctx: CoreContext): void;
+  jobs?(ctx: CoreContext): JobDefinition[];
+  backup?: {
+    /** Diretórios relativos a data/ incluídos no backup e trocados na restauração. */
+    paths?: string[];
+    /** Passo 5 da restauração (backup-format.md): só tabelas do próprio módulo. */
+    onRestore?(staged: DatabaseSync, current: DatabaseSync): void;
+  };
+  providers?(ctx: CoreContext): Partial<CoreProviders>;
+}
+
+export interface ResourceRegistry {
+  get(id: string): ResourceDefinition | undefined;
+  all(): ResourceDefinition[];
+}
+
+export interface Authz {
+  /** Lança 403 (auditado) se o usuário não tiver a ação em nenhum alcance. */
+  check(session: SessionInfo, resource: string, action: Action, ip?: string): Promise<void>;
+  /** Restrição a aplicar no WHERE do repositório. */
+  filter(
+    user: AuthUser,
+    resource: string,
+    action: Action,
+  ): Promise<{ all: true } | { all: false; ownerId?: number; areaIds?: number[]; none?: boolean }>;
+}
+
+export interface CoreContext {
+  db: DbHandle;
+  config: Config;
+  logger: Logger;
+  clock: () => Date;
+  /** Disponível após o boot (todos os módulos registrados). */
+  readonly providers: CoreProviders;
+  audit: AuditSink;
+  resources: ResourceRegistry;
+  authz: Authz;
+  /** Serviços de outros módulos, por nome do módulo. */
+  service<T = unknown>(module: string): T;
+  maintenance: MaintenanceState;
+}
+
+export interface MaintenanceState {
+  readonly active: boolean;
+  enter(reason: string): void;
+  leave(): void;
+}
+
+// ---------------------------------------------------------------- Hono
+
+export interface AppVariables {
+  requestId: string;
+  ip: string;
+  session: SessionInfo | null;
+  logger: Logger;
+}
+
+export interface AppEnv {
+  Variables: AppVariables;
+}

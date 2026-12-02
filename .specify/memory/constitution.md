@@ -1,11 +1,9 @@
 <!--
 Sync Impact Report
-- Version change: 1.0.0 → 1.0.1 (PATCH: atualização de versão do runtime; nenhum princípio mudou)
-- Modificado: II. Instalação Mínima e Portável e Restrições Técnicas — "Node.js 24 LTS" →
-  "Node.js 26 LTS" (LTS ativo desde 2026-10-28), por decisão do responsável em 2026-12-02
-- Seções adicionadas/removidas: nenhuma
-- Templates: sem alteração (lidos em tempo de execução)
-- TODOs adiados: nenhum
+- Version: 1.0.1 → 1.0.2 (PATCH, esclarecimento)
+- Princípio II: snapshot de backup aceita `VACUUM INTO` ou a API online `backup()` do SQLite;
+  nome da variável de proxy alinhado a `MI_TRUSTED_PROXIES`.
+- Templates: sem impacto. Código: nenhum ainda.
 -->
 # Modelo Intranet Constitution
 
@@ -42,8 +40,9 @@ segurança é o requisito explícito do produto.
   administrador inicial e registra o serviço (WinSW no Windows, systemd no Linux). Um
   Dockerfile é opcional e não pode ser o único caminho.
 - HTTPS MUST ser suportado nativamente (certificado PFX/PEM via `.env`) e atrás de proxy
-  reverso (`TRUST_PROXY`).
-- Backup MUST ser embutido: snapshot consistente do SQLite (`VACUUM INTO`) mais arquivo
+  reverso (`MI_TRUSTED_PROXIES`).
+- Backup MUST ser embutido: snapshot consistente do SQLite (`VACUUM INTO` ou a API online
+  `backup()`) mais arquivo
   dos uploads, com retenção configurável e restauração pelo painel.
 - Todos os dados mutáveis MUST ficar em um único diretório `data/` configurável.
 
@@ -130,4 +129,4 @@ segurança é o requisito explícito do produto.
   princípio ou seção novos; PATCH para esclarecimentos.
 - Toda revisão de código MUST verificar conformidade com os princípios I a VII.
 
-**Version**: 1.0.1 | **Ratified**: 2026-12-02 | **Last Amended**: 2026-12-02
+**Version**: 1.0.2 | **Ratified**: 2026-12-02 | **Last Amended**: 2026-12-02

@@ -1,0 +1,80 @@
+#!/usr/bin/env node
+// `npm run dev` (T055a): ambiente de desenvolvimento.
+// Na primeira execução gera `.env.development` e roda o bootstrap (admin com senha impressa uma
+// única vez); depois sobe o servidor com `node --watch` e o Vite em paralelo.
+
+import { spawn } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import { existsSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { bootstrap } from "./setup/server-call.mjs";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const envFile = join(root, ".env.development");
+const serverSource = join(root, "apps", "server", "src", "main.ts");
+const secret = () => randomBytes(32).toString("base64url");
+// senha aleatória legível, longe das listas de senhas comuns
+const password = () => `dev-${randomBytes(9).toString("base64url")}`;
+
+if (!existsSync(envFile)) {
+  writeFileSync(
+    envFile,
+    [
+      "# Gerado por scripts/dev.mjs: só para desenvolvimento local.",
+      "MI_TRANSPORT=http",
+      "MI_HOST=127.0.0.1",
+      "MI_PORT=8020",
+      "MI_DATA_DIR=./.data",
+      "MI_PUBLIC_ORIGIN=http://localhost:5173",
+      `MI_SESSION_SECRET=${secret()}`,
+      `MI_BACKUP_SIGNING_SEED=${secret()}`,
+      "MI_LOG_LEVEL=debug",
+      "",
+    ].join("\n"),
+    { mode: 0o600 },
+  );
+  console.log("Criado .env.development.");
+}
+
+// idempotente: na primeira vez cria admin e keyring; depois só aplica migrações
+const adminPassword = password();
+const backupPassword = `${password()}-backup`;
+const result = bootstrap({
+  envFile,
+  root,
+  entry: serverSource,
+  noDrop: true,
+  input: {
+    siteName: "Intranet (desenvolvimento)",
+    admin: { username: "admin", displayName: "Administrador", password: adminPassword },
+    backupPassword,
+  },
+});
+if (result.adminCreated) {
+  console.log("\n  Administrador de desenvolvimento (anote, não será mostrado de novo):");
+  console.log("    usuário: admin");
+  console.log(`    senha:   ${adminPassword}`);
+  console.log(`    senha de backup: ${backupPassword}\n`);
+}
+
+const children = [
+  spawn(process.execPath, ["--watch", serverSource, `--env=${envFile}`], { cwd: root, stdio: "inherit" }),
+  spawn(process.execPath, [join(root, "node_modules", "vite", "bin", "vite.js")], {
+    cwd: join(root, "apps", "web"),
+    stdio: "inherit",
+  }),
+];
+console.log(
+  "Servidor: http://127.0.0.1:8020   Interface: http://localhost:5173   Painel: http://localhost:5173/#/admin",
+);
+
+let exiting = false;
+const stopAll = (code = 0) => {
+  if (exiting) return;
+  exiting = true;
+  for (const c of children) if (c.exitCode === null) c.kill();
+  process.exitCode = code;
+};
+for (const c of children) c.on("exit", (code) => stopAll(code ?? 0));
+for (const s of ["SIGINT", "SIGTERM"]) process.on(s, () => stopAll(0));

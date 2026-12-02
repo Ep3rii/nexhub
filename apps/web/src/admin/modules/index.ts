@@ -1,0 +1,68 @@
+import type { Action } from "@mi/shared";
+import { type ComponentType, lazy } from "react";
+import type { Params } from "../../router/index.ts";
+
+/**
+ * Módulos de administração (T082): cada tela declara rota, título, item de menu e a permissão
+ * que a libera (FR-026). O código de cada módulo é carregado sob demanda (chunk próprio).
+ */
+
+/** Quem vê a tela: só administrador, quem tem a ação no recurso, ou qualquer sessão. */
+export type Requirement = { adminOnly: true } | { resource: string; action: Action } | null;
+
+export interface AdminScreen {
+  path: string;
+  title: string;
+  /** Item do menu (omitido = tela fora do menu, ex.: formulários). */
+  menu?: string;
+  requires: Requirement;
+  Component: ComponentType<{ params: Params }>;
+}
+
+const UsersPage = lazy(() => import("./users/UsersPage.tsx"));
+const UserFormPage = lazy(() => import("./users/UserFormPage.tsx"));
+const RolesPage = lazy(() => import("./roles/RolesPage.tsx"));
+const RoleEditorPage = lazy(() => import("./roles/RoleEditorPage.tsx"));
+const AreasPage = lazy(() => import("./areas/AreasPage.tsx"));
+
+export const MODULE_SCREENS: AdminScreen[] = [
+  {
+    path: "/admin/usuarios",
+    title: "Usuários",
+    menu: "Usuários",
+    requires: { resource: "access.users", action: "view" },
+    Component: UsersPage,
+  },
+  {
+    path: "/admin/usuarios/novo",
+    title: "Novo usuário",
+    requires: { resource: "access.users", action: "create" },
+    Component: UserFormPage,
+  },
+  {
+    path: "/admin/usuarios/:id",
+    title: "Usuário",
+    requires: { resource: "access.users", action: "view" },
+    Component: UserFormPage,
+  },
+  {
+    path: "/admin/perfis",
+    title: "Perfis e permissões",
+    menu: "Perfis e permissões",
+    requires: { resource: "access.roles", action: "view" },
+    Component: RolesPage,
+  },
+  {
+    path: "/admin/perfis/:id",
+    title: "Perfil",
+    requires: { resource: "access.roles", action: "view" },
+    Component: RoleEditorPage,
+  },
+  {
+    path: "/admin/areas",
+    title: "Áreas",
+    menu: "Áreas",
+    requires: { resource: "access.areas", action: "view" },
+    Component: AreasPage,
+  },
+];

@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Reportar falha de segurança
+    url: https://github.com/Ep3rii/modelo-intranet/security/advisories/new
+    about: Em privado, só para os mantenedores (veja o SECURITY.md).
