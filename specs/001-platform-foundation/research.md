@@ -153,8 +153,8 @@ Pesquisa de 2026-12-02. Cada item: Decisão / Justificativa / Alternativas.
   `@axe-core/playwright` para E2E e acessibilidade (SC-009). O build do servidor usa
   **esbuild**, gerando um único `dist/server.mjs`, e o do frontend usa o
   Vite. O pacote de release é um zip montado por script Node (`scripts/package.mjs`) com
-  `dist/`, `setup.mjs`, `deploy/`, `LICENSES/` e um `node_modules` vazio, porque tudo vai
-  empacotado no bundle.
+  `dist/`, `setup.mjs`, `scripts/setup/`, `deploy/` e `LICENSES/`, sem `node_modules`, porque
+  tudo vai empacotado no bundle.
 - **Justificativa**: com um único arquivo empacotado, a instalação não precisa de `npm install`
   no servidor (SC-001).
 - **Regra de dependências nativas**: vale para a árvore de **produção** (o que vai para o

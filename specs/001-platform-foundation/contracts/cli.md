@@ -31,14 +31,16 @@ Administradores).
    usuário/nome/senha do administrador (com confirmação e política de senha), senha de backup
    (mínimo 12 caracteres, com confirmação e aviso de irrecuperabilidade).
 3. Se `.env` já existe: não altera segredos nem dados; oferece apenas reconfigurar serviço.
-4. Gera `MI_SESSION_SECRET`, grava `.env` com permissões restritas, cria `data/` (e copia o
+4. Cria (se não existir) a conta de serviço sem privilégios: usuário de sistema
+   `modelo-intranet` no Linux (`useradd --system`); `NT AUTHORITY\LocalService` no Windows. A
+   conta existe antes de qualquer arquivo ser gravado, para que `chown`/ACL e a troca de usuário
+   dos comandos que abrem o banco funcionem já na primeira instalação.
+5. Gera `MI_SESSION_SECRET` e `MI_BACKUP_SIGNING_SEED`, grava `.env` com permissões restritas, cria `data/` (e copia o
    certificado para `data/tls/`), aplica migrações, cria o administrador e gera o keyring de
    backup (par X25519 com a chave privada cifrada pela senha de backup, ver backup-format.md).
-5. Cria/usa a conta de serviço sem privilégios (usuário `modelo-intranet` no Linux;
-   `NT AUTHORITY\LocalService` no Windows) e dá a ela acesso de escrita só a `data/` (e leitura
-   ao `.env`).
-6. Registra e inicia o serviço com início automático e reinício em falha (FR-004).
-7. Mostra a URL de acesso e `#/admin`. Nunca imprime segredos (FR-003).
+6. Dá à conta de serviço acesso de escrita só a `data/` (e leitura ao `.env`).
+7. Registra e inicia o serviço com início automático e reinício em falha (FR-004).
+8. Mostra a URL de acesso e `#/admin`. Nunca imprime segredos (FR-003).
 
 ## Serviço
 

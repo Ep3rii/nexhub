@@ -103,7 +103,7 @@ packages/
 apps/
 ├── server/
 │   ├── src/
-│   │   ├── main.ts          # boot: config → db → migrations → módulos → http → jobs
+│   │   ├── main.ts          # boot: config → recuperação do journal → db → migrations → módulos → http → jobs
 │   │   ├── bootstrap.ts     # modo --bootstrap chamado pelo setup (migrações, admin, settings)
 │   │   ├── core/
 │   │   │   ├── config/      # leitura e validação do .env
@@ -118,8 +118,8 @@ apps/
 │   │   │   ├── log/         # logger JSON + redação
 │   │   │   └── maintenance/ # modo manutenção
 │   │   └── modules/
-│   │       ├── system/      # settings, health, public/site
-│   │       ├── access/      # users, roles, permissions, areas, ip-ranges, security params
+│   │       ├── system/      # settings (inclui faixas de IP e parâmetros de segurança), health, public/site
+│   │       ├── access/      # users, roles, permissions, areas
 │   │       ├── auth/        # login, logout, me, password, sessions, attempts
 │   │       ├── audit/       # events, retention, export CSV
 │   │       └── backup/      # runner, format (.mibk), restore, schedule, uploads de backup

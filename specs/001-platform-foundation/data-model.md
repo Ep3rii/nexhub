@@ -54,6 +54,7 @@ Chaves desta fase e padrões:
 | id | INTEGER PK | |
 | name | TEXT | único (case-insensitive, `COLLATE NOCASE`), 1–80 |
 | active | INTEGER (0/1) | padrão 1; desativar no lugar de excluir se houver vínculos (FR-023b) |
+| version | INTEGER | controle otimista (edição concorrente → 409) |
 | created_at / updated_at | TEXT | |
 
 ### access_roles
@@ -209,6 +210,7 @@ que roda com um sinalizador de conexão próprio. Índices: `(at)`, `(user_id, a
 | app_version | TEXT | |
 | schema_versions | TEXT (JSON) | versão de migração por módulo |
 | sha256 | TEXT NULL | do arquivo cifrado |
+| signature | TEXT | `valid` \| `unverified` — assinatura Ed25519 desta instalação (backup-format.md); calculada na geração, no envio e na reconciliação, e recalculada na restauração |
 | error | TEXT NULL | detalhe técnico (só log e registro; a tela mostra mensagem amigável + id, FR-052) |
 | started_at / finished_at | TEXT | |
 | created_by | INTEGER NULL | |

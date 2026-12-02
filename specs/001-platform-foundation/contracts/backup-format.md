@@ -57,7 +57,30 @@ de 32 B derivada por scrypt (`maxmem` 256 MiB, sob o semáforo de 1 hash por vez
 [ magic "MIBK" (4 B) ][ format version u16 = 1 ]
 [ header length u32 ][ header JSON (UTF-8, não cifrado) ][ keyCheck (32 B) ]
 [ chunk 1 ] ... [ chunk N ]
+[ assinatura: "MISG" (4 B) ][ chave pública Ed25519 (32 B) ][ assinatura Ed25519 (64 B) ]
 ```
+
+### Assinatura de procedência
+
+A cifragem usa só chaves públicas, então quem conhece uma `publicKey` (por exemplo, lida de um
+backup antigo decifrado) conseguiria montar um arquivo que passa no `keyCheck`. Para impedir
+que um arquivo forjado seja restaurado sem aviso, todo backup gerado pela instalação é
+**assinado**:
+
+- Chave de assinatura Ed25519 derivada de `MI_BACKUP_SIGNING_SEED` (32 B no `.env`, gerado pelo
+  instalador; fica **fora** do banco e, portanto, fora de qualquer backup). Assina sem senha,
+  então backups automáticos continuam sem intervenção.
+- Assinatura = Ed25519 sobre `"mibk-sig/v1" ‖ SHA-256(todos os bytes do arquivo antes do trecho
+  "MISG")`, calculado em stream durante a gravação.
+- Um arquivo é **verificado** quando a assinatura é válida e a chave pública do trecho é a desta
+  instalação. Caso contrário (backup de outra instalação, `.env` perdido ou trocado, assinatura
+  ausente ou inválida) ele é **não verificado**: pode ser restaurado, mas só com confirmação
+  explícita (`acceptUnverified: true` na API e um aviso destacado com confirmação digitada na
+  tela). Sem essa confirmação → `422 unprocessable/unverified_backup`.
+- O estado fica em `backup_runs.signature` (data-model) e é recalculado na extração (passo 2 da
+  execução), antes de qualquer mudança.
+- Perder ou trocar `MI_BACKUP_SIGNING_SEED` não impede restaurar: os backups antigos passam a
+  exigir a confirmação de não verificado.
 
 - `header length` ≤ 64 KiB; acima disso → `422 invalid_backup` sem ler o resto.
 - `keyCheck` = `HMAC-SHA256(checkKey, bytes exatos de magic ‖ version ‖ header length ‖ header
@@ -133,10 +156,13 @@ serem verificados; o banco restaurado é **preparado por completo antes da troca
 diretórios é o único ponto sem volta.
 
 1. **Verificação síncrona** (antes de responder `202`, com o site no ar): passos 1–4 da
-   validação. Senha errada → `400 bad_backup_password` auditado, sem manutenção nem backup de
+   validação; se `backup_runs.signature` não for `valid`, exige `acceptUnverified: true`
+   (senão `422 unverified_backup`). Senha errada → `400 bad_backup_password` auditado, sem manutenção nem backup de
    segurança. Após 5 senhas erradas em 15 minutos, novas tentativas de restauração são recusadas
    com `429 locked` por 15 minutos (contador em memória, por instalação).
-2. Responde `202`; extrai e verifica (passos 5–6) em `data/tmp/restore-<id>/` com o site no ar.
+2. Responde `202`; extrai e verifica (passos 5–6) em `data/tmp/restore-<id>/` com o site no ar,
+   recalculando a assinatura; se o resultado não for `valid` e não houver `acceptUnverified`,
+   aborta aqui.
    Todo caminho declarado em `backup.paths` que não vier no arquivo é criado vazio no staging,
    para que **todos** os caminhos sejam trocados juntos. Falha → staging apagado, nada alterado.
 3. Modo manutenção; aguarda requisições e downloads em andamento terminarem (máx. 30 s; os que

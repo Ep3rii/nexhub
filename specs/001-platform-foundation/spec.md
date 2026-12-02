@@ -371,6 +371,9 @@ contém link nem código do painel.
   irrecuperáveis se a senha for perdida.
 - **FR-043**: Cada backup MUST conter identificação da versão da aplicação e verificação de
   integridade; restaurações MUST recusar arquivos inválidos, adulterados ou de versão mais nova.
+- **FR-043a**: Backups gerados pela instalação MUST ser assinados de forma que um arquivo
+  forjado ou vindo de outra origem seja identificado como "não verificado"; restaurar um
+  backup não verificado MUST exigir confirmação explícita adicional do administrador.
 - **FR-044**: A restauração MUST exigir confirmação explícita, gerar antes um backup de
   segurança, colocar o site em manutenção durante o processo, invalidar todas as sessões e
   registrar o evento. Registros de auditoria gerados depois do backup restaurado MUST ser
@@ -421,8 +424,9 @@ contém link nem código do painel.
   têm um usuário criador (dono).
 - **Sessão**: usuário, criação, último uso, expiração, endereço de origem e agente do navegador.
 - **Registro de auditoria**: data/hora, usuário, origem, ação, recurso, item, resultado, resumo.
-- **Backup**: data, tipo (automático/manual/segurança), tamanho, versão da aplicação,
-  verificação de integridade, status (em andamento/concluído/falho).
+- **Backup**: data, tipo (automático/manual/segurança/enviado), tamanho, versão da aplicação,
+  verificação de integridade, procedência (verificado desta instalação ou não), status (em
+  andamento/concluído/falho).
 - **Faixas de acesso ao painel**: lista de faixas de endereços permitidas, com descrição.
 - **Parâmetros de segurança**: inatividade e duração máxima da sessão, tentativas, janela e
   duração do bloqueio, tamanho mínimo de senha.
