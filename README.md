@@ -4,8 +4,9 @@ Intranet auto-hospedada com painel administrativo e construtor visual de página
 site WordPress legado. Roda com **Node.js 26** e **SQLite embutido** (`node:sqlite`), sem
 dependências nativas, no Windows e no Linux a partir do mesmo pacote.
 
-> Estado: em desenvolvimento. Especificação 001 (Fundação): instalação, serviço e HTTPS prontos;
-> login, permissões, backup e auditoria vêm nas próximas etapas.
+> Estado: em desenvolvimento. Especificação 001 (Fundação): instalação, serviço, HTTPS, login do
+> painel, faixas de IP e parâmetros de segurança prontos; usuários e perfis, backup e auditoria
+> vêm nas próximas etapas.
 > Detalhes em [specs/001-platform-foundation/](specs/001-platform-foundation/).
 
 ## Instalar (pacote)
@@ -25,12 +26,14 @@ sem ela nenhum backup pode ser restaurado). Ele registra o serviço com início 
 reinício em falha: WinSW com a conta LocalService no Windows, systemd com usuário dedicado no
 Linux.
 
-| Comando                                                          | Para quê                                                                   |
-| ---------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `node setup.mjs`                                                 | Instala ou, se já instalado, só atualiza o banco e o serviço (idempotente) |
-| `node setup.mjs install --update-tls --tls-pfx=...`              | Troca o certificado                                                        |
-| `node setup.mjs service install\|uninstall\|start\|stop\|status` | Controla o serviço (`uninstall` preserva os dados)                         |
-| `node setup.mjs doctor`                                          | Diagnóstico de Node, porta, certificado, permissões, disco e serviço       |
+| Comando                                                          | Para quê                                                                     |
+| ---------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `node setup.mjs`                                                 | Instala ou, se já instalado, só atualiza o banco e o serviço (idempotente)   |
+| `node setup.mjs install --update-tls --tls-pfx=...`              | Troca o certificado                                                          |
+| `node setup.mjs service install\|uninstall\|start\|stop\|status` | Controla o serviço (`uninstall` preserva os dados)                           |
+| `node setup.mjs doctor`                                          | Diagnóstico de Node, porta, certificado, permissões, disco e serviço         |
+| `node setup.mjs reset-ip-ranges`                                 | Recuperação: volta as faixas de acesso ao painel às redes privadas           |
+| `node setup.mjs reset-admin-password --user=...`                 | Recuperação: senha temporária para um administrador (troca no próximo login) |
 
 Modo não interativo e demais opções: [quickstart](specs/001-platform-foundation/quickstart.md) e
 [contracts/cli.md](specs/001-platform-foundation/contracts/cli.md). Docker (opcional):

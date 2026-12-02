@@ -147,6 +147,7 @@ export function authRoutes(router: Router, ctx: CoreContext, passwords: AuthPass
         })),
         csrfToken: session.csrfToken,
         mustChangePassword: session.user.mustChangePassword,
+        passwordPolicy: { minLength: params().minPasswordLength },
       });
     },
   );

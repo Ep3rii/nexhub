@@ -18,6 +18,9 @@ Comandos:
   service install|uninstall|start|stop|status
                           Registra/remove/controla o serviço (uninstall preserva data/).
   doctor                  Verifica Node, porta, certificado, permissões, disco e serviço.
+  reset-ip-ranges         Volta as faixas de acesso ao painel para as redes privadas padrão.
+  reset-admin-password --user=...
+                          Gera senha temporária para um administrador (troca no próximo login).
 
 Opções gerais:
   --skip-service          Não cria conta nem serviço (contêiner ou testes).
@@ -48,8 +51,11 @@ export async function main(argv) {
         return (await doctor(flags)) ? EXIT.ok : EXIT.error;
       }
       case "reset-ip-ranges":
-      case "reset-admin-password":
-        throw new SetupError(`O comando "${command}" chega numa próxima versão.`);
+      case "reset-admin-password": {
+        const { recoveryCommand } = await import("./recovery.mjs");
+        recoveryCommand(command, flags);
+        return EXIT.ok;
+      }
       default:
         throw new SetupError(`Comando desconhecido: ${command}. Use "node setup.mjs --help".`);
     }

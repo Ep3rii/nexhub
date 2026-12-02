@@ -23,6 +23,7 @@ import type { ServerModule } from "./core/modules/types.ts";
 import { productModules } from "./modules/index.ts";
 import type { SettingsService } from "./modules/service-contracts.ts";
 import { createJobStateStore } from "./modules/system/service.ts";
+import { runRecover } from "./recover.ts";
 
 export const DB_RELATIVE_PATH = DB_FILE;
 
@@ -136,6 +137,34 @@ async function bootstrapMain(config: Config): Promise<never> {
   }
 }
 
+/**
+ * Modo `--recover <comando> [--user=...]`: recuperação local (T069c). Só o JSON do resultado vai
+ * para a saída padrão; a senha temporária sai por ali, nunca por argumento nem pelo log.
+ */
+async function recoverMain(config: Config): Promise<never> {
+  const out = (o: unknown) =>
+    process.stdout.write(`${JSON.stringify(o)}
+`);
+  const i = process.argv.indexOf("--recover");
+  const command = process.argv[i + 1] ?? "";
+  try {
+    if (process.env.MI_BOOTSTRAP_NO_DROP !== "1") dropToServiceUser();
+    const logger = createLogger({ level: config.logLevel, dir: join(config.dataDir, "logs"), stdout: false });
+    const result = await runRecover({ config, logger, command, username: argValue("user") });
+    out({ ok: true, ...result });
+    process.exit(0);
+  } catch (err) {
+    if (err instanceof BootstrapError) {
+      out({ ok: false, message: err.message, fields: err.fields });
+      process.exit(1);
+    }
+    out({ ok: false, message: "Erro inesperado na recuperação. Veja data/logs." });
+    process.stderr.write(`${(err as Error)?.stack ?? String(err)}
+`);
+    process.exit(1);
+  }
+}
+
 /** Modo `--check-tls`: valida o certificado do `.env` e devolve validade e nomes (JSON). */
 function checkTlsMain(config: Config): never {
   const out = (o: unknown) =>
@@ -154,7 +183,10 @@ function checkTlsMain(config: Config): never {
   }
 }
 
-/** Ponto de entrada do processo: `node dist/server.mjs [--env=caminho/.env] [--bootstrap]`. */
+/**
+ * Ponto de entrada do processo:
+ * `node dist/server.mjs [--env=caminho/.env] [--bootstrap | --check-tls | --recover <comando>]`.
+ */
 async function main(): Promise<void> {
   const here = dirname(fileURLToPath(import.meta.url));
   let config: Config;
@@ -170,6 +202,7 @@ async function main(): Promise<void> {
   }
   if (process.argv.includes("--bootstrap")) await bootstrapMain(config);
   if (process.argv.includes("--check-tls")) checkTlsMain(config);
+  if (process.argv.includes("--recover")) await recoverMain(config);
   const logger = createLogger({ level: config.logLevel, dir: join(config.dataDir, "logs"), stdout: true });
   process.on("unhandledRejection", (err) => logger.error("promessa rejeitada sem tratamento", { err }));
 

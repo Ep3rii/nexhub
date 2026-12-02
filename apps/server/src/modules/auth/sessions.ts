@@ -1,6 +1,7 @@
 import { randomToken, sha256Hex } from "../../core/crypto/tokens.ts";
 import type { CoreContext, SessionInfo, SessionResolver } from "../../core/modules/types.ts";
 import type { AccessService, SessionService, SettingsService } from "../service-contracts.ts";
+import { userKey } from "./attempts.ts";
 
 const USER_AGENT_MAX = 300;
 /** `last_seen_at` é regravado no máximo uma vez por minuto (data-model.md). */
@@ -58,6 +59,11 @@ export function createSessionService(ctx: Ctx): SessionService {
     },
     invalidateAll() {
       return Number(db().prepare("DELETE FROM auth_sessions").run().changes);
+    },
+    unlockUser(username) {
+      const key = userKey(username);
+      db().prepare("DELETE FROM auth_lockouts WHERE key = ?").run(key);
+      db().prepare("DELETE FROM auth_login_attempts WHERE key = ? AND success = 0").run(key);
     },
   };
 }

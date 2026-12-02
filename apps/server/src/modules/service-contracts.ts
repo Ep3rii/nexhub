@@ -65,4 +65,6 @@ export interface SessionService {
   /** Encerra as sessões do usuário, exceto a indicada. */
   invalidateUser(userId: number, exceptSessionId?: string): number;
   invalidateAll(): number;
+  /** Apaga o bloqueio e as falhas de login da conta (recuperação local). */
+  unlockUser(username: string): void;
 }

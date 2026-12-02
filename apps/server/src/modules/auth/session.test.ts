@@ -1,3 +1,4 @@
+import { meResponseSchema } from "@mi/shared";
 import { describe, expect, it } from "vitest";
 import { createTestApp, TEST_PASSWORD, type TestApp } from "../../../test/helpers/app.ts";
 
@@ -147,5 +148,6 @@ describe("sessão", () => {
       { resource: "test.documents", action: "view", scope: "all", allAreas: true, areaIds: [] },
     ]);
     expect(body.csrfToken).toBe(s.csrfToken);
+    expect(meResponseSchema.parse(body).passwordPolicy).toEqual({ minLength: 12 });
   });
 });

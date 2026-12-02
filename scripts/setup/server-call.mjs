@@ -1,4 +1,4 @@
-// Chamadas ao servidor empacotado nos modos `--bootstrap` e `--check-tls` (contracts/cli.md):
+// Chamadas ao servidor empacotado nos modos `--bootstrap`, `--check-tls` e `--recover` (contracts/cli.md):
 // o instalador não abre o banco nem lê certificados por conta própria.
 
 import { installRoot, run, SetupError, serverEntry } from "./util.mjs";
@@ -22,8 +22,8 @@ function childEnv(overrides = {}, extra = {}) {
   return env;
 }
 
-function callServer(mode, { envFile, overrides, input, extraEnv, root = installRoot(), entry }) {
-  const r = run(process.execPath, [entry ?? serverEntry(root), `--env=${envFile}`, mode], {
+function callServer(mode, { envFile, overrides, input, extraEnv, args = [], root = installRoot(), entry }) {
+  const r = run(process.execPath, [entry ?? serverEntry(root), `--env=${envFile}`, mode, ...args], {
     cwd: root,
     env: childEnv(overrides, extraEnv),
     input: input === undefined ? undefined : JSON.stringify(input),
@@ -61,5 +61,18 @@ export function bootstrap({ envFile, input, noDrop, root, entry }) {
     extraEnv: noDrop ? { MI_BOOTSTRAP_NO_DROP: "1" } : {},
   });
   if (!result.ok) throw new SetupError(result.message ?? "Falha no bootstrap.", result.fields ?? {});
+  return result;
+}
+
+/** Recuperação local (`--recover <comando>`): o servidor abre o banco, aplica e audita. */
+export function recover({ envFile, command, user, noDrop, root, entry }) {
+  const result = callServer("--recover", {
+    envFile,
+    root,
+    entry,
+    args: [command, ...(user ? [`--user=${user}`] : [])],
+    extraEnv: noDrop ? { MI_BOOTSTRAP_NO_DROP: "1" } : {},
+  });
+  if (!result.ok) throw new SetupError(result.message ?? "Falha na recuperação.", result.fields ?? {});
   return result;
 }

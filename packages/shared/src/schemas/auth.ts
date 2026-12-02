@@ -44,6 +44,8 @@ export const meResponseSchema = z.object({
   ),
   csrfToken: z.string(),
   mustChangePassword: z.boolean(),
+  /** Política vigente, para o indicador da tela de troca de senha. */
+  passwordPolicy: z.object({ minLength: z.number().int() }),
 });
 export type MeResponse = z.infer<typeof meResponseSchema>;
 

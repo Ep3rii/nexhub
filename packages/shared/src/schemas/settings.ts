@@ -153,3 +153,9 @@ export const settingsResponseSchema = z.object({
   currentIp: z.string(),
 });
 export type SettingsResponse = z.infer<typeof settingsResponseSchema>;
+
+export const securityPatchResponseSchema = z.object({
+  security: securityParamsSchema,
+  version: z.number().int(),
+});
+export const ipRangesPutResponseSchema = z.object({ ipRanges: ipRangesSchema, version: z.number().int() });

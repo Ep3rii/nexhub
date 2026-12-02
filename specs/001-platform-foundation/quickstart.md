@@ -30,6 +30,10 @@ Na raiz do pacote extraído, como Administrador (Windows) ou root (Linux):
 node setup.mjs                 # assistente interativo
 node setup.mjs doctor          # diagnóstico: Node, porta, certificado, permissões, disco, serviço
 node setup.mjs service status  # install | uninstall | start | stop | status
+
+# recuperação local (auditada; não precisa reiniciar o serviço)
+node setup.mjs reset-ip-ranges                     # faixas de acesso ao painel → redes privadas
+node setup.mjs reset-admin-password --user=admin   # senha temporária; troca obrigatória no login
 ```
 
 Modo não interativo (senhas só por variável de ambiente, nunca por argumento):
