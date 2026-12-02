@@ -32,7 +32,7 @@ Na primeira execução de `dev`, um `.env.development` é criado com `MI_TRANSPO
 | 6 | Login e bloqueio (US2, SC-005) | 6 senhas erradas seguidas | 6ª recusada com `429`, mensagem genérica; evento na auditoria |
 | 7 | Troca de senha (US2-3) | Logar em 2 navegadores; trocar senha em um | O outro é deslogado |
 | 8 | Faixa de IP (FR-010a) | Restringir a `127.0.0.1/32`; acessar o painel de outra máquina | Painel recusado; `#/` funciona. `node setup.mjs reset-ip-ranges` restaura |
-| 9 | Permissões (US3, SC-003) | `npm run test -- authz` | Toda rota testada sem sessão / sem permissão / com permissão; alcance Próprios e por área via recurso de teste |
+| 9 | Permissões (US3, SC-003, SC-004) | `npm run test -- authz`; depois, cronometrar no painel um administrador criando um perfil, marcando permissões e cadastrando um usuário com esse perfil, sem ajuda | Toda rota testada sem sessão / sem permissão / com permissão; alcance Próprios e por área via recurso de teste; tarefa manual concluída em < 3 min na primeira tentativa |
 | 10 | Último admin (FR-027) | Tentar desativar o único admin | `409 last_admin` |
 | 11 | Backup e restauração (US4, SC-006) | Criar usuário X → backup manual → excluir X → restaurar com a senha de backup | X volta; todos deslogados; backup `safety` aparece na lista |
 | 12 | Backup inválido (US4-4/5) | Restaurar com senha errada; enviar arquivo adulterado | `400 bad_backup_password` / `422 invalid_backup`; nada alterado |

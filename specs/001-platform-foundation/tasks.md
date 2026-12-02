@@ -210,7 +210,7 @@ reinício, idempotência, HTTPS)
 
 - [ ] T083 [P] [US4] Testes do `stream-aead`: ida e volta; adulteração de header, de chunk ou de tag; truncamento (remoção do último chunk); reordenação; senha errada → erro específico, em `apps/server/src/core/crypto/stream-aead.test.ts`
 - [ ] T084 [P] [US4] Testes do formato `.mibk` (magic, versão, header como AAD, `schemaVersions` mais nova → `newer_version`, tar com `..`/link/absoluto recusado, manifesto com SHA-256 divergente) em `apps/server/src/modules/backup/format.test.ts`
-- [ ] T085 [P] [US4] Testes de integração: backup manual → excluir usuário → restaurar → usuário volta, sessões invalidadas, backup `safety` criado; `409 busy` com dois simultâneos; retenção só de `scheduled`; não-admin recebe `403` em todas as rotas; restauração de backup com `schemaVersions` menores que as atuais (fixture com migração extra simulada) aplica as migrações e o site volta funcional, em `apps/server/src/modules/backup/backup.test.ts`
+- [ ] T085 [P] [US4] Testes de integração: backup manual → excluir usuário → restaurar → usuário volta, sessões invalidadas, backup `safety` criado; `409 busy` com dois simultâneos; retenção só de `scheduled`; não-admin recebe `403` em todas as rotas; restauração de backup com `schemaVersions` menores que as atuais (fixture com migração extra simulada) aplica as migrações e o site volta funcional; alerta FR-046 com relógio falso (último backup automático falho → alerta; nenhum backup bem-sucedido há mais de 2 dias → alerta; backup recente → sem alerta), em `apps/server/src/modules/backup/backup.test.ts`
 - [ ] T086 [P] [US4] Teste de que o site responde durante o backup (requisições a `/` durante a geração), em `apps/server/src/modules/backup/availability.test.ts`
 
 ### Implementation for User Story 4
@@ -283,7 +283,7 @@ reinício, idempotência, HTTPS)
 - [ ] T112 [P] Escrever `README.md` (visão geral, requisitos, instalação Windows/Linux/Docker, operação, backup e restauração, solução de problemas) e `docs/arquitetura.md` (núcleo, contrato de módulo, como criar um módulo)
 - [ ] T113 [P] Criar `LICENSES/` com os avisos de terceiros (Hono, Zod, node-tar BlueOak, React, Radix, WinSW, lucide) gerados por `scripts/package.mjs`
 - [ ] T114 Rodar `/simplify` e `/code-review` nas mudanças da fase e corrigir os achados
-- [ ] T115 Executar a validação completa do [quickstart.md](quickstart.md) (cenários 1–18) em VMs Windows Server e Linux e registrar os resultados em `specs/001-platform-foundation/checklists/quickstart-run.md`
+- [ ] T115 Executar a validação completa do [quickstart.md](quickstart.md) (cenários 1–18) em VMs Windows Server e Linux e registrar os resultados, incluindo o tempo medido do SC-004 no cenário 9, em `specs/001-platform-foundation/checklists/quickstart-run.md`
 
 ---
 
