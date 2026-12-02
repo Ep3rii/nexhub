@@ -209,6 +209,74 @@ describe("/roles", () => {
   });
 });
 
+describe("/roles: delegação (quem não é administrador só concede o que tem)", () => {
+  const roleEditor = [
+    { resource: "access.roles", action: "view", scope: "all" },
+    { resource: "access.roles", action: "edit", scope: "all" },
+    { resource: "access.users", action: "view", scope: "all" },
+  ] as const;
+
+  it("concede o que tem, recusa o que não tem e não altera o próprio perfil", async () => {
+    const { t, admin } = await setup();
+    const delegate = await t.userSession({ role: roleEditor.map((g) => ({ ...g })) });
+    let role = await newRole(t, admin);
+
+    const wider = await put(t, delegate, role, [
+      { resource: "access.users", action: "view", scope: "all" },
+      { resource: "access.users", action: "delete", scope: "all" },
+    ]);
+    expect(wider.status).toBe(403);
+    expect((await json(wider)).error.message).toContain("Usuários: Excluir");
+    expect((await json(await t.request("GET", `/roles/${role.id}`, { session: admin }))).permissions).toEqual(
+      [],
+    );
+
+    const ok = await put(t, delegate, role, [{ resource: "access.users", action: "view", scope: "all" }]);
+    expect(ok.status).toBe(200);
+    role = await json(ok);
+
+    const own = await json(await t.request("GET", `/roles/${delegate.user.role.id}`, { session: admin }));
+    const self = await put(t, delegate, own, [
+      ...roleEditor,
+      { resource: "access.users", action: "edit", scope: "all" },
+    ]);
+    expect(self.status).toBe(403);
+    expect((await json(self)).error.message).toContain("próprio perfil");
+  });
+
+  it("reduzir ou manter o que o perfil já tinha é permitido mesmo sem ter a permissão", async () => {
+    const { t, admin } = await setup();
+    const delegate = await t.userSession({ role: roleEditor.map((g) => ({ ...g })) });
+    let role = await newRole(t, admin);
+    role = await json(
+      await put(t, admin, role, [
+        { resource: "access.users", action: "delete", scope: "all" },
+        { resource: "access.users", action: "edit", scope: "all" },
+      ]),
+    );
+
+    // mantém "excluir" (que o delegado não tem) e retira "editar": permitido
+    const kept = await put(
+      t,
+      delegate,
+      role,
+      [{ resource: "access.users", action: "delete", scope: "all" }],
+      {
+        name: "Comunicação (revisado)",
+      },
+    );
+    expect(kept.status).toBe(200);
+    expect((await json(kept)).permissions.map((p: Json) => p.action)).toEqual(["delete"]);
+  });
+
+  it("o administrador concede qualquer permissão", async () => {
+    const { t, admin } = await setup();
+    const role = await newRole(t, admin);
+    const res = await put(t, admin, role, [{ resource: "access.users", action: "delete", scope: "all" }]);
+    expect(res.status).toBe(200);
+  });
+});
+
 describe("/resources", () => {
   it("devolve o catálogo da matriz, sem os recursos só de administrador", async () => {
     const { t, admin } = await setup();

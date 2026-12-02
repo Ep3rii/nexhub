@@ -52,8 +52,8 @@ export function accessRoutes(r: Router, ctx: CoreContext, s: AccessRouteServices
 
   async function actor(c: C): Promise<Actor> {
     const { user, sessionId } = session(c);
-    const { isAdmin } = await ctx.providers.permissionProvider.grantsFor(user.id);
-    return { id: user.id, isAdmin, sessionId };
+    const { isAdmin, grants } = await ctx.providers.permissionProvider.grantsFor(user.id);
+    return { id: user.id, isAdmin, sessionId, roleId: user.role.id, grants };
   }
 
   function audit(c: C, action: string, resource: string, itemId: number, summary: Record<string, unknown>) {
@@ -181,7 +181,7 @@ export function accessRoutes(r: Router, ctx: CoreContext, s: AccessRouteServices
     { access: { resource: "access.roles", action: "edit" }, fixture: FIXTURES.putRole },
     async (c) => {
       const id = idParam(c);
-      const { before, after } = s.roles.replace(id, await readJson(c, rolePutSchema));
+      const { before, after } = s.roles.replace(id, await readJson(c, rolePutSchema), await actor(c));
       const cells = (d: typeof before) =>
         Object.fromEntries(
           d.permissions.map((p) => [

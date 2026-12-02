@@ -3,6 +3,7 @@ import { transaction } from "../../core/db/connection.ts";
 import { AppError } from "../../core/http/errors.ts";
 import type { CoreContext } from "../../core/modules/types.ts";
 import type { AccessService, SessionService } from "../service-contracts.ts";
+import { type Cell, uncoveredGrants } from "./delegation.ts";
 import type { AccessRepo, UserChanges, UserWithRoleRow } from "./repo.ts";
 
 /**
@@ -23,6 +24,9 @@ export interface Actor {
   id: number;
   isAdmin: boolean;
   sessionId: string;
+  /** Perfil e permissões de quem age: a delegação só concede o que a pessoa já tem. */
+  roleId: number;
+  grants: readonly Cell[];
 }
 
 export interface UserUpdateResult {
@@ -31,6 +35,8 @@ export interface UserUpdateResult {
 }
 
 const ADMIN_ONLY = "Só um administrador pode alterar contas e o perfil de administrador.";
+const OWN_ROLE = "Você não pode trocar o seu próprio perfil. Peça a um administrador.";
+const WIDER_ROLE = "Você só pode atribuir perfis com permissões que você também tem.";
 
 export function toUserDto(u: UserWithRoleRow): UserDto {
   return {
@@ -73,6 +79,15 @@ export function createUserAdmin(
   }
 
   /** FR-027: chamado dentro da transação, antes de gravar. */
+  /** Delegação: quem não é administrador não troca o próprio perfil nem atribui perfil mais amplo que o seu. */
+  function guardDelegation(actor: Actor, roleId: number, targetId: number | null) {
+    if (actor.isAdmin) return;
+    if (targetId === actor.id) throw new AppError("forbidden", { message: OWN_ROLE });
+    if (uncoveredGrants(actor.grants, [], repo.grantsForRole(roleId)).length > 0) {
+      throw new AppError("forbidden", { message: WIDER_ROLE });
+    }
+  }
+
   function guardLastAdmin(u: UserWithRoleRow, staysActiveAdmin: boolean) {
     const isActiveAdmin = u.role_is_system === 1 && u.status === "active";
     if (isActiveAdmin && !staysActiveAdmin && repo.countActiveAdmins() <= 1) {
@@ -107,6 +122,7 @@ export function createUserAdmin(
     async create(input: UserCreate, actor: Actor): Promise<UserDto> {
       const role = requireRole(input.roleId);
       guardAdminTarget(actor, role.is_system === 1);
+      guardDelegation(actor, role.id, null);
       const { id } = await base.createUser({
         username: input.username,
         displayName: input.displayName,
@@ -125,6 +141,7 @@ export function createUserAdmin(
         const u = load(id);
         const newRole = rest.roleId !== undefined ? requireRole(rest.roleId) : null;
         guardAdminTarget(actor, u.role_is_system === 1 || newRole?.is_system === 1);
+        if (newRole && newRole.id !== u.role_id) guardDelegation(actor, newRole.id, u.id);
         const staysAdmin =
           (newRole ? newRole.is_system === 1 : u.role_is_system === 1) &&
           (rest.status ?? u.status) === "active";

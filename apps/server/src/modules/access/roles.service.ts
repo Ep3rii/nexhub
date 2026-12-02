@@ -1,8 +1,18 @@
-import type { Permission, ResourceDto, RoleCreate, RoleDetail, RolePut, RoleSummary } from "@mi/shared";
+import type {
+  Action,
+  Permission,
+  ResourceDto,
+  RoleCreate,
+  RoleDetail,
+  RolePut,
+  RoleSummary,
+} from "@mi/shared";
 import { AppError } from "../../core/http/errors.ts";
 import type { CoreContext } from "../../core/modules/types.ts";
+import { uncoveredGrants } from "./delegation.ts";
 import { foldName } from "./names.ts";
 import type { AccessRepo, PermissionRow, RoleRow } from "./repo.ts";
+import type { Actor } from "./users.admin.ts";
 
 /**
  * Perfis e matriz de permissões (T076, FR-022/023/023a/024, data-model.md `access_roles`,
@@ -15,10 +25,21 @@ import type { AccessRepo, PermissionRow, RoleRow } from "./repo.ts";
  * - `allAreas: false` com lista vazia é gravado assim mesmo: vale para nenhuma área (FR-023a).
  * - O perfil Administrador é imutável e não pode ser excluído (FR-022); perfil com usuários
  *   não pode ser excluído (US3-7).
+ * - Delegação: quem não é administrador não altera o próprio perfil e só amplia uma célula
+ *   para o que ele mesmo tem (reduzir é sempre permitido).
  */
 
 const NAME_TAKEN = "Já existe um perfil com esse nome.";
 const SYSTEM_ROLE = "O perfil Administrador não pode ser alterado nem excluído.";
+const OWN_ROLE = "Você não pode alterar o seu próprio perfil. Peça a um administrador.";
+
+const ACTION_LABEL: Record<Action, string> = {
+  view: "Ver",
+  create: "Criar",
+  edit: "Editar",
+  delete: "Excluir",
+  publish: "Publicar",
+};
 
 export function createRolesService(ctx: Pick<CoreContext, "clock" | "resources">, repo: AccessRepo) {
   const now = () => ctx.clock().toISOString();
@@ -129,11 +150,23 @@ export function createRolesService(ctx: Pick<CoreContext, "clock" | "resources">
     },
 
     /** Substitui nome, descrição e matriz de uma vez (contracts/api.md `PUT /roles/:id`). */
-    replace(id: number, input: RolePut): { before: RoleDetail; after: RoleDetail } {
+    replace(id: number, input: RolePut, actor: Actor): { before: RoleDetail; after: RoleDetail } {
       const before = this.get(id);
       if (before.isSystem) throw new AppError("forbidden", { message: SYSTEM_ROLE });
+      if (!actor.isAdmin && actor.roleId === id) throw new AppError("forbidden", { message: OWN_ROLE });
       nameFree(input.name, id);
       const rows = validateMatrix(input.permissions);
+      if (!actor.isAdmin) {
+        const wider = uncoveredGrants(actor.grants, before.permissions, rows);
+        if (wider.length > 0) {
+          const labels = wider.map(
+            (c) => `${ctx.resources.get(c.resource)?.label ?? c.resource}: ${ACTION_LABEL[c.action]}`,
+          );
+          throw new AppError("forbidden", {
+            message: `Você só pode conceder permissões que você também tem. Fora do seu alcance: ${labels.join("; ")}.`,
+          });
+        }
+      }
       let ok: boolean;
       try {
         ok = repo.replaceRole(

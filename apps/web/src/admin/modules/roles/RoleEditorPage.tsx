@@ -89,8 +89,11 @@ function RoleEditor({
   onSaved: (r: RoleDetail) => void;
   onReload: () => void;
 }) {
-  const { api, can } = useSession();
+  const { api, can, state } = useSession();
   const toast = useToast();
+  const me = state.status === "ready" ? state.me : null;
+  // delegação: quem não é administrador não altera o próprio perfil (o servidor também recusa)
+  const ownRole = Boolean(me && !me.isAdmin && me.user.role.id === role.id);
   const [name, setName] = useState(role.name);
   const [description, setDescription] = useState(role.description);
   const [matrix, setMatrix] = useState<Matrix>(() => toMatrix(role));
@@ -101,7 +104,7 @@ function RoleEditor({
   const [picking, setPicking] = useState<{ resource: ResourceDto; action: Action } | null>(null);
   const [deleting, setDeleting] = useState(false);
 
-  const editable = !role.isSystem && can("access.roles", "edit");
+  const editable = !role.isSystem && !ownRole && can("access.roles", "edit");
   const columns = useMemo(
     () => ACTIONS.filter((a) => resources.some((r) => r.actions.includes(a))),
     [resources],
@@ -197,6 +200,17 @@ function RoleEditor({
           O perfil Administrador tem acesso total, inclusive a configurações e backup, e não pode ser alterado
           nem excluído.
         </Alert>
+      ) : null}
+      {ownRole ? (
+        <Alert variant="info">
+          Este é o seu perfil. Para mudar as suas próprias permissões, peça a um administrador.
+        </Alert>
+      ) : null}
+      {!role.isSystem && !ownRole && me && !me.isAdmin && editable ? (
+        <p className="max-w-3xl text-slate-700">
+          Você só pode conceder permissões que você também tem; reduzir o que o perfil já tinha é sempre
+          permitido.
+        </p>
       ) : null}
       {conflict ? (
         <Alert variant="error">

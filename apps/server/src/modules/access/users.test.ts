@@ -263,6 +263,52 @@ describe("/users: escalada de privilégio", () => {
     expect((await create(t, manager, newUser(editorRoleId, { username: "nova.conta" }))).status).toBe(201);
   });
 
+  it("quem não é administrador só atribui perfil coberto pelo seu e não troca o próprio", async () => {
+    const { t, admin } = await setup();
+    const manage = (["view", "create", "edit"] as const).map((action) => ({
+      resource: "access.users",
+      action,
+      scope: "all" as const,
+    }));
+    const manager = await t.userSession({ role: manage });
+    const narrow = await json(
+      await t.request("POST", "/roles", { session: admin, body: { name: "Só leitura" } }),
+    );
+    await t.request("PUT", `/roles/${narrow.id}`, {
+      session: admin,
+      body: {
+        name: narrow.name,
+        permissions: [{ resource: "access.users", action: "view", scope: "all" }],
+        version: 1,
+      },
+    });
+    const broad = await json(await t.request("POST", "/roles", { session: admin, body: { name: "Amplo" } }));
+    await t.request("PUT", `/roles/${broad.id}`, {
+      session: admin,
+      body: {
+        name: broad.name,
+        permissions: [{ resource: "access.users", action: "delete", scope: "all" }],
+        version: 1,
+      },
+    });
+
+    expect((await create(t, manager, newUser(broad.id, { username: "amplo.um" }))).status).toBe(403);
+    const ok = await create(t, manager, newUser(narrow.id, { username: "estreito.um" }));
+    expect(ok.status).toBe(201);
+    const u = await json(ok);
+    const promote = await t.request("PATCH", `/users/${u.id}`, {
+      session: manager,
+      body: { roleId: broad.id, version: u.version },
+    });
+    expect(promote.status).toBe(403);
+    const self = await t.request("PATCH", `/users/${manager.user.id}`, {
+      session: manager,
+      body: { roleId: narrow.id, version: 1 },
+    });
+    expect(self.status).toBe(403);
+    expect((await json(self)).error.message).toContain("próprio perfil");
+  });
+
   it("perfil só com ver usuários lista mas não altera (checkpoint da US3)", async () => {
     const { t, admin, editorRoleId } = await setup();
     const viewer = await t.userSession({

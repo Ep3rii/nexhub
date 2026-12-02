@@ -67,7 +67,11 @@ Base: `/api/v1`. JSON UTF-8. Toda entrada é validada por esquemas do pacote `sh
 
 Escalada de privilégio: só um administrador cria conta com o perfil Administrador, atribui ou
 retira esse perfil, ou altera, exclui ou redefine a senha de uma conta de administrador (`403`).
-Quem tem só a permissão da matriz administra as demais contas. Desativar encerra as sessões na
+Quem tem só a permissão da matriz administra as demais contas. Delegação (decisão do checkpoint
+da US3): quem não é administrador só concede o que já tem. Em `PUT /roles/:id`, cada célula que
+amplia o perfil precisa caber nas permissões de quem edita (alcance e áreas); reduzir ou manter é
+sempre permitido; o próprio perfil não pode ser alterado. Em `/users`, só atribui perfis cujas
+permissões estão todas cobertas pelas suas e não troca o próprio perfil (`403` com a mensagem). Desativar encerra as sessões na
 hora (US3-5). Nomes de perfis e áreas são únicos sem diferenciar maiúsculas nem acentos de
 caixa ("Comunicação" = "COMUNICAÇÃO").
 

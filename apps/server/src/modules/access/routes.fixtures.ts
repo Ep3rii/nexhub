@@ -103,7 +103,8 @@ export const FIXTURES = {
     body: {
       name: "Perfil editado da fixture",
       description: "",
-      permissions: [{ resource: "access.users", action: "view", scope: "all" }],
+      // quem só tem "editar perfis" concede apenas o que tem (delegação)
+      permissions: [{ resource: "access.roles", action: "edit", scope: "all" }],
       version: 1,
     },
     setup: (ctx) => {
