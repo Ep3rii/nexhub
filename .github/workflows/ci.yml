@@ -62,3 +62,72 @@ jobs:
           name: modelo-intranet-pacote
           path: release/*.zip
           retention-days: 14
+
+  windows-service:
+    needs: check
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npm run package
+      - name: Instala o serviço WinSW (LocalService) a partir do pacote
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Expand-Archive -Path (Get-Item release\modelo-intranet-*.zip) -DestinationPath C:\mi-ci
+          $root = (Get-Item C:\mi-ci\modelo-intranet-*).FullName
+          Set-Location $root
+          $env:MI_SETUP_ADMIN_PASSWORD = "ci-" + [guid]::NewGuid().ToString('N')
+          $env:MI_SETUP_BACKUP_PASSWORD = "ci-" + [guid]::NewGuid().ToString('N')
+          node setup.mjs install --non-interactive --site-name=CI --port=18080 --transport=http `
+            --public-origin=http://localhost:18080 --admin-user=admin --admin-name=Admin
+          if ($LASTEXITCODE -ne 0) { throw "install falhou ($LASTEXITCODE)" }
+          $ok = $false
+          foreach ($i in 1..30) {
+            try { $r = Invoke-RestMethod http://127.0.0.1:18080/api/v1/health; if ($r.status -eq 'ok') { $ok = $true; break } } catch {}
+            Start-Sleep -Seconds 1
+          }
+          if (-not $ok) { Get-ChildItem data\logs | ForEach-Object { Get-Content $_.FullName -Tail 40 }; throw "health não respondeu" }
+          (Get-CimInstance Win32_Service -Filter "Name='modelo-intranet'") | Format-List Name, State, StartMode, StartName
+          node setup.mjs doctor
+          node setup.mjs service status
+          node setup.mjs service uninstall
+          if ($LASTEXITCODE -ne 0) { throw "uninstall falhou" }
+          if (-not (Test-Path data\db\app.sqlite)) { throw "uninstall apagou os dados" }
+          if (Get-Service modelo-intranet -ErrorAction SilentlyContinue) { throw "serviço ainda registrado" }
+
+  docker:
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build da imagem
+        run: docker build -f deploy/docker/Dockerfile -t modelo-intranet:ci .
+      - name: Bootstrap, subida e healthcheck
+        run: |
+          set -euo pipefail
+          secret() { openssl rand -base64 32 | tr '+/' '-_' | tr -d '=\n'; }
+          cat > ci.env <<ENV
+          MI_TRANSPORT=http
+          MI_PUBLIC_ORIGIN=http://localhost:18080
+          MI_SESSION_SECRET=$(secret)
+          MI_BACKUP_SIGNING_SEED=$(secret)
+          ENV
+          docker volume create mi-data
+          printf '{"siteName":"CI","admin":{"username":"admin","displayName":"Admin","password":"ci-%s"},"backupPassword":"ci-%s"}' \
+            "$(openssl rand -hex 12)" "$(openssl rand -hex 12)" \
+            | docker run --rm -i --env-file ci.env -v mi-data:/data modelo-intranet:ci --bootstrap
+          docker run -d --name mi --env-file ci.env -v mi-data:/data -p 18080:8020 \
+            --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true modelo-intranet:ci
+          for i in $(seq 1 60); do
+            state=$(docker inspect -f '{{.State.Health.Status}}' mi)
+            [ "$state" = healthy ] && break
+            sleep 2
+          done
+          docker inspect -f '{{.State.Health.Status}}' mi | grep -qx healthy || { docker logs mi; exit 1; }
+          curl -fs http://127.0.0.1:18080/api/v1/health
+          [ "$(docker exec mi id -u)" != 0 ]

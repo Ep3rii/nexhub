@@ -18,6 +18,7 @@ import { ensureServiceAccount, installService, serviceState, startService } from
 import { assertTlsSourceReadable, installTls, tlsEnvForSource, tlsSourceFromFlags } from "./tls.mjs";
 import {
   assertNodeVersion,
+  assertServiceReadable,
   createPrompter,
   defaultHostname,
   installRoot,
@@ -406,7 +407,10 @@ export async function install(flags) {
   const interactive = !flags["non-interactive"];
   const skipService = Boolean(flags["skip-service"]);
   const self = `node setup.mjs install${flags["update-tls"] ? " --update-tls" : ""}`;
-  if (!skipService) requirePrivilege(self);
+  if (!skipService) {
+    requirePrivilege(self);
+    assertServiceReadable(root);
+  }
 
   const ask = interactive ? createPrompter() : null;
   try {

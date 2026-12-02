@@ -15,6 +15,7 @@ import {
   run,
   SERVICE_USER,
   SetupError,
+  serviceUnreadablePaths,
 } from "./util.mjs";
 
 const GiB = 1024 ** 3;
@@ -129,6 +130,12 @@ export async function doctor(_flags) {
       fail(
         `Certificado não cobre "${host}" (nomes: ${tls.names.join(", ") || "nenhum"}). Os navegadores vão recusar.`,
       );
+  }
+
+  for (const p of serviceUnreadablePaths(root)) {
+    fail(
+      `A conta do serviço (LocalService) não consegue ler ${p}. Mova para fora de ${String.raw`C:\Users`}.`,
+    );
   }
 
   // serviço e porta

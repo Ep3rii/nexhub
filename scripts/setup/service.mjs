@@ -5,6 +5,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSyn
 import { join, resolve } from "node:path";
 import { readEnvFile } from "./env-file.mjs";
 import {
+  assertServiceReadable,
   IS_WINDOWS,
   installRoot,
   out,
@@ -66,6 +67,7 @@ function winsw(root, command, opts = {}) {
 }
 
 function windowsInstall(layout) {
+  assertServiceReadable(layout.root);
   const arch = process.arch === "arm64" ? "arm64" : "x64";
   const source = join(layout.root, "deploy", "windows", `WinSW-${arch}.exe`);
   if (!existsSync(source)) {

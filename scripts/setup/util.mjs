@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { createServer } from "node:net";
 import { hostname } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 
@@ -43,6 +43,35 @@ export class PrivilegeError extends Error {
 export function installRoot() {
   if (process.env.MI_SETUP_ROOT) return resolve(process.env.MI_SETUP_ROOT);
   return resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
+}
+
+/**
+ * No Windows a conta LocalService não lê pastas de perfil (C:\Users\<nome>\...), então um
+ * serviço instalado ali, ou usando um node.exe instalado só para o usuário, não sobe.
+ * Devolve os caminhos problemáticos (vazio fora do Windows).
+ */
+export function serviceUnreadablePaths(root = installRoot(), node = process.execPath) {
+  if (!IS_WINDOWS || !process.env.USERPROFILE) return [];
+  const usersDir = dirname(resolve(process.env.USERPROFILE)).toLowerCase();
+  const publicDir = join(usersDir, "public").toLowerCase();
+  const under = (p, dir) => p.startsWith(`${dir}${sep}`);
+  return [root, node].filter((p) => {
+    const lower = resolve(p).toLowerCase();
+    return under(lower, usersDir) && !under(lower, publicDir);
+  });
+}
+
+export function assertServiceReadable(root = installRoot()) {
+  const bad = serviceUnreadablePaths(root);
+  if (bad.length === 0) return;
+  throw new SetupError(
+    [
+      "O serviço roda como LocalService, que não lê pastas de perfil de usuário:",
+      ...bad.map((p) => `  ${p}`),
+      String.raw`Extraia o pacote em C:\ModeloIntranet (ou outra pasta fora de C:\Users) e instale o Node.js`,
+      String.raw`para todos os usuários (C:\Program Files\nodejs).`,
+    ].join("\n"),
+  );
 }
 
 /** Servidor empacotado (`dist/server.mjs`); no repositório, o fonte TypeScript. */
