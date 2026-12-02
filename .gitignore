@@ -12,3 +12,10 @@ coverage/
 test-results/
 playwright-report/
 *.tmp
+
+# binários do WinSW baixados pelo scripts/package.mjs (hash fixo em scripts/winsw.mjs)
+deploy/windows/WinSW-*.exe
+# serviço gerado pelo setup.mjs
+service/
+data/
+deploy/docker/compose.env

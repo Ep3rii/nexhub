@@ -1,0 +1,30 @@
+# Modelo Intranet com Docker Compose (opcional).
+#
+# 1. Copie deploy/docker/compose.env.example para deploy/docker/compose.env e preencha.
+# 2. Primeira vez (cria banco, administrador e chave de backup; senhas só pela entrada padrão):
+#      docker compose -f deploy/docker/compose.yaml run --rm -T intranet --bootstrap < bootstrap.json
+#    e apague o bootstrap.json em seguida. Formato em deploy/docker/README.md.
+# 3. docker compose -f deploy/docker/compose.yaml up -d
+services:
+  intranet:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+    image: modelo-intranet:local
+    env_file: compose.env
+    ports:
+      - "8020:8020"
+    volumes:
+      - intranet-data:/data
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 15s
+
+volumes:
+  intranet-data:

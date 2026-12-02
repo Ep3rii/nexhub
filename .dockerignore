@@ -1,0 +1,16 @@
+node_modules/
+**/node_modules/
+dist/
+release/
+.data/
+data/
+service/
+.env
+.env.*
+**/*.log
+coverage/
+test-results/
+playwright-report/
+.git/
+deploy/docker/compose.env
+deploy/windows/WinSW-*.exe
