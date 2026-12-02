@@ -1,0 +1,208 @@
+import type { Action, Scope } from "@mi/shared";
+import type { Config } from "../../src/core/config/index.ts";
+import { DbHandle } from "../../src/core/db/connection.ts";
+import { buildApp } from "../../src/core/http/app.ts";
+import { silentLogger } from "../../src/core/log/index.ts";
+import { bootCore, type Core } from "../../src/core/modules/registry.ts";
+import type { AuthUser, CoreContext, ServerModule } from "../../src/core/modules/types.ts";
+import { productModules } from "../../src/modules/index.ts";
+import type { AccessService, SessionService } from "../../src/modules/service-contracts.ts";
+import { testDocumentsModule } from "./test-documents.ts";
+
+/** Senha válida pela política, usada por todos os usuários de teste. */
+export const TEST_PASSWORD = "Correta-Cavalo-Bateria-9";
+/** Hash falso e rápido: os testes de API não pagam o scrypt de produção (testado em T017). */
+const fakeHash = async (p: string) => `scrypt$test$${Buffer.from(p).toString("base64url")}`;
+
+export function testConfig(overrides: Partial<Config> = {}): Config {
+  const base: Config = {
+    dataDir: ".data-test",
+    host: "127.0.0.1",
+    port: 0,
+    transport: "http",
+    tls: {},
+    trustedProxies: [],
+    publicOrigin: "http://intranet.test",
+    secure: false,
+    sessionSecret: "s".repeat(64),
+    backupSigningSeed: "0".repeat(64),
+    logLevel: "error",
+    uploadMaxBytes: 1024 ** 3,
+  };
+  const merged = { ...base, ...overrides };
+  if (overrides.secure === undefined) {
+    merged.secure =
+      merged.transport === "https" ||
+      (merged.transport === "proxy" && merged.publicOrigin.startsWith("https://"));
+  }
+  return merged;
+}
+
+export interface GrantSpec {
+  resource: string;
+  action: Action;
+  scope: Scope;
+  /** Omitido = todas as áreas; lista (mesmo vazia) = só essas áreas. */
+  areaIds?: number[];
+}
+
+export interface TestSession {
+  token: string;
+  sessionId: string;
+  csrfToken: string;
+  user: AuthUser;
+}
+
+export interface RequestOptions {
+  session?: TestSession;
+  body?: unknown;
+  query?: Record<string, string>;
+  headers?: Record<string, string>;
+  /** `null` remove o cabeçalho; padrão: a origem pública em métodos não-GET. */
+  origin?: string | null;
+  /** `null` remove o cabeçalho; padrão: o token da sessão em métodos não-GET. */
+  csrf?: string | null;
+  /** URL base vista pelo servidor (ex.: `http://10.0.0.2:8020` atrás do proxy). */
+  baseUrl?: string;
+}
+
+export interface TestAppOptions {
+  config?: Partial<Config>;
+  modules?: ServerModule[];
+  now?: Date;
+  remoteAddress?: string;
+}
+
+/** App em memória com SQLite temporário, módulos do produto + `test.documents` (T034). */
+export async function createTestApp(opts: TestAppOptions = {}) {
+  const config = testConfig(opts.config);
+  const db = new DbHandle({ path: ":memory:" });
+  let now = opts.now ?? new Date("2026-12-02T12:00:00Z");
+  const core: Core = await bootCore({
+    modules: [...productModules({ access: { hash: fakeHash } }), ...(opts.modules ?? [testDocumentsModule])],
+    db,
+    config,
+    logger: silentLogger,
+    clock: () => now,
+  });
+  const ctx: CoreContext = core.ctx;
+  const app = buildApp(core, { remoteAddress: () => opts.remoteAddress ?? "127.0.0.1" });
+  const access = () => ctx.service<AccessService>("access");
+  let seq = 0;
+
+  function createArea(name: string): number {
+    const at = now.toISOString();
+    const res = db
+      .get()
+      .prepare("INSERT INTO access_areas (name, created_at, updated_at) VALUES (?, ?, ?)")
+      .run(name, at, at);
+    return Number(res.lastInsertRowid);
+  }
+
+  function createRole(name: string, grants: GrantSpec[] = []): number {
+    const c = db.get();
+    const at = now.toISOString();
+    const roleId = Number(
+      c.prepare("INSERT INTO access_roles (name, created_at, updated_at) VALUES (?, ?, ?)").run(name, at, at)
+        .lastInsertRowid,
+    );
+    for (const g of grants) {
+      c.prepare(
+        "INSERT INTO access_role_permissions (role_id, resource, action, scope, all_areas) VALUES (?, ?, ?, ?, ?)",
+      ).run(roleId, g.resource, g.action, g.scope, g.areaIds === undefined ? 1 : 0);
+      for (const areaId of g.areaIds ?? []) {
+        c.prepare(
+          "INSERT INTO access_role_permission_areas (role_id, resource, action, area_id) VALUES (?, ?, ?, ?)",
+        ).run(roleId, g.resource, g.action, areaId);
+      }
+    }
+    return roleId;
+  }
+
+  /** Cria usuário; `role` = "admin", id de perfil, ou concessões para um perfil novo. */
+  async function createUser(
+    o: { username?: string; role?: "admin" | number | GrantSpec[]; mustChangePassword?: boolean } = {},
+  ): Promise<AuthUser> {
+    seq += 1;
+    const username = o.username ?? `user${seq}`;
+    const role = o.role ?? [];
+    const roleId =
+      role === "admin"
+        ? access().adminRoleId()
+        : typeof role === "number"
+          ? role
+          : createRole(`Perfil ${seq}`, role);
+    const { id } = await access().createUser({
+      username,
+      displayName: `Usuário ${seq}`,
+      roleId,
+      password: TEST_PASSWORD,
+      mustChangePassword: o.mustChangePassword ?? false,
+    });
+    const user = access().getAuthUser(id);
+    if (!user) throw new Error("usuário de teste não criado");
+    return user;
+  }
+
+  /** Sessão autenticada criada direto pelo serviço de sessão (sem a rota de login da US2). */
+  function loginAs(user: AuthUser): TestSession {
+    const s = ctx.service<SessionService>("auth").create(user.id, { ip: "127.0.0.1", userAgent: "vitest" });
+    return { token: s.token, sessionId: s.sessionId, csrfToken: s.csrfToken, user };
+  }
+
+  async function userSession(o: Parameters<typeof createUser>[0] = {}): Promise<TestSession> {
+    return loginAs(await createUser(o));
+  }
+
+  function request(method: string, path: string, o: RequestOptions = {}): Promise<Response> {
+    const headers = new Headers(o.headers);
+    const unsafe = !["GET", "HEAD", "OPTIONS"].includes(method);
+    if (o.session && !headers.has("cookie")) {
+      const name = config.secure ? "__Host-mi_session" : "mi_session";
+      headers.set("cookie", `${name}=${o.session.token}`);
+    }
+    const origin = o.origin === undefined ? (unsafe ? config.publicOrigin : null) : o.origin;
+    if (origin !== null) headers.set("origin", origin);
+    const csrf = o.csrf === undefined ? (unsafe ? o.session?.csrfToken : undefined) : o.csrf;
+    if (csrf) headers.set("x-csrf-token", csrf);
+    let body: string | undefined;
+    if (o.body !== undefined) {
+      headers.set("content-type", "application/json");
+      body = JSON.stringify(o.body);
+    }
+    const qs = o.query ? `?${new URLSearchParams(o.query)}` : "";
+    const url = `${o.baseUrl ?? "http://127.0.0.1:8020"}/api/v1${path}${qs}`;
+    return Promise.resolve(app.request(url, { method, headers, body }));
+  }
+
+  return {
+    app,
+    core,
+    ctx,
+    db,
+    config,
+    clock: {
+      now: () => now,
+      advance(ms: number) {
+        now = new Date(now.getTime() + ms);
+      },
+    },
+    createArea,
+    createRole,
+    createUser,
+    loginAs,
+    userSession,
+    request,
+  };
+}
+
+export type TestApp = Awaited<ReturnType<typeof createTestApp>>;
+
+/** Substitui `:param` no caminho da rota. */
+export function fillPath(path: string, params: Record<string, string> = {}): string {
+  return path.replace(/:([A-Za-z0-9_]+)/g, (_m, k: string) => {
+    const v = params[k];
+    if (v === undefined) throw new Error(`Parâmetro ausente na fixture: ${k} (${path})`);
+    return encodeURIComponent(v);
+  });
+}
