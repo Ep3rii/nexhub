@@ -81,7 +81,10 @@ test("usuários, perfis e áreas sem violações", async ({ page }) => {
 
   await page.getByRole("button", { name: "Novo usuário" }).click();
   await page.getByRole("button", { name: "Criar usuário" }).click();
-  await expect(page.getByRole("textbox", { name: "Usuário", exact: true })).toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByRole("textbox", { name: "Usuário", exact: true })).toHaveAttribute(
+    "aria-invalid",
+    "true",
+  );
   await expectNoViolations(page, "novo usuário com erros");
 
   await page.goto("/#/admin/usuarios");
