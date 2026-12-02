@@ -91,6 +91,17 @@ export function createRepo(db: () => DatabaseSync) {
         .get(id) as RoleRow | undefined;
     },
 
+    /** Administradores ativos (perfil de sistema), base da invariante FR-027. */
+    countActiveAdmins(): number {
+      const row = db()
+        .prepare(
+          `SELECT count(*) AS n FROM access_users u JOIN access_roles r ON r.id = u.role_id
+           WHERE r.is_system = 1 AND u.status = 'active'`,
+        )
+        .get() as { n: number };
+      return row.n;
+    },
+
     systemRoleId(): number {
       const row = db().prepare("SELECT id FROM access_roles WHERE is_system = 1").get() as
         | { id: number }

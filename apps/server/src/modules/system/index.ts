@@ -1,23 +1,34 @@
 import type { ServerModule } from "../../core/modules/types.ts";
 import { m001 } from "./migrations/001.ts";
+import { type DiskProbe, statfsProbe, systemRoutes } from "./routes.ts";
 import { createSettingsService } from "./service.ts";
 
+export interface SystemModuleOptions {
+  /** Medição de disco do health; injetável nos testes (`disk: low` simulado). */
+  diskProbe?: DiskProbe;
+}
+
 /**
- * Módulo `system`: configurações tipadas. As histórias acrescentam rotas
- * (health T044, configurações T069a/T106, site público T105).
+ * Módulo `system`: configurações tipadas e health. As histórias acrescentam rotas
+ * (configurações T069a/T106, site público T105).
  */
-export const systemModule: ServerModule = {
-  name: "system",
-  migrations: [m001],
-  resources: [
-    {
-      id: "system.settings",
-      label: "Configurações do sistema",
-      actions: ["view", "edit"],
-      ownable: false,
-      areaScoped: false,
-      adminOnly: true,
-    },
-  ],
-  services: (ctx) => createSettingsService(ctx),
-};
+export function createSystemModule(opts: SystemModuleOptions = {}): ServerModule {
+  return {
+    name: "system",
+    migrations: [m001],
+    resources: [
+      {
+        id: "system.settings",
+        label: "Configurações do sistema",
+        actions: ["view", "edit"],
+        ownable: false,
+        areaScoped: false,
+        adminOnly: true,
+      },
+    ],
+    services: (ctx) => createSettingsService(ctx),
+    routes: (r, ctx) => systemRoutes(r, ctx, opts.diskProbe ?? statfsProbe),
+  };
+}
+
+export const systemModule: ServerModule = createSystemModule();

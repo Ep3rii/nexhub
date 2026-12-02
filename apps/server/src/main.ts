@@ -2,11 +2,19 @@ import { mkdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { getConnInfo } from "@hono/node-server/conninfo";
+import {
+  BootstrapError,
+  bootstrapInputSchema,
+  DB_FILE,
+  dropToServiceUser,
+  readStdinJson,
+  runBootstrap,
+} from "./bootstrap.ts";
 import { type Config, ConfigError, loadConfig } from "./core/config/index.ts";
 import { DbHandle } from "./core/db/connection.ts";
 import { recoverRestore } from "./core/db/restore-journal.ts";
 import { buildApp } from "./core/http/app.ts";
-import { type RunningServer, startServer } from "./core/http/server.ts";
+import { certificateInfo, loadTls, type RunningServer, startServer, TlsError } from "./core/http/server.ts";
 import { mountStatic } from "./core/http/static.ts";
 import { Scheduler } from "./core/jobs/scheduler.ts";
 import { createLogger, type Logger } from "./core/log/index.ts";
@@ -16,7 +24,7 @@ import { productModules } from "./modules/index.ts";
 import type { SettingsService } from "./modules/service-contracts.ts";
 import { createJobStateStore } from "./modules/system/service.ts";
 
-export const DB_RELATIVE_PATH = join("db", "app.sqlite");
+export const DB_RELATIVE_PATH = DB_FILE;
 
 export interface StartOptions {
   config: Config;
@@ -95,7 +103,58 @@ function argValue(name: string): string | undefined {
   return process.argv.find((a) => a.startsWith(prefix))?.slice(prefix.length);
 }
 
-/** Ponto de entrada do processo: `node dist/server.mjs [--env=caminho/.env]`. */
+/** Modo `--bootstrap`: só o JSON do resultado vai para a saída padrão (lido pelo setup.mjs). */
+async function bootstrapMain(config: Config): Promise<never> {
+  const out = (o: unknown) =>
+    process.stdout.write(`${JSON.stringify(o)}
+`);
+  try {
+    if (process.env.MI_BOOTSTRAP_NO_DROP !== "1") dropToServiceUser();
+    if (config.transport === "https") {
+      try {
+        loadTls(config);
+      } catch (err) {
+        if (err instanceof TlsError) throw new BootstrapError(err.message, { tls: err.message });
+        throw err;
+      }
+    }
+    const logger = createLogger({ level: config.logLevel, dir: join(config.dataDir, "logs"), stdout: false });
+    const parsed = bootstrapInputSchema.safeParse(await readStdinJson());
+    if (!parsed.success) throw new BootstrapError("Dados do bootstrap incompletos.");
+    const result = await runBootstrap({ config, logger, input: parsed.data });
+    out({ ok: true, ...result });
+    process.exit(0);
+  } catch (err) {
+    if (err instanceof BootstrapError) {
+      out({ ok: false, message: err.message, fields: err.fields });
+      process.exit(1);
+    }
+    out({ ok: false, message: "Erro inesperado no bootstrap. Veja data/logs." });
+    process.stderr.write(`${(err as Error)?.stack ?? String(err)}
+`);
+    process.exit(1);
+  }
+}
+
+/** Modo `--check-tls`: valida o certificado do `.env` e devolve validade e nomes (JSON). */
+function checkTlsMain(config: Config): never {
+  const out = (o: unknown) =>
+    process.stdout.write(`${JSON.stringify(o)}
+`);
+  if (config.transport !== "https") {
+    out({ ok: true, transport: config.transport });
+    process.exit(0);
+  }
+  try {
+    out({ ok: true, transport: "https", ...certificateInfo(loadTls(config)) });
+    process.exit(0);
+  } catch (err) {
+    out({ ok: false, message: err instanceof TlsError ? err.message : "Certificado inválido." });
+    process.exit(1);
+  }
+}
+
+/** Ponto de entrada do processo: `node dist/server.mjs [--env=caminho/.env] [--bootstrap]`. */
 async function main(): Promise<void> {
   const here = dirname(fileURLToPath(import.meta.url));
   let config: Config;
@@ -103,11 +162,14 @@ async function main(): Promise<void> {
     config = loadConfig(resolve(argValue("env") ?? ".env"));
   } catch (err) {
     if (err instanceof ConfigError) {
-      process.stderr.write(`${err.message}\n`);
+      process.stderr.write(`${err.message}
+`);
       process.exit(78); // EX_CONFIG
     }
     throw err;
   }
+  if (process.argv.includes("--bootstrap")) await bootstrapMain(config);
+  if (process.argv.includes("--check-tls")) checkTlsMain(config);
   const logger = createLogger({ level: config.logLevel, dir: join(config.dataDir, "logs"), stdout: true });
   process.on("unhandledRejection", (err) => logger.error("promessa rejeitada sem tratamento", { err }));
 

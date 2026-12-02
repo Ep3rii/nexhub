@@ -47,6 +47,8 @@ export interface AccessService {
   recordLogin(id: number): void;
   /** Id do perfil de sistema "Administrador". */
   adminRoleId(): number;
+  /** Administradores ativos; o bootstrap só cria o primeiro quando não há nenhum. */
+  countActiveAdmins(): number;
 }
 
 export interface SessionService {

@@ -23,6 +23,36 @@ export class TlsError extends Error {
   }
 }
 
+export interface CertificateInfo {
+  validFrom: string;
+  validTo: string;
+  /** Nomes DNS/IP do certificado (SAN, ou o CN quando não há SAN). */
+  names: string[];
+}
+
+/** Resumo do certificado já validado por `loadTls` (usado pelo `setup.mjs doctor`). */
+export function certificateInfo(material: TlsMaterial): CertificateInfo {
+  const secureContext = createSecureContext(material);
+  const socket = new TLSSocket(null as never, { secureContext, isServer: true });
+  const info = socket.getCertificate() as {
+    valid_from?: string;
+    valid_to?: string;
+    subjectaltname?: string;
+    subject?: { CN?: string };
+  } | null;
+  socket.destroy();
+  const san = (info?.subjectaltname ?? "")
+    .split(",")
+    .map((s) => s.trim().replace(/^(DNS|IP Address):/, ""))
+    .filter(Boolean);
+  const cn = info?.subject?.CN;
+  return {
+    validFrom: new Date(info?.valid_from ?? 0).toISOString(),
+    validTo: new Date(info?.valid_to ?? 0).toISOString(),
+    names: san.length > 0 ? san : cn ? [cn] : [],
+  };
+}
+
 /**
  * Lê e valida o certificado (edge case da spec): ilegível, senha errada, chave divergente ou
  * fora da validade → falha no boot com motivo legível.

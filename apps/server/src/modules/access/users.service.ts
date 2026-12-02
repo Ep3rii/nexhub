@@ -116,5 +116,7 @@ export function createUsersService(
     },
 
     adminRoleId: () => repo.systemRoleId(),
+
+    countActiveAdmins: () => repo.countActiveAdmins(),
   };
 }

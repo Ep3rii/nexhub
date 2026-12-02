@@ -5,7 +5,7 @@ import { buildApp } from "../../src/core/http/app.ts";
 import { silentLogger } from "../../src/core/log/index.ts";
 import { bootCore, type Core } from "../../src/core/modules/registry.ts";
 import type { AuthUser, CoreContext, ServerModule } from "../../src/core/modules/types.ts";
-import { productModules } from "../../src/modules/index.ts";
+import { type ModuleOptions, productModules } from "../../src/modules/index.ts";
 import type { AccessService, SessionService } from "../../src/modules/service-contracts.ts";
 import { testDocumentsModule } from "./test-documents.ts";
 
@@ -68,6 +68,8 @@ export interface RequestOptions {
 
 export interface TestAppOptions {
   config?: Partial<Config>;
+  /** Opções dos módulos do produto (o hash falso do access é sempre aplicado). */
+  moduleOptions?: Omit<ModuleOptions, "access">;
   modules?: ServerModule[];
   now?: Date;
   remoteAddress?: string;
@@ -79,7 +81,10 @@ export async function createTestApp(opts: TestAppOptions = {}) {
   const db = new DbHandle({ path: ":memory:" });
   let now = opts.now ?? new Date("2026-12-02T12:00:00Z");
   const core: Core = await bootCore({
-    modules: [...productModules({ access: { hash: fakeHash } }), ...(opts.modules ?? [testDocumentsModule])],
+    modules: [
+      ...productModules({ ...opts.moduleOptions, access: { hash: fakeHash } }),
+      ...(opts.modules ?? [testDocumentsModule]),
+    ],
     db,
     config,
     logger: silentLogger,
