@@ -12,7 +12,10 @@ export interface ServerModule {
   services(ctx: CoreContext): object; // serviços públicos expostos a outros módulos
   routes?(app: Router, ctx: CoreContext): void; // montadas em /api/v1
   jobs?: JobDefinition[];             // tarefas agendadas (ex.: backup diário, retenção)
-  backup?: { paths: string[] };       // caminhos relativos a data/ incluídos no backup e trocados na restauração
+  backup?: {
+    paths?: string[];                 // diretórios relativos a data/ incluídos no backup e trocados na restauração
+    onRestore?(staged: DatabaseSync, current: DatabaseSync): void; // passo 4 de backup-format.md: leva do banco atual
+  };                                  // para o restaurado o que deve sobreviver (só tabelas do próprio módulo)
   providers?(ctx: CoreContext): Partial<CoreProviders>; // implementações de interfaces do núcleo
 }
 
@@ -53,6 +56,8 @@ guardam a conexão em variável, porque a restauração fecha e reabre o banco),
 
 Regras:
 - Um módulo só acessa as próprias tabelas; dados de outro módulo, só por `ctx.services`.
+- O registro de recursos pertence ao registry de módulos (T019); o motor de autorização e o
+  módulo `access` apenas o consultam.
 - Toda rota declara `resource`/`action` (ou `adminOnly`) ou é explicitamente `public`, e
   registra uma **fixture de teste** (corpo/params válidos). A varredura de autorização percorre
   todas as rotas registradas e, para cada uma, exige: anônimo → `401`; usuário sem a permissão

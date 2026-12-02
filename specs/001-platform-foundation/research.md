@@ -78,7 +78,8 @@ Pesquisa de 2026-12-02. Cada item: Decisão / Justificativa / Alternativas.
 - **Por que um par de chaves**: o backup automático precisa cifrar sem ninguém digitar a senha
   (FR-041) e o arquivo não pode ser aberto sem ela (FR-042a). Uma chave derivada só da senha
   exigiria guardar a senha ou a chave; um par de chaves cifra com a parte pública e só a senha
-  libera a parte privada. Trocar a senha recifra apenas a chave privada (FR-042b). X25519, HKDF,
+  libera a parte privada. Trocar a senha gera um par novo e recifra o cofre com todas as chaves
+  privadas (FR-042b), de modo que a senha antiga não abre backups posteriores à troca. X25519, HKDF,
   exportação PKCS8 e AES-GCM são nativos do `node:crypto` (verificado no Node 26.14), sem
   dependências.
 - **Justificativa**: um único fluxo GCM entrega o texto em claro antes de validar a tag e tem

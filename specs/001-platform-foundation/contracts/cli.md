@@ -7,7 +7,7 @@ Windows e Linux. Saída em pt-BR; código de saída `0` = sucesso, `1` = erro de
 | Comando | Descrição |
 |---|---|
 | `install` | Assistente interativo (padrão quando sem comando). Idempotente (FR-005). |
-| `install --non-interactive --site-name=... --port=... --transport=http\|https\|proxy [--tls-pfx=... \| --tls-cert=... --tls-key=...] [--trusted-proxies=...] --data-dir=... --admin-user=... --admin-name=...` | Senhas lidas de `MI_SETUP_ADMIN_PASSWORD` e `MI_SETUP_BACKUP_PASSWORD` (nunca por argumento, para não ficar no histórico). |
+| `install --non-interactive --site-name=... --port=... --transport=http\|https\|proxy [--tls-pfx=... \| --tls-cert=... --tls-key=...] [--trusted-proxies=...] --public-origin=... --data-dir=... --admin-user=... --admin-name=...` | Senhas lidas de `MI_SETUP_ADMIN_PASSWORD` e `MI_SETUP_BACKUP_PASSWORD` (nunca por argumento, para não ficar no histórico). |
 | `service install` / `service uninstall` | Registra/remove o serviço (WinSW no Windows, unit systemd no Linux). `uninstall` preserva `data/` (FR-008). |
 | `service start\|stop\|status` | Atalhos para o gerenciador do SO. |
 | `reset-ip-ranges` | Restaura `access.ipRanges` para o padrão (FR-010b). Exige execução local com acesso ao `.env`. |
@@ -23,7 +23,7 @@ Administradores).
 ## Fluxo do `install`
 
 1. Verifica versão do Node (≥ 26) e se a porta está livre (edge case).
-2. Pergunta: nome do site, porta, transporte (+ certificado; ou proxies confiáveis e origem pública), diretório de
+2. Pergunta: nome do site, porta, transporte (+ certificado; ou proxies confiáveis), origem pública (URL que os usuários digitam), senha de backup (mínimo 12 caracteres), diretório de
    dados, usuário/nome/senha do administrador (com confirmação e política de senha), senha de
    backup (com confirmação e aviso de irrecuperabilidade).
 3. Se `.env` já existe: não altera segredos nem dados; oferece apenas reconfigurar serviço.

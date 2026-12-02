@@ -14,7 +14,7 @@ Validado por esquema no boot; valor inválido → a aplicação não sobe e regi
 | `MI_TLS_CERT` / `MI_TLS_KEY` | se https e PEM | `data/tls/server.crt` / `server.key` | Idem (cópia em `data/tls/`) |
 | `MI_HTTP_REDIRECT_PORT` | não | vazio | Se definido em `https`, escuta HTTP nessa porta só para redirecionar |
 | `MI_TRUSTED_PROXIES` | se proxy | — | Lista CIDR dos proxies cujo `X-Forwarded-For/Proto` é aceito |
-| `MI_PUBLIC_ORIGIN` | se proxy | derivado de host/porta | Origem usada pelo navegador (`https://intranet.org.local`); base da verificação de `Origin` (CSRF), do cookie `__Host-`/`Secure` e do HSTS |
+| `MI_PUBLIC_ORIGIN` | sim | perguntado pelo instalador (sugestão `<esquema>://<nome do host>:<porta>`) | Origem usada pelo navegador (`https://intranet.org.local`); base da verificação de `Origin` (CSRF), do cookie `__Host-`/`Secure` e do HSTS |
 | `MI_SESSION_SECRET` | sim | gerado | 32 bytes base64url; usado em HMAC internos |
 | `MI_LOG_LEVEL` | não | `info` | `debug` \| `info` \| `warn` \| `error` |
 | `MI_UPLOAD_MAX_BYTES` | não | `10737418240` | Limite de upload de backup |

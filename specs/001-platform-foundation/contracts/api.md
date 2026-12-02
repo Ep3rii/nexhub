@@ -6,8 +6,8 @@ Base: `/api/v1`. JSON UTF-8. Toda entrada é validada por esquemas do pacote `sh
 ## Convenções
 
 - **Origem pública**: `MI_PUBLIC_ORIGIN` (ex.: `https://intranet.org.local`) é a origem que o
-  navegador usa. Obrigatória em `proxy`; em `http`/`https` o padrão é derivado de host e porta
-  configurados. Uma requisição é "segura" quando `MI_TRANSPORT=https`, ou quando
+  navegador usa. Obrigatória em todos os modos (perguntada pelo instalador; em desenvolvimento
+  `http://localhost:5173`). O painel só funciona pela origem configurada. Uma requisição é "segura" quando `MI_TRANSPORT=https`, ou quando
   `MI_TRANSPORT=proxy` e `MI_PUBLIC_ORIGIN` começa com `https://`.
 - **Autenticação**: em requisição segura, cookie `__Host-mi_session` (HttpOnly, Secure,
   SameSite=Strict, Path=/). Caso contrário, `mi_session` (HttpOnly, SameSite=Strict, sem Secure).
@@ -108,7 +108,7 @@ Não há `POST/PATCH/DELETE` (FR-031).
 | GET | `/backups/:id/download` | stream do arquivo `.mibk` |
 | DELETE | `/backups/:id` | |
 | PUT | `/backups/schedule` | `{ enabled, time, retentionDays, version }` |
-| PUT | `/backups/password` | `{ currentPassword, newPassword }` — ambos obrigatórios; recifra a chave privada do keyring (FR-042b); senha atual errada → `400 validation/bad_backup_password` + auditoria |
+| PUT | `/backups/password` | `{ currentPassword, newPassword }` — ambos obrigatórios; nova senha com no mínimo 12 caracteres; gera um novo par de chaves e recifra o cofre do keyring (FR-042b, backup-format.md); senha atual errada → `400 validation/bad_backup_password` + auditoria |
 | PUT | `/backups/upload` | Corpo bruto `application/octet-stream` (o arquivo `.mibk`), gravado em stream em `data/tmp/` com contador de bytes (acima de `MI_UPLOAD_MAX_BYTES` → `413`, arquivo parcial removido); valida magic e header e move para `data/backups/` com nome gerado pelo servidor (`kind=uploaded`) → `201 { id }`. Sem multipart. |
 | POST | `/backups/:id/restore` | `{ confirm: "RESTAURAR", backupPassword }` → `202`; senha errada → `400 validation/bad_backup_password` (+ auditoria); arquivo inválido → `422 unprocessable/invalid_backup`; versão mais nova → `422 unprocessable/newer_version` |
 

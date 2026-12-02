@@ -414,8 +414,8 @@ contém link nem código do painel.
 - **Perfil**: nome, descrição, indicador de perfil fixo, conjunto de permissões.
 - **Recurso**: algo protegido por permissão (ex.: usuários), com as ações aplicáveis;
   declarado por um módulo.
-- **Permissão**: recurso × ação × alcance (Nenhum/Próprios/Todos) × áreas permitidas
-  (vazio = todas), concedida a um perfil.
+- **Permissão**: recurso × ação × alcance (Nenhum/Próprios/Todos) × áreas ("todas as áreas"
+  explícito, ou uma lista; lista vazia = nenhuma área), concedida a um perfil.
 - **Área**: unidade organizacional usada para restringir permissões sobre conteúdo; nome
   único, status (ativa/desativada). Itens de conteúdo das fases futuras pertencem a uma área e
   têm um usuário criador (dono).

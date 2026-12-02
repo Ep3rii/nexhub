@@ -63,6 +63,8 @@ de servidor e cerca de 10 telas de painel nesta fase
 
 - **P1 (resolvida)**: runtime definido como Node.js 26 LTS, com a constituição emendada para
   1.0.1.
+- **P3 (resolvida)**: snapshot de backup via `sqlite.backup()` (online, não bloqueia o site,
+  SC-007); constituição emendada para 1.0.2 para aceitar `VACUUM INTO` ou `backup()`.
 - **P2 (Princípio VI)**: Puck continua 0.x (0.24). Mitigação na fase 002 com versão fixa e
   camada de adaptação. Não afeta a fase 001.
 

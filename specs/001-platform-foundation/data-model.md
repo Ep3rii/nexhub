@@ -37,9 +37,10 @@ Chaves desta fase e padrões:
 - `access.ipRanges` (FR-010a): `[{ cidr, description }]`, padrão `127.0.0.0/8, ::1/128,
   10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, fc00::/7`. Lista vazia é inválida.
 - `backup.schedule` (FR-041): `{ enabled = true, time: "HH:MM" = "02:00", retentionDays: 1..365 = 14 }`.
-- `backup.keyring` (FR-042a/042b): `{ keyId, publicKey, wrappedPrivateKey }` — par X25519 da
-  instalação; a chave privada fica cifrada pela senha de backup (scrypt). Permite cifrar backups
-  sem senha e exige a senha para decifrar. Formato em
+- `backup.keyring` (FR-042a/042b): `{ currentKeyId, keys[{ keyId, publicKey, createdAt,
+  exportWrap }], vault }` — pares X25519 da instalação (um novo a cada troca de senha); as
+  chaves privadas ficam cifradas pela senha de backup (scrypt). Permite cifrar backups sem senha
+  e exige a senha para decifrar. Nunca é substituído por uma restauração. Formato em
   [contracts/backup-format.md](contracts/backup-format.md).
 - `jobs.lastRun`: `{ [jobId]: "AAAA-MM-DD" }` — último dia (fuso do servidor) em que cada job
   diário rodou; evita execução dupla em mudanças de relógio e é preservado na restauração.
@@ -99,7 +100,7 @@ exemplo, FR-024). `create` usa apenas `none`/`all`.
 
 | Campo | Tipo | Regras |
 |---|---|---|
-| role_id, resource, action | FK → access_role_permissions | PK composta + area_id |
+| role_id, resource, action | FK → access_role_permissions **ON DELETE CASCADE** | PK composta + area_id |
 | area_id | INTEGER → access_areas.id **ON DELETE RESTRICT** | |
 
 Semântica (FR-023a): `all_areas = 1` → todas as áreas (linhas ignoradas); `all_areas = 0` →
