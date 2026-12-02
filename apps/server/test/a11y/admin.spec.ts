@@ -1,0 +1,91 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, type Page, test } from "@playwright/test";
+import { E2E_ADMIN } from "../e2e/env.ts";
+import { login, runSetup, submitLogin } from "../e2e/helpers.ts";
+
+// Acessibilidade das telas do painel (SC-009, T110): axe nas regras WCAG 2.1 A/AA e navegação
+// por teclado. Cada tela nova do painel entra nesta lista.
+
+test.describe.configure({ mode: "serial" });
+
+async function expectNoViolations(page: Page, label: string) {
+  const result = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+    .analyze();
+  const summary = result.violations.map((v) => ({
+    regra: v.id,
+    impacto: v.impact,
+    alvos: v.nodes.map((n) => n.target.join(" ")),
+  }));
+  expect(summary, `violações de acessibilidade em ${label}`).toEqual([]);
+}
+
+test("login: sem violações, foco no usuário e ordem de tabulação", async ({ page }) => {
+  await page.goto("/#/admin");
+  await expect(page.getByRole("textbox", { name: "Usuário" })).toBeFocused();
+  await expectNoViolations(page, "login");
+
+  await page.keyboard.type(E2E_ADMIN.username);
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("textbox", { name: "Senha" })).toBeFocused();
+  await page.keyboard.type("errada-123-xyz");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Mostrar senha" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Entrar" })).toBeFocused();
+
+  // Enter envia; o erro recebe o foco para o leitor de tela anunciar
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("alert")).toContainText("Usuário ou senha inválidos.");
+  await expectNoViolations(page, "login com erro");
+});
+
+test("painel: início, troca de senha e configurações sem violações", async ({ page }) => {
+  await login(page, E2E_ADMIN.username, E2E_ADMIN.password);
+  await expectNoViolations(page, "início");
+
+  // pular para o conteúdo é o primeiro item da tabulação e leva o foco ao conteúdo
+  await page.keyboard.press("Tab");
+  const skip = page.getByRole("button", { name: "Pular para o conteúdo" });
+  await expect(skip).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("main")).toBeFocused();
+
+  await page.getByRole("link", { name: "Trocar senha" }).click();
+  await expect(page.getByRole("heading", { name: "Trocar senha" })).toBeVisible();
+  await expectNoViolations(page, "troca de senha");
+
+  await page.getByRole("link", { name: "Configurações" }).click();
+  await expect(page.getByRole("tab", { name: "Segurança" })).toBeVisible();
+  await expectNoViolations(page, "configurações: segurança");
+
+  // abas por teclado (setas), como no padrão WAI-ARIA
+  await page.getByRole("tab", { name: "Segurança" }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("tab", { name: "Acesso ao painel" })).toBeFocused();
+  await expect(page.getByRole("tab", { name: "Acesso ao painel" })).toHaveAttribute("aria-selected", "true");
+  await expectNoViolations(page, "configurações: acesso ao painel");
+
+  await page.goto("/#/admin/nao-existe");
+  await expect(page.getByRole("heading", { name: "Página não encontrada" })).toBeVisible();
+  await expectNoViolations(page, "página não encontrada");
+});
+
+test("troca obrigatória e bloqueio sem violações", async ({ page }) => {
+  const reset = runSetup("a11y", ["reset-admin-password", `--user=${E2E_ADMIN.username}`, "--skip-service"]);
+  expect(reset.status, reset.output).toBe(0);
+  const temporary = /Senha temporária de "admin": (\S+)/.exec(reset.output)?.[1] ?? "";
+
+  await page.goto("/#/admin");
+  await submitLogin(page, E2E_ADMIN.username, temporary);
+  await expect(page.getByRole("heading", { name: "Defina uma nova senha" })).toBeVisible();
+  await expectNoViolations(page, "troca obrigatória");
+
+  // erro de validação: confirmação diferente
+  await page.getByRole("textbox", { name: "Senha atual" }).fill(temporary);
+  await page.getByRole("textbox", { name: "Nova senha" }).fill("uma-frase-bem-longa-1");
+  await page.getByRole("textbox", { name: "Confirmação" }).fill("outra-frase-bem-longa-2");
+  await page.getByRole("button", { name: "Salvar nova senha" }).click();
+  await expect(page.getByRole("textbox", { name: "Confirmação" })).toHaveAttribute("aria-invalid", "true");
+  await expectNoViolations(page, "troca obrigatória com erro");
+});

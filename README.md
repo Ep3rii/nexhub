@@ -45,8 +45,13 @@ Modo não interativo e demais opções: [quickstart](specs/001-platform-foundati
 npm ci
 npm run dev       # servidor (8020) + Vite (5173); na 1ª vez imprime a senha do admin de dev
 npm run check     # tipos + Biome + testes
+npm run build && npm run test:e2e   # painel no navegador contra o build instalado (Playwright)
+npm run test:a11y                   # axe (WCAG 2.1 A/AA) e teclado nas telas do painel
 npm run package   # release/modelo-intranet-<versão>.zip
 ```
 
+Na primeira vez, `npx playwright install chromium` baixa o navegador dos testes.
+
 O fluxo de trabalho segue o spec-kit (`specs/`, `.specify/`). A CI roda `check` no Ubuntu e no
-Windows, gera o pacote e testa a instalação dele.
+Windows, os testes E2E e de acessibilidade, gera o pacote e testa a instalação dele (inclusive
+como serviço do Windows e em Docker).

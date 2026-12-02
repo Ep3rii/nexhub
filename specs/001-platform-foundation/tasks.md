@@ -290,6 +290,7 @@ reinício, idempotência, HTTPS)
 ## Phase 9: Polish & Cross-Cutting Concerns
 
 - [ ] T110 [P] Testes de acessibilidade (axe + navegação por teclado) em todas as telas desta fase (SC-009) em `apps/server/test/a11y/admin.spec.ts`
+  - Iniciado no checkpoint da US2: login, início, troca de senha (voluntária e obrigatória), configurações e página não encontrada já cobertos; as telas das US3–US5 entram na mesma suíte. E2E dos cenários 6–8 em `apps/server/test/e2e/auth.spec.ts`.
 - [ ] T111 [P] Revisar todas as mensagens de erro e textos da interface em pt-BR e formatar datas em pt-BR, em `packages/shared/src/i18n/pt-BR.ts`
 - [ ] T112 [P] Escrever `README.md` (visão geral, requisitos, instalação Windows/Linux/Docker, operação, backup e restauração, solução de problemas) e `docs/arquitetura.md` (núcleo, contrato de módulo, como criar um módulo)
 - [ ] T113 [P] Criar `LICENSES/` com os avisos de terceiros (Hono, Zod, node-tar BlueOak, React, Radix, WinSW, lucide) gerados por `scripts/package.mjs`
