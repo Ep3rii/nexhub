@@ -29,15 +29,15 @@ são escritos primeiro e devem falhar antes da implementação.
 
 **Purpose**: monorepo, ferramentas e gates de qualidade
 
-- [ ] T001 Criar `package.json` raiz com npm workspaces (`apps/*`, `packages/*`), `engines.node >= 26`, scripts `dev`, `check`, `build` (gera `dist/`), `package` (gera o zip, T054), `test`, `test:e2e`, `test:a11y`, `bench:backup` (`node scripts/bench-backup.mjs`, T096); `.nvmrc` = 26; `.editorconfig`; `.gitignore` (`node_modules`, `dist`, `release`, `.data`, `.env*`); `.gitattributes` com `* text=auto eol=lf` e exceções `*.ps1`, `*.cmd`, `*.bat` → `eol=crlf`, `*.exe` → `binary`
-- [ ] T002 [P] Criar `tsconfig.base.json` (strict, `noUncheckedIndexedAccess`, ES2024, `moduleResolution: bundler`) e `tsconfig.json` de cada workspace em `apps/server/`, `apps/web/`, `packages/shared/`
-- [ ] T003 [P] Configurar Biome 2 em `biome.json` (formatação, lint, `noRestrictedImports` impedindo `apps/server/src/core/**` de importar `apps/server/src/modules/**` e `apps/web/src/public/**` de importar `apps/web/src/admin/**`)
-- [ ] T004 [P] Inicializar `packages/shared` (`package.json`, `src/index.ts`) com dependência Zod 4.x
-- [ ] T005 [P] Inicializar `apps/server` (`package.json` com Hono 4.x fixo, `@hono/node-server` 2.x, node-tar 8.x; Vitest) e `apps/server/vitest.config.ts`
-- [ ] T006 [P] Inicializar `apps/web` com Vite, React 19, Tailwind CSS 4, Radix UI, lucide-react em `apps/web/package.json`, `apps/web/vite.config.ts` (proxy `/api` → 8020, divisão de chunks), `apps/web/index.html`
-- [ ] T007 [P] Criar `scripts/check-native-deps.mjs`, que percorre a árvore de dependências de **produção** (`dependencies` dos workspaces, ou seja, o que entra no bundle de runtime) e falha se algum pacote tiver `binding.gyp`, arquivos `.node` ou `prebuild`/`node-gyp` nos scripts (Constituição II). Ferramentas de desenvolvimento (Biome, esbuild, Playwright) ficam fora da verificação, porque não vão para o pacote de release
-- [ ] T008 [P] Criar workflow de CI `.github/workflows/ci.yml` (Node 26: `npm ci`, `check-native-deps`, `npm run check`, `npm run build`, Playwright)
-- [ ] T009 Configurar o script `check` raiz (`tsc -b` + `biome check` + `vitest run`) e o script `dev` (`node scripts/dev.mjs`, criado em T055a) em `package.json`
+- [X] T001 Criar `package.json` raiz com npm workspaces (`apps/*`, `packages/*`), `engines.node >= 26`, scripts `dev`, `check`, `build` (gera `dist/`), `package` (gera o zip, T054), `test`, `test:e2e`, `test:a11y`, `bench:backup` (`node scripts/bench-backup.mjs`, T096); `.nvmrc` = 26; `.editorconfig`; `.gitignore` (`node_modules`, `dist`, `release`, `.data`, `.env*`); `.gitattributes` com `* text=auto eol=lf` e exceções `*.ps1`, `*.cmd`, `*.bat` → `eol=crlf`, `*.exe` → `binary`
+- [X] T002 [P] Criar `tsconfig.base.json` (strict, `noUncheckedIndexedAccess`, ES2024, `moduleResolution: bundler`) e `tsconfig.json` de cada workspace em `apps/server/`, `apps/web/`, `packages/shared/`
+- [X] T003 [P] Configurar Biome 2 em `biome.json` (formatação, lint, `noRestrictedImports` impedindo `apps/server/src/core/**` de importar `apps/server/src/modules/**` e `apps/web/src/public/**` de importar `apps/web/src/admin/**`)
+- [X] T004 [P] Inicializar `packages/shared` (`package.json`, `src/index.ts`) com dependência Zod 4.x
+- [X] T005 [P] Inicializar `apps/server` (`package.json` com Hono 4.x fixo, `@hono/node-server` 2.x, node-tar 8.x; Vitest) e `apps/server/vitest.config.ts`
+- [X] T006 [P] Inicializar `apps/web` com Vite, React 19, Tailwind CSS 4, Radix UI, lucide-react em `apps/web/package.json`, `apps/web/vite.config.ts` (proxy `/api` → 8020, divisão de chunks), `apps/web/index.html`
+- [X] T007 [P] Criar `scripts/check-native-deps.mjs`, que percorre a árvore de dependências de **produção** (`dependencies` dos workspaces, ou seja, o que entra no bundle de runtime) e falha se algum pacote tiver `binding.gyp`, arquivos `.node` ou `prebuild`/`node-gyp` nos scripts (Constituição II). Ferramentas de desenvolvimento (Biome, esbuild, Playwright) ficam fora da verificação, porque não vão para o pacote de release
+- [X] T008 [P] Criar workflow de CI `.github/workflows/ci.yml` (Node 26: `npm ci`, `check-native-deps`, `npm run check`, `npm run build`, Playwright)
+- [X] T009 Configurar o script `check` raiz (`tsc -b` + `biome check` + `vitest run`) e o script `dev` (`node scripts/dev.mjs`, criado em T055a) em `package.json`
 
 **Checkpoint**: `npm ci && npm run check` passa com o repositório vazio
 
