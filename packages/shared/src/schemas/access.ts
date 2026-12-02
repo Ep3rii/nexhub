@@ -136,7 +136,6 @@ export const resourceDtoSchema = z.object({
   areaScoped: z.boolean(),
 });
 export type ResourceDto = z.infer<typeof resourceDtoSchema>;
-export const resourceListSchema = z.object({ items: z.array(resourceDtoSchema) });
 
 // ------------------------------------------------------------------ áreas
 
@@ -161,3 +160,9 @@ export const areaDtoSchema = z.object({
 });
 export type AreaDto = z.infer<typeof areaDtoSchema>;
 export const areaListSchema = z.object({ items: z.array(areaDtoSchema) });
+
+/** `GET /resources`: tudo o que o editor da matriz precisa (recursos e áreas, inclusive desativadas). */
+export const resourceListSchema = z.object({
+  items: z.array(resourceDtoSchema),
+  areas: z.array(areaDtoSchema),
+});

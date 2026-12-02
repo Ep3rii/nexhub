@@ -80,7 +80,7 @@ caixa ("Comunicação" = "COMUNICAÇÃO").
 | GET | `/roles/:id` | view | `{ ..., permissions: [{ resource, action, scope, areaIds }], version }` |
 | PUT | `/roles/:id` | edit | substitui nome/descrição/matriz atomicamente; `version` obrigatório; perfil de sistema → `403` |
 | DELETE | `/roles/:id` | delete | `409 conflict/role_in_use` se houver usuários (US3-7) |
-| GET | `/resources` | view (`access.roles`) | catálogo do registro: `[{ id, label, actions, ownable, areaScoped }]` |
+| GET | `/resources` | view (`access.roles`) | catálogo da matriz: `{ items: [{ id, label, actions, ownable, areaScoped }], areas: [{ id, name, active, version }] }` (as áreas vêm junto para quem edita perfis sem "ver áreas") |
 
 ## Áreas (`access.areas`)
 

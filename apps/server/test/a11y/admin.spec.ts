@@ -22,7 +22,7 @@ async function expectNoViolations(page: Page, label: string) {
 
 test("login: sem violações, foco no usuário e ordem de tabulação", async ({ page }) => {
   await page.goto("/#/admin");
-  await expect(page.getByRole("textbox", { name: "Usuário" })).toBeFocused();
+  await expect(page.getByRole("textbox", { name: "Usuário", exact: true })).toBeFocused();
   await expectNoViolations(page, "login");
 
   await page.keyboard.type(E2E_ADMIN.username);
@@ -69,6 +69,46 @@ test("painel: início, troca de senha e configurações sem violações", async 
   await page.goto("/#/admin/nao-existe");
   await expect(page.getByRole("heading", { name: "Página não encontrada" })).toBeVisible();
   await expectNoViolations(page, "página não encontrada");
+});
+
+test("usuários, perfis e áreas sem violações", async ({ page }) => {
+  await login(page, E2E_ADMIN.username, E2E_ADMIN.password);
+  const menu = page.getByRole("navigation", { name: "Menu do painel" });
+
+  await menu.getByRole("link", { name: "Usuários" }).click();
+  await expect(page.getByRole("link", { name: E2E_ADMIN.displayName })).toBeVisible();
+  await expectNoViolations(page, "lista de usuários");
+
+  await page.getByRole("button", { name: "Novo usuário" }).click();
+  await page.getByRole("button", { name: "Criar usuário" }).click();
+  await expect(page.getByRole("textbox", { name: "Usuário", exact: true })).toHaveAttribute("aria-invalid", "true");
+  await expectNoViolations(page, "novo usuário com erros");
+
+  await page.goto("/#/admin/usuarios");
+  await page.getByRole("link", { name: E2E_ADMIN.displayName }).click();
+  await expect(page.getByRole("heading", { name: E2E_ADMIN.displayName })).toBeVisible();
+  await expectNoViolations(page, "ficha do usuário");
+  await page.getByRole("button", { name: "Gerar senha temporária" }).click();
+  await expect(page.getByRole("alertdialog")).toBeVisible();
+  await expectNoViolations(page, "confirmação de senha temporária");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+
+  await menu.getByRole("link", { name: "Perfis e permissões" }).click();
+  await expect(page.getByRole("table", { name: "Perfis" })).toBeVisible();
+  await expectNoViolations(page, "lista de perfis");
+  await page.getByRole("button", { name: "Novo perfil" }).click();
+  await page.getByRole("textbox", { name: "Nome", exact: true }).fill("Perfil a11y");
+  await page.getByRole("button", { name: "Criar e editar permissões" }).click();
+  await expect(page.getByRole("heading", { name: "Perfil: Perfil a11y" })).toBeVisible();
+  await expectNoViolations(page, "editor de perfil");
+
+  await menu.getByRole("link", { name: "Áreas" }).click();
+  await page.getByRole("textbox", { name: "Nova área" }).fill("Área a11y");
+  await page.getByRole("button", { name: "Adicionar" }).click();
+  await expect(page.getByRole("rowheader", { name: "Área a11y" })).toBeVisible();
+  await expectNoViolations(page, "áreas");
+  // o seletor de áreas da matriz entra aqui quando houver recurso separado por área (US5+)
 });
 
 test("troca obrigatória e bloqueio sem violações", async ({ page }) => {

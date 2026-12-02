@@ -219,7 +219,7 @@ export function accessRoutes(r: Router, ctx: CoreContext, s: AccessRouteServices
   r.get(
     "/resources",
     { access: { resource: "access.roles", action: "view" }, fixture: FIXTURES.listResources },
-    (c) => c.json({ items: s.roles.resources() }),
+    (c) => c.json({ items: s.roles.resources(), areas: s.areas.list() }),
   );
 
   // ------------------------------------------------------------------ áreas

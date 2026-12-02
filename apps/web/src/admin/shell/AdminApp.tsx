@@ -1,8 +1,8 @@
-import type { Action } from "@mi/shared";
 import { LogOut, ShieldAlert } from "lucide-react";
-import { type ComponentType, lazy, type ReactNode, Suspense, useEffect, useRef } from "react";
+import { lazy, type ReactNode, Suspense, useEffect, useRef } from "react";
 import { navigate, resolveRoute } from "../../router/index.ts";
 import { Alert, Button, cn } from "../../ui/index.ts";
+import { type AdminScreen, MODULE_SCREENS, type Requirement } from "../modules/index.ts";
 import { useSession } from "../session.tsx";
 import { ChangePasswordPage } from "./ChangePasswordPage.tsx";
 import { LoginPage } from "./LoginPage.tsx";
@@ -13,18 +13,6 @@ import { LoginPage } from "./LoginPage.tsx";
  */
 
 const SettingsPage = lazy(() => import("../modules/settings/SettingsPage.tsx"));
-
-/** Quem vê cada item do menu: só administrador, ou quem tem a ação no recurso. */
-type Requirement = { adminOnly: true } | { resource: string; action: Action } | null;
-
-interface Screen {
-  path: string;
-  title: string;
-  /** Item do menu (omitido = tela fora do menu). */
-  menu?: string;
-  requires: Requirement;
-  Component: ComponentType;
-}
 
 function Home() {
   const { state } = useSession();
@@ -41,8 +29,10 @@ function VoluntaryPasswordChange() {
   return <ChangePasswordPage mandatory={false} />;
 }
 
-export const SCREENS: Screen[] = [
+/** Telas da casca + as dos módulos (T082); a ordem define o menu. */
+export const SCREENS: AdminScreen[] = [
   { path: "/admin", title: "Início", menu: "Início", requires: null, Component: Home },
+  ...MODULE_SCREENS,
   {
     path: "/admin/configuracoes",
     title: "Configurações",
@@ -132,7 +122,7 @@ export function AdminShell({ path }: { path: string }) {
     const { Component } = screen;
     content = (
       <Suspense fallback={<Loading />}>
-        <Component />
+        <Component params={match?.params ?? {}} />
       </Suspense>
     );
   }

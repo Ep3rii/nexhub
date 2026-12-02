@@ -202,10 +202,10 @@ reinício, idempotência, HTTPS)
 - [X] T076 [US3] Implementar o serviço de perfis e matriz (validação de data-model.md `access_role_permissions.resource` contra o registro de recursos, recusando ids desconhecidos; data-model.md `access_role_permissions.scope` com `own` só em `ownable`; data-model.md `access_role_permissions.all_areas` como opção explícita "todas as áreas" e data-model.md `access_role_permission_areas.area_id` só em recursos `areaScoped`, com `all_areas=0` sem linhas = nenhuma área; data-model.md `access_roles.version` otimista; exclusão restrita) em `apps/server/src/modules/access/roles.service.ts`
 - [X] T077 [US3] Implementar o serviço de áreas (data-model.md `access_areas.active`; data-model.md `access_areas.version` otimista com `409 conflict/version_mismatch`; exclusão recusada com `409 conflict/area_in_use` quando a soma de `ctx.providers.areaUsage[].countItemsInArea` > 0 ou a área é referenciada por permissão, sugerindo desativar, FR-023a/023b) em `apps/server/src/modules/access/areas.service.ts`
 - [X] T078 [US3] Implementar as rotas `/users`, `/roles`, `/resources`, `/areas` com `require()` e auditoria com resumo das alterações em `apps/server/src/modules/access/routes.ts`; acrescentar as rotas ao módulo registrado em `apps/server/src/modules/access/index.ts` (T032a)
-- [ ] T079 [P] [US3] Criar as telas de usuários (lista com busca e filtros, formulário, desativar/reativar, redefinir senha com a senha temporária exibida uma vez) em `apps/web/src/admin/modules/users/`
-- [ ] T080 [P] [US3] Criar as telas de perfis com o editor de matriz (linhas = recursos, colunas = ações, seletor Nenhum/Próprios/Todos, seletor de áreas por célula, aviso de conflito `409`) em `apps/web/src/admin/modules/roles/`
-- [ ] T081 [P] [US3] Criar as telas de áreas (lista, criar, renomear, desativar) em `apps/web/src/admin/modules/areas/`
-- [ ] T082 [US3] Registrar os módulos de admin `users`, `roles` e `areas` (menu + rotas lazy) em `apps/web/src/admin/modules/index.ts`
+- [X] T079 [P] [US3] Criar as telas de usuários (lista com busca e filtros, formulário, desativar/reativar, redefinir senha com a senha temporária exibida uma vez) em `apps/web/src/admin/modules/users/`
+- [X] T080 [P] [US3] Criar as telas de perfis com o editor de matriz (linhas = recursos, colunas = ações, seletor Nenhum/Próprios/Todos, seletor de áreas por célula, aviso de conflito `409`) em `apps/web/src/admin/modules/roles/`
+- [X] T081 [P] [US3] Criar as telas de áreas (lista, criar, renomear, desativar) em `apps/web/src/admin/modules/areas/`
+- [X] T082 [US3] Registrar os módulos de admin `users`, `roles` e `areas` (menu + rotas lazy) em `apps/web/src/admin/modules/index.ts`
 
 **Checkpoint**: perfil com "ver usuários" lista mas não altera; alcance e áreas verificados com `test.documents`
 
@@ -290,7 +290,7 @@ reinício, idempotência, HTTPS)
 ## Phase 9: Polish & Cross-Cutting Concerns
 
 - [ ] T110 [P] Testes de acessibilidade (axe + navegação por teclado) em todas as telas desta fase (SC-009) em `apps/server/test/a11y/admin.spec.ts`
-  - Iniciado no checkpoint da US2: login, início, troca de senha (voluntária e obrigatória), configurações e página não encontrada já cobertos; as telas das US3–US5 entram na mesma suíte. E2E dos cenários 6–8 em `apps/server/test/e2e/auth.spec.ts`.
+  - Iniciado no checkpoint da US2: login, início, troca de senha (voluntária e obrigatória), configurações e página não encontrada já cobertos; no checkpoint da US3 entraram usuários (lista, ficha, formulário com erros, confirmação), perfis (lista, editor de matriz) e áreas. As telas das US4–US5 entram na mesma suíte; o seletor de áreas da matriz, quando houver recurso separado por área. E2E dos cenários 6–8 em `apps/server/test/e2e/auth.spec.ts` e do checkpoint da US3 em `apps/server/test/e2e/users.spec.ts`.
 - [ ] T111 [P] Revisar todas as mensagens de erro e textos da interface em pt-BR e formatar datas em pt-BR, em `packages/shared/src/i18n/pt-BR.ts`
 - [ ] T112 [P] Escrever `README.md` (visão geral, requisitos, instalação Windows/Linux/Docker, operação, backup e restauração, solução de problemas) e `docs/arquitetura.md` (núcleo, contrato de módulo, como criar um módulo)
 - [ ] T113 [P] Criar `LICENSES/` com os avisos de terceiros (Hono, Zod, node-tar BlueOak, React, Radix, WinSW, lucide) gerados por `scripts/package.mjs`

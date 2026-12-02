@@ -5,8 +5,8 @@ site WordPress legado. Roda com **Node.js 26** e **SQLite embutido** (`node:sqli
 dependências nativas, no Windows e no Linux a partir do mesmo pacote.
 
 > Estado: em desenvolvimento. Especificação 001 (Fundação): instalação, serviço, HTTPS, login do
-> painel, faixas de IP e parâmetros de segurança prontos; usuários e perfis, backup e auditoria
-> vêm nas próximas etapas.
+> painel, faixas de IP, parâmetros de segurança, usuários, perfis com matriz de permissões e áreas
+> prontos; backup, auditoria pelo painel e site público vêm nas próximas etapas.
 > Detalhes em [specs/001-platform-foundation/](specs/001-platform-foundation/).
 
 ## Instalar (pacote)

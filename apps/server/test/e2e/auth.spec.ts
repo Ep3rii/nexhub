@@ -22,7 +22,13 @@ test("entra, vê o painel de administrador e sai", async ({ page }) => {
   await submitLogin(page, E2E_ADMIN.username, password);
   await expect(page.getByRole("heading", { name: `Olá, ${E2E_ADMIN.displayName}` })).toBeVisible();
   const menu = page.getByRole("navigation", { name: "Menu do painel" });
-  await expect(menu.getByRole("link")).toHaveText(["Início", "Configurações"]);
+  await expect(menu.getByRole("link")).toHaveText([
+    "Início",
+    "Usuários",
+    "Perfis e permissões",
+    "Áreas",
+    "Configurações",
+  ]);
 
   await page.getByRole("button", { name: "Sair" }).click();
   await expect(page.getByRole("heading", { name: "Entrar no painel" })).toBeVisible();
