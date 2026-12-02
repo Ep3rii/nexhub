@@ -12,7 +12,24 @@ export interface ServerModule {
   services(ctx: CoreContext): object; // serviços públicos expostos a outros módulos
   routes?(app: Router, ctx: CoreContext): void; // montadas em /api/v1
   jobs?: JobDefinition[];             // tarefas agendadas (ex.: backup diário, retenção)
-  backup?: { paths: string[] };       // diretórios de data/ incluídos no backup
+  backup?: { paths: string[] };       // caminhos relativos a data/ incluídos no backup e trocados na restauração
+  providers?(ctx: CoreContext): Partial<CoreProviders>; // implementações de interfaces do núcleo
+}
+
+// Interfaces definidas pelo núcleo e implementadas por módulos (o núcleo nunca importa módulos)
+export interface CoreProviders {
+  sessionResolver: SessionResolver;   // fornecido por `auth`
+  permissionProvider: PermissionProvider; // fornecido por `access`
+  areaUsage: AreaUsageProvider[];     // qualquer módulo com itens vinculados a áreas
+}
+export interface SessionResolver {
+  resolve(token: string, now: Date): Promise<{ sessionId: string; user: AuthUser; csrfToken: string } | null>;
+}
+export interface PermissionProvider {
+  grantsFor(userId: number): Promise<{ isAdmin: boolean; grants: Grant[] }>; // Grant = resource, action, scope, allAreas, areaIds
+}
+export interface AreaUsageProvider {
+  countItemsInArea(areaId: number): Promise<number>;
 }
 
 export interface ResourceDefinition {
@@ -22,18 +39,25 @@ export interface ResourceDefinition {
   ownable: boolean;                   // permite alcance "Próprios"
   areaScoped: boolean;                // permite restrição por área
   adminOnly?: boolean;                // fora da matriz; só Administrador
+  defaultGrants?: Partial<Record<"editor" | "author", Array<{ action: Action; scope: Scope }>>>;
+                                      // aplicado só no primeiro registro do recurso (data-model `access_known_resources`)
 }
 ```
 
-`CoreContext` oferece: `db` (conexão), `config`, `logger`, `audit.record()`,
+`CoreContext` oferece: `db` (**`DbHandle`**: `db.get()` devolve a conexão atual; módulos nunca
+guardam a conexão em variável, porque a restauração fecha e reabre o banco), `config`, `logger`,
+`audit.record()`, `providers` (resolvidos após o registro de todos os módulos),
 `authz.require(resource, action)` (middleware) e `authz.filter(user, resource, action)`
 (retorna `{ all } | { ownerId?, areaIds? }` para montar o `WHERE` do repositório),
 `clock`, `services` (de outros módulos, por nome).
 
 Regras:
 - Um módulo só acessa as próprias tabelas; dados de outro módulo, só por `ctx.services`.
-- Toda rota declara `resource`/`action` ou é explicitamente `public` — um teste varre o
-  roteador e falha se houver rota sem declaração (SC-003).
+- Toda rota declara `resource`/`action` (ou `adminOnly`) ou é explicitamente `public`, e
+  registra uma **fixture de teste** (corpo/params válidos). A varredura de autorização percorre
+  todas as rotas registradas e, para cada uma, exige: anônimo → `401`; usuário sem a permissão
+  → `403`; usuário com a permissão → status de sucesso esperado (SC-003). Rota sem declaração
+  ou sem fixture faz o teste falhar.
 
 ## Painel (`apps/web/src/admin/modules/<nome>/index.ts`)
 

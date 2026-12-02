@@ -14,10 +14,12 @@ Guia de validação ponta a ponta. Detalhes em [contracts/](contracts/) e
 npm ci
 npm run dev          # servidor (8020) + Vite (5173, proxy /api → 8020)
 npm run check        # typecheck + lint (Biome) + testes (Vitest)
-npm run build        # gera dist/ e o pacote release/modelo-intranet-<versão>.zip
+npm run build        # gera dist/ (web + dist/server.mjs)
+npm run package      # gera o pacote release/modelo-intranet-<versão>.zip
+npm run bench:backup # mede backup e restauração com 1 GB de dados fictícios (SC-006/007)
 ```
 
-Na primeira execução de `dev`, um `.env.development` é criado com `MI_TRANSPORT=http`,
+Na primeira execução de `dev` (`scripts/dev.mjs`), um `.env.development` é criado com `MI_TRANSPORT=http`,
 `MI_DATA_DIR=./.data`, e o usuário `admin` com senha impressa **uma única vez** no terminal.
 
 ## Cenários de validação
@@ -33,12 +35,14 @@ Na primeira execução de `dev`, um `.env.development` é criado com `MI_TRANSPO
 | 7 | Troca de senha (US2-3) | Logar em 2 navegadores; trocar senha em um | O outro é deslogado |
 | 8 | Faixa de IP (FR-010a) | Restringir a `127.0.0.1/32`; acessar o painel de outra máquina | Painel recusado; `#/` funciona. `node setup.mjs reset-ip-ranges` restaura |
 | 9 | Permissões (US3, SC-003, SC-004) | `npm run test -- authz`; depois, cronometrar no painel um administrador criando um perfil, marcando permissões e cadastrando um usuário com esse perfil, sem ajuda | Toda rota testada sem sessão / sem permissão / com permissão; alcance Próprios e por área via recurso de teste; tarefa manual concluída em < 3 min na primeira tentativa |
-| 10 | Último admin (FR-027) | Tentar desativar o único admin | `409 last_admin` |
-| 11 | Backup e restauração (US4, SC-006) | Criar usuário X → backup manual → excluir X → restaurar com a senha de backup | X volta; todos deslogados; backup `safety` aparece na lista |
-| 12 | Backup inválido (US4-4/5) | Restaurar com senha errada; enviar arquivo adulterado | `400 bad_backup_password` / `422 invalid_backup`; nada alterado |
+| 10 | Último admin (FR-027) | Tentar desativar o único admin | `409 conflict/last_admin` |
+| 11 | Backup e restauração (US4, SC-006) | Criar usuário X → backup manual → excluir X → trocar a senha de backup → restaurar o backup com a **senha nova** | X volta; todos deslogados; backup `safety` aparece na lista; eventos de auditoria posteriores ao backup continuam na auditoria |
+| 12 | Backup inválido (US4-4/5) | Restaurar com senha errada; enviar arquivo adulterado | `400 validation/bad_backup_password` / `422 unprocessable/invalid_backup`; nada alterado |
 | 13 | Site no ar durante backup (SC-007) | `npm run bench:backup` (gera 1 GB de uploads fictícios e mede) | Backup < 5 min; `GET /` responde durante todo o processo |
 | 14 | Auditoria (US5, SC-008) | Após os cenários acima, filtrar por usuário e exportar CSV | Todos os eventos presentes, com resultado correto |
 | 15 | Isolamento do painel (FR-061) | `npm run test -- bundle` | Nenhum chunk público referencia código de `src/admin` |
 | 16 | Acessibilidade (SC-009) | `npm run test:a11y` (axe nas telas desta fase) | Zero violações WCAG 2.2 AA |
 | 17 | Docker (opcional) | `docker compose up` | Mesmo comportamento do cenário 1 com volume `/data` |
 | 18 | PWA do site público (Constituição VII) | Abrir `#/` no Chrome/Edge → "Instalar app"; abrir o app instalado; DevTools → Application → Cache Storage | App instala e abre o site; o cache contém só o shell público, sem `/api/*` nem arquivos do painel |
+| 19 | Atrás de proxy (FR-050) | `--transport=proxy` com `MI_PUBLIC_ORIGIN=https://intranet.local` e `MI_TRUSTED_PROXIES` do proxy; acessar pelo proxy com TLS | Login funciona; cookie `__Host-mi_session` com `Secure`; HSTS presente; `X-Forwarded-For` enviado diretamente ao servidor, sem passar pelo proxy, é ignorado |
+| 20 | Queda durante a restauração (FR-044) | Iniciar uma restauração e encerrar o processo à força (`taskkill /F` ou `kill -9`) no meio; subir o serviço de novo | O boot conclui ou desfaz a troca; site e painel funcionam; banco e uploads do mesmo momento |

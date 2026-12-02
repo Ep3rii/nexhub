@@ -16,6 +16,7 @@
 - Q: Os arquivos de backup devem ser criptografados? → A: Sim, com uma senha de backup definida pelo administrador; restaurar exige essa senha.
 - Q: O acesso ao painel deve poder ser restrito a faixas de IP da rede interna? → A: Sim, configurável; padrão = redes privadas e localhost; o site público continua aberto.
 - Q: Os padrões de segurança de login estão adequados? → A: Manter os padrões e torná-los configuráveis pelo administrador dentro de limites seguros.
+- Q: Como cifrar backups automáticos sem guardar a senha de backup? → A: Par de chaves da instalação: chave pública cifra sem senha; chave privada guardada cifrada pela senha de backup (aprovado em 2026-12-02 após a 4ª análise).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -274,15 +275,18 @@ contém link nem código do painel.
 - **FR-011**: Usuários MUST se autenticar com nome de usuário e senha de conta local.
 - **FR-012**: O sistema MUST armazenar senhas apenas na forma de resumo com sal individual e
   algoritmo resistente a força bruta.
-- **FR-013**: O sistema MUST, com os parâmetros padrão (ver FR-016a), bloquear tentativas por
-  15 minutos após 5 falhas em 15 minutos,
-  por conta e por endereço de origem, com mensagem que não revele se a conta existe.
+- **FR-013**: O sistema MUST, com os parâmetros padrão (ver FR-016a), bloquear o login por
+  15 minutos contados a partir da 5ª falha ocorrida dentro de 15 minutos, por conta e por
+  endereço de origem. Durante o bloqueio, tentativas são recusadas sem verificar a senha e não
+  prolongam nem reiniciam o bloqueio. Mensagens e tempo de resposta MUST NOT revelar se a
+  conta existe.
 - **FR-014**: Sessões MUST ser mantidas no servidor, expirar após o tempo de inatividade e a
-  duração máxima configurados (padrão 8 horas e 7 dias, ver FR-016a), e ser invalidadas no logout, na troca de senha, na desativação da conta e na
-  restauração de backup.
+  duração máxima configurados (padrão 8 horas e 7 dias, ver FR-016a), e ser invalidadas no
+  logout, na troca de senha, na desativação da conta e na restauração de backup.
 - **FR-015**: O sistema MUST proteger toda operação que altera estado contra requisições
   forjadas a partir de outros sites.
-- **FR-016**: Senhas MUST ter o tamanho mínimo configurado (padrão 12 caracteres) e não constar de lista de senhas comuns.
+- **FR-016**: Senhas MUST ter o tamanho mínimo configurado (padrão 12 caracteres) e não
+  constar de lista de senhas comuns.
 - **FR-016a**: Administradores MUST poder ajustar, no painel, os parâmetros de segurança de
   login dentro destes limites (padrão entre parênteses): inatividade da sessão de 15 min a
   24 h (8 h); duração máxima da sessão de 1 h a 30 dias (7 dias); tentativas antes do
@@ -308,27 +312,31 @@ contém link nem código do painel.
   usuário) ou **Todos**; recursos que não têm dono (ex.: perfis, auditoria) admitem só Nenhum ou
   Todos.
 - **FR-023a**: Para recursos de conteúdo vinculados a uma área, cada permissão MUST poder ser
-  restrita a um conjunto de áreas; sem restrição, vale para todas as áreas. Um usuário só vê,
+  restrita a um conjunto de áreas ou valer explicitamente para todas as áreas; remover ou
+  desativar uma área nunca pode ampliar o alcance de uma permissão. Um usuário só vê,
   cria, edita, exclui ou publica itens que satisfaçam ao mesmo tempo o alcance e as áreas
   permitidas.
 - **FR-023b**: Administradores MUST poder cadastrar, renomear e desativar **áreas** (ex.: RH,
-  Comunicação). Uma área com itens vinculados não pode ser excluída, apenas desativada; áreas
-  desativadas não aparecem para seleção em novos itens.
+  Comunicação). Uma área com itens vinculados ou referenciada por alguma permissão não pode
+  ser excluída, apenas desativada; áreas desativadas não aparecem para seleção em novos itens.
 - **FR-024**: Os recursos da matriz MUST ser fornecidos pelos módulos do sistema; nesta fase:
-  usuários, perfis e auditoria. Módulos futuros acrescentam seus recursos sem alterar perfis
-  existentes (permissões novas começam com alcance Nenhum). Recursos desta fase: usuários,
-  perfis, áreas e auditoria (na matriz); configurações do sistema e backup (exclusivos do
-  Administrador, fora da matriz).
+  usuários, perfis, áreas e auditoria (na matriz); configurações do sistema e backup
+  (exclusivos do Administrador, fora da matriz). Módulos futuros acrescentam seus recursos sem
+  alterar permissões já existentes: um recurso novo começa com alcance Nenhum para todos os
+  perfis personalizados, exceto os alcances padrão que o próprio módulo declara para os perfis
+  de exemplo Editor e Autor, aplicados uma única vez, quando o recurso aparece pela primeira
+  vez.
 - **FR-025**: Toda operação MUST ter a permissão verificada no servidor, a cada requisição.
 - **FR-026**: O painel MUST mostrar apenas menus e botões permitidos ao usuário.
 - **FR-027**: O sistema MUST impedir que o último administrador ativo seja desativado,
   excluído ou rebaixado.
 - **FR-028**: Backup, restauração e configurações do sistema MUST ser exclusivos do perfil
   Administrador.
-- **FR-029**: O sistema MUST vir com dois perfis personalizados de exemplo editáveis:
-  "Editor" (alcance Todos em ver/criar/editar/excluir/publicar conteúdo, todas as áreas) e
-  "Autor" (ver Todos; criar; editar e excluir Próprios; publicar Nenhum). Nesta fase, sem recursos de conteúdo, eles só podem ver
-  os próprios dados de conta e trocar a própria senha.
+- **FR-029**: O sistema MUST vir com dois perfis personalizados de exemplo editáveis, "Editor"
+  e "Autor". Cada módulo de conteúdo futuro declara os alcances padrão desses perfis (diretriz:
+  Editor com Todos em todas as ações e áreas; Autor com ver Todos, criar, editar e excluir
+  Próprios, publicar Nenhum), aplicados conforme FR-024. Nesta fase, sem recursos de conteúdo,
+  eles só podem ver os próprios dados de conta e trocar a própria senha.
 
 **Auditoria**
 
@@ -351,18 +359,24 @@ contém link nem código do painel.
 - **FR-042**: Administradores MUST poder gerar backup sob demanda, listar, baixar e excluir
   backups.
 - **FR-042a**: Todo backup MUST ser criptografado com uma **senha de backup** definida pelo
-  administrador na instalação (ou no painel), com no mínimo 12 caracteres. A senha de backup
-  MUST NOT ser gravada em texto legível; o sistema guarda apenas o necessário para cifrar
-  novos backups. Restaurar MUST exigir que a senha de backup seja digitada.
-- **FR-042b**: O administrador MUST poder trocar a senha de backup (informando a atual); a nova
-  senha vale para backups futuros, e os backups antigos continuam exigindo a senha com que
-  foram gerados. O painel MUST avisar, na definição e na troca, que backups ficam
+  administrador na instalação (ou no painel), com no mínimo 12 caracteres. Backups
+  automáticos, manuais e de segurança MUST ser gerados sem que a senha seja digitada, e MUST
+  NOT poder ser decifrados sem ela: o sistema guarda uma chave de cifragem pública e a chave de
+  decifragem protegida pela senha, nunca a senha nem a chave de decifragem em forma legível.
+  Restaurar MUST exigir que a senha de backup seja digitada.
+- **FR-042b**: O administrador MUST poder trocar a senha de backup informando a atual
+  (obrigatória). Após a troca, todos os backups gerados por esta instalação passam a ser
+  restaurados com a senha nova; backups vindos de outra instalação continuam exigindo a senha
+  vigente na origem quando foram gerados. O painel MUST avisar, na definição e na troca, que backups ficam
   irrecuperáveis se a senha for perdida.
 - **FR-043**: Cada backup MUST conter identificação da versão da aplicação e verificação de
   integridade; restaurações MUST recusar arquivos inválidos, adulterados ou de versão mais nova.
 - **FR-044**: A restauração MUST exigir confirmação explícita, gerar antes um backup de
   segurança, colocar o site em manutenção durante o processo, invalidar todas as sessões e
-  registrar o evento.
+  registrar o evento. Registros de auditoria gerados depois do backup restaurado MUST ser
+  preservados, e uma interrupção no meio da restauração (queda de energia, falha) MUST ser
+  concluída ou desfeita automaticamente na próxima inicialização, sem deixar banco e arquivos
+  de momentos diferentes.
 - **FR-045**: Apenas um backup ou restauração MUST ocorrer por vez.
 - **FR-046**: O painel MUST alertar o administrador quando o último backup automático falhou
   ou quando não há backup bem-sucedido há mais de 2 dias.

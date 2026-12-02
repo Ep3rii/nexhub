@@ -23,7 +23,7 @@ Chave/valor tipado por esquema (validado no serviço).
 
 | Campo | Tipo | Regras |
 |---|---|---|
-| key | TEXT PK | ex.: `site.name`, `security.params`, `backup.schedule`, `access.ipRanges` |
+| key | TEXT PK | uma das chaves listadas abaixo; chave desconhecida é recusada |
 | value | TEXT (JSON) | validado pelo esquema da chave |
 | version | INTEGER | controle otimista (edição concorrente → 409) |
 | updated_at | TEXT | |
@@ -37,8 +37,12 @@ Chaves desta fase e padrões:
 - `access.ipRanges` (FR-010a): `[{ cidr, description }]`, padrão `127.0.0.0/8, ::1/128,
   10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, fc00::/7`. Lista vazia é inválida.
 - `backup.schedule` (FR-041): `{ enabled = true, time: "HH:MM" = "02:00", retentionDays: 1..365 = 14 }`.
-- `backup.keyCheck`: `{ kdf: "scrypt", salt, N, r, p, verifier }` — permite validar a senha de
-  backup sem guardá-la (FR-042a).
+- `backup.keyring` (FR-042a/042b): `{ keyId, publicKey, wrappedPrivateKey }` — par X25519 da
+  instalação; a chave privada fica cifrada pela senha de backup (scrypt). Permite cifrar backups
+  sem senha e exige a senha para decifrar. Formato em
+  [contracts/backup-format.md](contracts/backup-format.md).
+- `jobs.lastRun`: `{ [jobId]: "AAAA-MM-DD" }` — último dia (fuso do servidor) em que cada job
+  diário rodou; evita execução dupla em mudanças de relógio e é preservado na restauração.
 
 ## Módulo `access`
 
@@ -59,10 +63,24 @@ Chaves desta fase e padrões:
 | name | TEXT | único NOCASE, 1–60 |
 | description | TEXT | ≤ 300 |
 | is_system | INTEGER | 1 só para "Administrador": imutável, todas as permissões (FR-022) |
+| seed_key | TEXT NULL | `editor` \| `author` nos perfis de exemplo; nulo nos criados pelo admin; único quando não nulo |
 | version | INTEGER | controle otimista da matriz |
 | created_at / updated_at | TEXT | |
 
-Seed: `Administrador` (is_system=1), `Editor`, `Autor` (FR-029).
+Seed: `Administrador` (is_system=1), `Editor` (seed_key=`editor`), `Autor` (seed_key=`author`)
+(FR-029). Os alcances desses perfis vêm dos `defaultGrants` de cada recurso (ver abaixo).
+
+### access_known_resources
+
+| Campo | Tipo | Regras |
+|---|---|---|
+| resource | TEXT PK | id do recurso já visto pelo sistema |
+| first_seen_at | TEXT | |
+
+No boot, todo recurso registrado que **não** está nesta tabela é inserido, e seus
+`defaultGrants` são aplicados uma única vez aos perfis com o `seed_key` correspondente (FR-024,
+FR-029). Perfis personalizados recebem sempre `none`. Recursos já conhecidos nunca têm
+permissões alteradas no boot.
 
 ### access_role_permissions
 
@@ -72,18 +90,23 @@ Seed: `Administrador` (is_system=1), `Editor`, `Autor` (FR-029).
 | resource | TEXT | PK; deve existir no registro de recursos |
 | action | TEXT | PK; `view` \| `create` \| `edit` \| `delete` \| `publish` |
 | scope | TEXT | `none` \| `own` \| `all`; `own` só se o recurso tem dono |
+| all_areas | INTEGER (0/1) | padrão 1; só significativo em recursos `areaScoped` |
 
-Ausência de linha = `none` (recursos novos começam negados, FR-024). `create` usa apenas
-`none`/`all`.
+Ausência de linha = `none` (recursos novos começam negados, exceto `defaultGrants` dos perfis de
+exemplo, FR-024). `create` usa apenas `none`/`all`.
 
 ### access_role_permission_areas
 
 | Campo | Tipo | Regras |
 |---|---|---|
 | role_id, resource, action | FK → access_role_permissions | PK composta + area_id |
-| area_id | INTEGER → access_areas.id | |
+| area_id | INTEGER → access_areas.id **ON DELETE RESTRICT** | |
 
-Nenhuma linha = todas as áreas (FR-023a). Só para recursos marcados `areaScoped`.
+Semântica (FR-023a): `all_areas = 1` → todas as áreas (linhas ignoradas); `all_areas = 0` →
+**somente** as áreas listadas, e nenhuma linha = **nenhuma** área (a permissão não vale para
+nada). Assim, remover uma área nunca amplia uma permissão. Uma área referenciada aqui ou por
+itens de algum módulo (consultado via provedores `areaUsage`, ver module-contract) não pode ser
+excluída, só desativada (FR-023b).
 
 ### access_users
 
@@ -135,8 +158,20 @@ de senha (outras sessões), na desativação e em toda restauração (FR-014).
 | at | TEXT | |
 | success | INTEGER | |
 
-Bloqueio se nº de falhas para a chave em `lockWindowMinutes` ≥ `maxAttempts` (FR-013).
-Limpeza periódica de registros com mais de 24 h.
+### auth_lockouts
+
+| Campo | Tipo | Regras |
+|---|---|---|
+| key | TEXT PK | mesmo formato de `auth_login_attempts.key` |
+| locked_until | TEXT | `now + lockWindowMinutes` no momento em que o limite foi atingido |
+
+Regra (FR-013): ao registrar uma falha, se o nº de falhas da chave nos últimos
+`lockWindowMinutes` atingir `maxAttempts`, grava `auth_lockouts.locked_until`. Enquanto
+`now < locked_until` para a conta **ou** para o IP, o login responde `429` com
+`retryAfterSeconds = locked_until − now`, **sem** verificar a senha e sem registrar nova
+tentativa (só auditoria `denied`). O bloqueio dura o período inteiro, independentemente da idade
+das falhas. Login com sucesso limpa as falhas da conta. Limpeza periódica de tentativas com mais
+de 24 h e de bloqueios vencidos.
 
 ## Módulo `audit`
 
@@ -168,7 +203,7 @@ que roda com um sinalizador de conexão próprio. Índices: `(at)`, `(user_id, a
 | id | INTEGER PK | |
 | kind | TEXT | `scheduled` \| `manual` \| `safety` \| `uploaded` |
 | status | TEXT | `running` → `completed` \| `failed` |
-| file_name | TEXT NULL | em `data/backups/` |
+| file_name | TEXT NULL | em `data/backups/`; gerado pelo servidor no padrão de backup-format.md (o `kind` do nome é a procedência) |
 | size_bytes | INTEGER NULL | |
 | app_version | TEXT | |
 | schema_versions | TEXT (JSON) | versão de migração por módulo |
@@ -177,12 +212,14 @@ que roda com um sinalizador de conexão próprio. Índices: `(at)`, `(user_id, a
 | started_at / finished_at | TEXT | |
 | created_by | INTEGER NULL | |
 
-Retenção (FR-041): remove `scheduled` concluídos mais antigos que `retentionDays`; `manual`,
-`safety` e `uploaded` só por exclusão explícita. Exclusão mútua (FR-045) via trava em memória +
-linha `running` única (índice parcial `WHERE status='running'`).
+Retenção (FR-041): remove `scheduled` concluídos cujo `createdAt` do header é mais antigo que
+`retentionDays`; `manual`, `safety` e `uploaded` só por exclusão explícita. Exclusão mútua
+(FR-045) via trava em memória (reentrante para a restauração, que gera o `safety` sob a mesma
+trava) + linha `running` única (índice parcial `WHERE status='running'`).
 
-O registro de backups também é reconstruído a partir dos arquivos em `data/backups/` (cabeçalho
-do formato), para que a lista sobreviva a uma restauração. Formato em
+O registro de backups é reconstruído no boot e após cada restauração a partir dos arquivos em
+`data/backups/`: `kind` vem do **nome do arquivo**; data, versão e `schemaVersions` vêm do
+header. Assim a lista sobrevive a uma restauração e arquivos enviados continuam `uploaded`. Formato em
 [contracts/backup-format.md](contracts/backup-format.md).
 
 ## Registro de recursos (em código, não em tabela)
@@ -191,8 +228,15 @@ Cada módulo declara seus recursos (Constituição III):
 
 ```text
 { id: "access.users", label: "Usuários", actions: [view, create, edit, delete],
-  ownable: false, areaScoped: false, adminOnly: false }
+  ownable: false, areaScoped: false, adminOnly: false,
+  defaultGrants: { editor: [], author: [] } }
 ```
+
+`defaultGrants` (opcional): alcances iniciais dos perfis de exemplo, aplicados só no primeiro
+registro do recurso (ver `access_known_resources`). Nesta fase nenhum recurso concede algo a
+Editor/Autor; os módulos de conteúdo (fases 002–005) declaram, por exemplo, para notícias:
+Editor `all` em todas as ações; Autor `view: all`, `create: all`, `edit/delete: own`,
+`publish: none`.
 
 Desta fase: `access.users`, `access.roles`, `access.areas`, `audit.events` (só `view`),
 `system.settings` (adminOnly), `backup.runs` (adminOnly). Um recurso fictício

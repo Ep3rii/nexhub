@@ -52,7 +52,13 @@ Pesquisa de 2026-12-02. Cada item: Decisão / Justificativa / Alternativas.
 
 - **Decisão**: `crypto.scrypt` com N=2^17, r=8, p=1, sal de 16 B e hash de 32 B, comparado com
   `timingSafeEqual`. O formato guarda os parâmetros, para permitir aumentá-los depois
-  (rehash no login). A sessão é um token aleatório de 32 B no cookie; o banco guarda só o
+  (rehash no login). Cuidados obrigatórios (verificados no Node 26.14):
+  - cada hash usa 128 MiB (128·N·r), acima do `maxmem` padrão do Node (32 MiB), que faz a chamada
+    falhar com `ERR_CRYPTO_INVALID_SCRYPT_PARAMS`; usar sempre `maxmem: 256 MiB`;
+  - um semáforo limita a **1 hash por vez** no processo (128 MiB de pico; cerca de 3 logins por segundo, suficiente para dezenas de usuários do painel), e as demais
+    tentativas aguardam na fila; isso mantém o processo dentro do orçamento de memória do plano;
+  - login com usuário inexistente, desativado ou bloqueado por senha ainda calcula um hash contra
+    um hash fictício fixo, para que o tempo de resposta não revele se a conta existe (FR-013). A sessão é um token aleatório de 32 B no cookie; o banco guarda só o
   SHA-256. A lista de senhas comuns (as 10 mil mais frequentes) fica embutida no pacote.
 - **Justificativa**: nativo no Node, recomendado pela OWASP quando não há Argon2id disponível.
 - **Alternativas**: Argon2id (exige binding nativo ou WASM pesado); JWT (revogação
@@ -63,18 +69,38 @@ Pesquisa de 2026-12-02. Cada item: Decisão / Justificativa / Alternativas.
 - **Decisão**: formato próprio `.mibk`, descrito em
   [contracts/backup-format.md](contracts/backup-format.md): **tar** (node-tar 8.x) → gzip
   (`node:zlib`) → **AEAD por blocos no padrão STREAM** (AES-256-GCM em blocos de 1 MiB, nonce
-  = prefixo‖contador‖flag de último bloco, cabeçalho como AAD). A chave vem de scrypt aplicado
-  à senha de backup com sal por arquivo.
+  = prefixo‖contador‖flag de último bloco, cabeçalho como AAD). A chave de cada arquivo vem de
+  um **par de chaves X25519 da instalação**: o servidor guarda a chave pública e a chave privada
+  cifrada pela senha de backup (scrypt + AES-256-GCM). Cada backup gera um par efêmero,
+  `X25519 → HKDF-SHA256 → fileKey + checkKey`; o `keyCheck` (HMAC do header) distingue senha
+  errada (falha ao abrir a chave privada) de arquivo adulterado (falha do `keyCheck` ou de um
+  bloco).
+- **Por que um par de chaves**: o backup automático precisa cifrar sem ninguém digitar a senha
+  (FR-041) e o arquivo não pode ser aberto sem ela (FR-042a). Uma chave derivada só da senha
+  exigiria guardar a senha ou a chave; um par de chaves cifra com a parte pública e só a senha
+  libera a parte privada. Trocar a senha recifra apenas a chave privada (FR-042b). X25519, HKDF,
+  exportação PKCS8 e AES-GCM são nativos do `node:crypto` (verificado no Node 26.14), sem
+  dependências.
 - **Justificativa**: um único fluxo GCM entrega o texto em claro antes de validar a tag e tem
   limite de tamanho. O STREAM (usado pelo age e pelo Tink) detecta truncamento e reordenação.
   São cerca de 100 linhas sobre `node:crypto`, sem dependência nativa. A implementação MUST
   passar por revisão de segurança e ter testes de adulteração, truncamento e reordenação.
 - **node-tar 8**: JS puro, sem dependências, licença BlueOak-1.0.0 (permissiva, compatível).
   Tem proteção nativa contra `..`, caminhos absolutos e symlinks, e acrescentamos um `filter`
-  que recusa links e limita o tamanho de cada entrada. Na v8 o `create()` retorna um Web
-  `ReadableStream`, adaptado com `Readable.fromWeb`.
+  que recusa links e limita o tamanho de cada entrada. **A verificar no T089**: o tipo de stream
+  retornado por `create()` na v8 (a pesquisa indicou Web `ReadableStream`, adaptável com
+  `Readable.fromWeb`; a v7 retorna um stream Minipass). Se a API divergir, o adaptador fica
+  isolado em `format.ts`.
+- **Restauração**: o banco é acessado por um `DbHandle` que pode ser fechado e reaberto; a troca
+  de arquivos usa renomeações no mesmo volume sob um journal (`data/restore.journal`) que o boot
+  conclui ou desfaz; a auditoria posterior ao backup é copiada para o banco restaurado
+  (detalhes em backup-format.md).
+- **Envio de backup**: corpo bruto (`application/octet-stream`) gravado em stream, porque o
+  `parseBody`/`formData` do Hono carrega o multipart inteiro na memória.
 - **Alternativas**: zip (sem streaming de escrita simples em JS puro); um tar próprio (mais
-  código a manter); um fluxo GCM único (inseguro, como explicado acima).
+  código a manter); um fluxo GCM único (inseguro, como explicado acima); chave derivada só da
+  senha (impede o backup automático sem guardar a senha); multipart com busboy (dependência a
+  mais, sem ganho sobre o corpo bruto).
 
 ## R7. Serviço do sistema operacional
 

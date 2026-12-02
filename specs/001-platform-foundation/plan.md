@@ -39,7 +39,8 @@ evergreen
 backup e restauração de 1 GB em < 5 min (SC-006); site disponível durante o backup (SC-007)
 
 **Constraints**: zero dependências nativas; um único processo; memória < 300 MB em operação
-normal; instalação em < 10 min (SC-001); toda a interface em pt-BR e WCAG 2.2 AA
+normal, com pico limitado (no máximo 1 hash scrypt de 128 MiB por vez); corpo de
+requisição ≤ 1 MB, exceto o envio de backup em stream; instalação em < 10 min (SC-001); toda a interface em pt-BR e WCAG 2.2 AA
 
 **Scale/Scope**: centenas de visitantes simultâneos, dezenas de usuários do painel; 5 módulos
 de servidor e cerca de 10 telas de painel nesta fase
@@ -107,10 +108,11 @@ apps/
 │   │   │   ├── db/          # conexão, pragmas, transação, migrador
 │   │   │   ├── http/        # app Hono, segurança (headers, CSRF, ip-ranges, trust proxy),
 │   │   │   │                #   erros, static/SPA, servidor http/https/redirect
-│   │   │   ├── authz/       # registro de recursos, require(), filter(), contexto de usuário
-│   │   │   ├── modules/     # contrato ServerModule e registry
+│   │   │   ├── authz/       # registro de recursos, require(), filter() — dados via PermissionProvider
+│   │   │   ├── modules/     # contrato ServerModule, CoreProviders e registry
 │   │   │   ├── jobs/        # agendador
-│   │   │   ├── crypto/      # scrypt, tokens, stream-aead
+│   │   │   ├── crypto/      # scrypt (maxmem, semáforo, hash fictício), tokens, password-policy,
+│   │   │   │                #   backup-keyring (X25519), stream-aead
 │   │   │   ├── log/         # logger JSON + redação
 │   │   │   └── maintenance/ # modo manutenção
 │   │   └── modules/
@@ -147,6 +149,9 @@ processo. O release é um zip único com `dist/server.mjs` (todo o servidor empa
 | Item | Por que é necessário | Alternativa mais simples rejeitada porque |
 |---|---|---|
 | Formato de backup próprio com AEAD por blocos | Cifrar arquivos de mais de 1 GB com detecção de truncamento (FR-042a/043) | Um fluxo GCM único libera dados antes de validar a tag; zip cifrado não tem JS puro confiável |
+| Par de chaves X25519 para o backup | Backup automático sem senha digitada e arquivo que só abre com a senha (FR-041, FR-042a/b) | Chave derivada só da senha obrigaria a guardar a senha ou a chave em claro |
+| Restauração com `DbHandle` reabrível e journal | Trocar banco aberto no Windows e sobreviver a queda no meio (FR-044) | Renomear o banco aberto falha no Windows; troca sem journal pode deixar banco e arquivos de momentos diferentes |
+| Interfaces `CoreProviders` | Núcleo precisa de sessões e permissões sem importar módulos (Constituição III) | Pôr a lógica no núcleo violaria a posse das tabelas pelos módulos |
 | Três pacotes no monorepo | Contratos compartilhados como fonte única (Constituição III) | Duplicar tipos entre servidor e cliente leva a divergência |
 
 ## Phase 0 / Phase 1 Outputs
@@ -156,7 +161,7 @@ processo. O release é um zip único com `dist/server.mjs` (todo o servidor empa
 - [contracts/api.md](contracts/api.md), [contracts/config.md](contracts/config.md),
   [contracts/cli.md](contracts/cli.md), [contracts/backup-format.md](contracts/backup-format.md),
   [contracts/module-contract.md](contracts/module-contract.md).
-- [quickstart.md](quickstart.md): 18 cenários de validação.
+- [quickstart.md](quickstart.md): 20 cenários de validação.
 
 **Re-check pós-design**: todos os princípios ✅. Itens que a implementação precisa garantir:
 script `check-native-deps` no CI (só a árvore de produção); teste de varredura de autorização; teste do bundle público;

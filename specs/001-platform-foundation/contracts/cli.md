@@ -12,17 +12,24 @@ Windows e Linux. Saída em pt-BR; código de saída `0` = sucesso, `1` = erro de
 | `service start\|stop\|status` | Atalhos para o gerenciador do SO. |
 | `reset-ip-ranges` | Restaura `access.ipRanges` para o padrão (FR-010b). Exige execução local com acesso ao `.env`. |
 | `reset-admin-password --user=...` | Gera senha temporária para um administrador (recuperação local). Registrado na auditoria. |
-| `doctor` | Verifica Node, porta, certificado, permissões do `data/`, espaço em disco, serviço. |
+| `doctor` | Verifica Node, porta, certificado (validade e leitura pela conta do serviço), dono e permissões de tudo em `data/`, espaço em disco, serviço. |
+
+Comandos que abrem o banco (`reset-*`, `install` em reexecução) **rodam como a conta do serviço**:
+no Linux, quando executados como root, o processo troca para o usuário `modelo-intranet`
+(`process.setgid`/`setuid`) antes de abrir `data/`; ao final, `doctor` confirma que nenhum arquivo
+de `data/` ficou com outro dono. No Windows, os arquivos herdam a ACL de `data/` (LocalService +
+Administradores).
 
 ## Fluxo do `install`
 
 1. Verifica versão do Node (≥ 26) e se a porta está livre (edge case).
-2. Pergunta: nome do site, porta, transporte (+ certificado ou proxies confiáveis), diretório de
+2. Pergunta: nome do site, porta, transporte (+ certificado; ou proxies confiáveis e origem pública), diretório de
    dados, usuário/nome/senha do administrador (com confirmação e política de senha), senha de
    backup (com confirmação e aviso de irrecuperabilidade).
 3. Se `.env` já existe: não altera segredos nem dados; oferece apenas reconfigurar serviço.
-4. Gera `MI_SESSION_SECRET`, grava `.env` com permissões restritas, cria `data/` e aplica
-   migrações, cria o administrador e grava o verificador da senha de backup.
+4. Gera `MI_SESSION_SECRET`, grava `.env` com permissões restritas, cria `data/` (e copia o
+   certificado para `data/tls/`), aplica migrações, cria o administrador e gera o keyring de
+   backup (par X25519 com a chave privada cifrada pela senha de backup, ver backup-format.md).
 5. Cria/usa a conta de serviço sem privilégios (usuário `modelo-intranet` no Linux;
    `NT AUTHORITY\LocalService` no Windows) e dá a ela acesso de escrita só a `data/` (e leitura
    ao `.env`).
