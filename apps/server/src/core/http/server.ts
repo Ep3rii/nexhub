@@ -73,6 +73,8 @@ export function loadTls(config: Config, now: Date = new Date()): TlsMaterial {
 }
 
 export interface RunningServer {
+  /** Porta efetivamente aberta (útil com `port: 0` nos testes). */
+  port: number;
   close(): Promise<void>;
 }
 
@@ -123,7 +125,9 @@ export async function startServer(app: Hono<AppEnv>, config: Config, logger: Log
     logger.info("redirecionamento HTTP→HTTPS no ar", { port: config.httpRedirectPort });
   }
 
+  const address = main.address();
   return {
+    port: typeof address === "object" && address ? address.port : config.port,
     async close() {
       await Promise.all(servers.map(closeServer));
     },
