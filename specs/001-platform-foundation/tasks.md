@@ -108,10 +108,10 @@ perfis que todas as histórias usam
 
 ### Base do frontend
 
-- [ ] T036 [P] Implementar o roteador por hash mínimo (`hashchange`, rota curinga, 404) em `apps/web/src/router/index.ts` + teste
-- [ ] T037 [P] Implementar `apps/web/src/main.tsx`: `#/` carrega `public/`, e `#/admin*` usa `import('./admin')` dinâmico (chunk separado)
-- [ ] T038 [P] Criar os componentes acessíveis base (Button, TextField, PasswordField, Select, Checkbox, Dialog, Table com paginação, Alert, Toast, FormErrors) sobre Radix + Tailwind em `apps/web/src/ui/`
-- [ ] T039 [P] Implementar o cliente HTTP tipado (esquemas do `shared`, cabeçalho `X-CSRF-Token` automático, tratamento de `401`/`403`/`409`/`503`, mensagens em pt-BR) em `apps/web/src/admin/api/client.ts`
+- [X] T036 [P] Implementar o roteador por hash mínimo (`hashchange`, rota curinga, 404) em `apps/web/src/router/index.ts` + teste
+- [X] T037 [P] Implementar `apps/web/src/main.tsx`: `#/` carrega `public/`, e `#/admin*` usa `import('./admin')` dinâmico (chunk separado)
+- [X] T038 [P] Criar os componentes acessíveis base (Button, TextField, PasswordField, Select, Checkbox, Dialog, Table com paginação, Alert, Toast, FormErrors) sobre Radix + Tailwind em `apps/web/src/ui/`
+- [X] T039 [P] Implementar o cliente HTTP tipado (esquemas do `shared`, cabeçalho `X-CSRF-Token` automático, tratamento de `401`/`403`/`409`/`503`, mensagens em pt-BR) em `apps/web/src/admin/api/client.ts`
 
 **Checkpoint**: o servidor sobe com `.env` de desenvolvimento (módulos `system`, `audit`, `auth` e `access` registrados com seus providers), aplica migrações, responde com os cabeçalhos de segurança, recusa requisições sem sessão com `401` e sem CSRF com `403`, e os testes do núcleo e a varredura T035 passam
 

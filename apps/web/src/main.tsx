@@ -1,1 +1,37 @@
-export {};
+import { lazy, StrictMode, Suspense } from "react";
+import { createRoot } from "react-dom/client";
+import { PublicApp } from "./public/index.tsx";
+import { isAdminPath, useHashPath } from "./router/index.ts";
+import "./styles/index.css";
+
+// O painel é um chunk separado, baixado só quando a rota é #/admin* (FR-061).
+const AdminApp = lazy(() => import("./admin/index.tsx"));
+
+function Loading() {
+  return (
+    <p role="status" className="p-8 text-slate-700">
+      Carregando…
+    </p>
+  );
+}
+
+export function App() {
+  const path = useHashPath();
+  if (isAdminPath(path)) {
+    return (
+      <Suspense fallback={<Loading />}>
+        <AdminApp path={path} />
+      </Suspense>
+    );
+  }
+  return <PublicApp path={path} />;
+}
+
+const container = document.getElementById("root");
+if (container) {
+  createRoot(container).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  );
+}
