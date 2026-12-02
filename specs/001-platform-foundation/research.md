@@ -56,8 +56,12 @@ Pesquisa de 2026-12-02. Cada item: Decisão / Justificativa / Alternativas.
   - cada hash usa 128 MiB (128·N·r), acima do `maxmem` padrão do Node (32 MiB), que faz a chamada
     falhar com `ERR_CRYPTO_INVALID_SCRYPT_PARAMS`; usar sempre `maxmem: 256 MiB`;
   - um semáforo limita a **1 hash por vez** no processo (128 MiB de pico; cerca de 3 logins por segundo, suficiente para dezenas de usuários do painel), e as demais
-    tentativas aguardam na fila; isso mantém o processo dentro do orçamento de memória do plano;
-  - login com usuário inexistente, desativado ou bloqueado por senha ainda calcula um hash contra
+    tentativas aguardam numa fila de no máximo 20; com a fila cheia, o login responde `429 locked`
+    com `retryAfterSeconds: 1`; isso mantém o processo dentro do orçamento de memória do plano;
+  - durante um bloqueio (FR-013) o login é recusado **sem** calcular hash: a chave de bloqueio
+    vale igualmente para nomes inexistentes, então a resposta não revela nada e o atacante não
+    ocupa o semáforo;
+  - login com usuário inexistente ou desativado (fora de bloqueio) ainda calcula um hash contra
     um hash fictício fixo, para que o tempo de resposta não revele se a conta existe (FR-013). A sessão é um token aleatório de 32 B no cookie; o banco guarda só o
   SHA-256. A lista de senhas comuns (as 10 mil mais frequentes) fica embutida no pacote.
 - **Justificativa**: nativo no Node, recomendado pela OWASP quando não há Argon2id disponível.
@@ -171,7 +175,7 @@ Pesquisa de 2026-12-02. Cada item: Decisão / Justificativa / Alternativas.
 ## R12. Agendador
 
 - **Decisão**: agendador interno com `setTimeout`, recalculado a cada execução a partir do
-  horário local configurado. Grava `lastRunDate` em `system_settings` para não rodar duas
+  horário local configurado. Grava `jobs.lastRun` em `system_settings` para não rodar duas
   vezes no mesmo dia em mudanças de relógio (caso de borda). Jobs desta fase: backup diário,
   retenção de backups, retenção da auditoria (365 dias), limpeza de `auth_login_attempts` e de
   sessões expiradas.

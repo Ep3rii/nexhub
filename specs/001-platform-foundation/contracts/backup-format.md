@@ -90,12 +90,16 @@ restauração).
 ## Cifragem (por arquivo)
 
 1. `shared = X25519(ephemeralPrivate, publicKey atual)`.
-2. `HKDF-SHA256(shared, hkdfSalt, "mibk/v1")` → 64 B: `fileKey` (32 B) ‖ `checkKey` (32 B).
+2. Recusa `shared` todo em zeros (chave pública de ordem baixa). `HKDF-SHA256(shared, hkdfSalt,
+   info = "mibk/v1" ‖ ephemeralPublicKey ‖ publicKey do destinatário)` → 64 B: `fileKey` (32 B)
+   ‖ `checkKey` (32 B). Incluir as duas chaves públicas amarra a chave do arquivo ao par usado.
 3. `keyCheck` conforme a Estrutura.
 4. Conteúdo em claro = **tar** com `manifest.json` (arquivos, tamanho, SHA-256) + cada caminho de
    `paths` (união dos `backup.paths` declarados pelos módulos; nesta fase `db` — contendo só
    `db/app.sqlite`, snapshot online via `sqlite.backup()` — e `uploads`).
-5. tar → gzip → blocos de 1 MiB cifrados com AES-256-GCM (`fileKey`), nonce = `noncePrefix (7 B)
+5. O arquivo é gravado em `data/tmp/<nome>.partial` e só é renomeado para `data/backups/<nome>`
+   depois do último bloco e do fsync; um backup interrompido nunca aparece na lista.
+6. tar → gzip → blocos de 1 MiB cifrados com AES-256-GCM (`fileKey`), nonce = `noncePrefix (7 B)
    ‖ contador u32 BE (4 B) ‖ flag último (1 B)`; magic ‖ version ‖ header length ‖ header JSON
    ‖ keyCheck é AAD do 1º bloco; cada bloco gravado como `[len u32][ciphertext][tag 16 B]`. O
    flag de último bloco detecta truncamento e o contador detecta reordenação. Como `fileKey` é
@@ -124,46 +128,58 @@ Os campos do header são tratados como não confiáveis até o passo 4.
 ## Execução da restauração (FR-044)
 
 Toda a sequência roda sob a **mesma trava** de backup (FR-045); o backup de segurança é chamado
-internamente sem tentar adquirir a trava de novo. O banco restaurado é **preparado por completo
-antes da troca**; a troca dos diretórios é o único ponto sem volta.
+internamente sem tentar adquirir a trava de novo. Nada muda no sistema até a senha e o header
+serem verificados; o banco restaurado é **preparado por completo antes da troca**, e a troca dos
+diretórios é o único ponto sem volta.
 
-1. Modo manutenção; aguarda requisições e downloads em andamento terminarem (máx. 30 s; os que
+1. **Verificação síncrona** (antes de responder `202`, com o site no ar): passos 1–4 da
+   validação. Senha errada → `400 bad_backup_password` auditado, sem manutenção nem backup de
+   segurança. Após 5 senhas erradas em 15 minutos, novas tentativas de restauração são recusadas
+   com `429 locked` por 15 minutos (contador em memória, por instalação).
+2. Responde `202`; extrai e verifica (passos 5–6) em `data/tmp/restore-<id>/` com o site no ar.
+   Todo caminho declarado em `backup.paths` que não vier no arquivo é criado vazio no staging,
+   para que **todos** os caminhos sejam trocados juntos. Falha → staging apagado, nada alterado.
+3. Modo manutenção; aguarda requisições e downloads em andamento terminarem (máx. 30 s; os que
    restarem são cancelados) e pausa os jobs.
-2. Gera o backup `safety` do estado atual.
-3. Valida e extrai (passos 1–6 acima) em `data/tmp/restore-<id>/`. Todo caminho declarado em
-   `backup.paths` que não vier no arquivo é criado vazio no staging, para que **todos** os
-   caminhos sejam trocados juntos.
-4. **Prepara o banco restaurado** abrindo `data/tmp/restore-<id>/db/app.sqlite` numa conexão
+4. Gera o backup `safety` do estado atual.
+5. **Prepara o banco restaurado** abrindo `data/tmp/restore-<id>/db/app.sqlite` numa conexão
    separada: aplica as migrações até as versões atuais e chama o gancho `onRestore(staged,
    current)` de cada módulo, em ordem de boot (ver module-contract). Nesta fase:
    - `system`: copia `backup.keyring` e `jobs.lastRun` do banco atual;
    - `audit`: copia os eventos do banco atual com `at > header.snapshotAt`, **sem** a coluna `id`
      (o banco restaurado gera novos ids), ignorando linhas idênticas (`at`, `user_id`, `action`,
      `resource`, `summary`) já presentes, e grava o evento `backup.restore` (sucesso);
-   - `auth`: apaga todas as sessões e bloqueios.
+   - `auth`: apaga todas as sessões e bloqueios;
+   - `backup`: copia a tabela `backup_runs` do banco atual (histórico e falhas sobrevivem).
    Por fim `PRAGMA wal_checkpoint(TRUNCATE)` e fecha a conexão, deixando um único arquivo.
    Falha neste passo → staging apagado, nada trocado, `backup.restore` com `outcome=error`.
-5. Grava `data/restore.journal` (`{ id, stage: "prepared", paths, staging, previous }`) com
-   fsync.
-6. `db.close()` no `DbHandle` do núcleo, após `wal_checkpoint(TRUNCATE)`. Para cada caminho de
+6. Grava o journal `{ id, stage: "prepared", paths, staging, previous }` de forma atômica:
+   escreve `data/restore.journal.tmp`, fsync, renomeia para `data/restore.journal` (no Linux,
+   fsync também do diretório `data/`; no Windows, a renomeação NTFS é atômica e não há fsync de
+   diretório). O mesmo procedimento vale para cada atualização do journal.
+7. `db.close()` no `DbHandle` do núcleo, após `wal_checkpoint(TRUNCATE)`. Para cada caminho de
    `paths` (diretórios inteiros: `db/` com seus `-wal`/`-shm`, `uploads/`): renomeia o atual
    para `data/.previous-<id>/<caminho>` e move o preparado de `data/tmp/restore-<id>/<caminho>`
    (mesmo volume). No Windows, `EBUSY`/`EPERM` são repetidos com espera crescente por até 10 s;
-   se persistirem, desfaz os caminhos já movidos, reabre o banco atual e encerra com
-   `backup.restore` `outcome=error`. Com todos os caminhos trocados, grava o journal com
-   `stage: "swapped"` e fsync — **ponto sem volta**.
-7. `db.reopen()`; remove `data/.previous-<id>/`, o staging e o journal; sai do modo manutenção;
+   se persistirem, desfaz os caminhos já movidos, apaga o journal e o staging, reabre o banco
+   atual, sai da manutenção e registra `backup.restore` com `outcome=error`. Se o próprio
+   desfazimento falhar, o processo encerra com erro e o serviço reinicia: a recuperação no boot
+   termina o trabalho. Com todos os caminhos trocados, atualiza o journal para
+   `stage: "swapped"` — **ponto sem volta**.
+8. `db.reopen()`; remove `data/.previous-<id>/`, o staging e o journal; sai do modo manutenção;
    retoma os jobs.
 
 **Recuperação no boot** (só sistema de arquivos, antes de abrir o banco, em
 `core/db/restore-journal.ts`): se `data/restore.journal` existir —
 
-- `prepared` → para cada caminho com cópia em `data/.previous-<id>/`: remove o que estiver no
+- `prepared`, ou journal ilegível (só pode ocorrer por corrupção, já que as gravações são
+  atômicas) → para cada caminho com cópia em `data/.previous-<id>/`: remove o que estiver no
   lugar e devolve a cópia; apaga o staging e o journal; grava `data/restore.failed` (`{ id }`).
   Quando o módulo `backup` sobe, registra `backup.restore` com `outcome=error` a partir desse
   arquivo e o apaga.
 - `swapped` → a troca já está completa e o banco já está preparado; só remove
   `data/.previous-<id>/`, o staging e o journal.
 
-Enquanto `data/restore.journal` existir, os comandos locais do `setup.mjs` que abrem o banco
-(`reset-*`) recusam executar e orientam a iniciar o serviço.
+Sobras de `data/restore.journal.tmp` são apagadas. Enquanto `data/restore.journal` existir, os
+comandos locais do `setup.mjs` que abrem o banco (`install` em reexecução, `reset-*`) recusam
+executar e orientam a iniciar o serviço.

@@ -27,7 +27,7 @@ Chave/valor tipado por esquema (validado no serviço).
 | value | TEXT (JSON) | validado pelo esquema da chave |
 | version | INTEGER | controle otimista (edição concorrente → 409) |
 | updated_at | TEXT | |
-| updated_by | INTEGER → access_users.id | nulo quando gravado pelo instalador |
+| updated_by | INTEGER NULL | id do usuário, **sem FK** (outro módulo; Constituição III); nulo quando gravado pelo instalador |
 
 Chaves desta fase e padrões:
 
@@ -139,7 +139,7 @@ Exclusão física permitida; a auditoria guarda o `username` como texto, sem FK.
 | Campo | Tipo | Regras |
 |---|---|---|
 | id_hash | TEXT PK | SHA-256 do token do cookie (o token nunca é gravado) |
-| user_id | INTEGER → access_users.id ON DELETE CASCADE | |
+| user_id | INTEGER | **sem FK** (outro módulo); a sessão de usuário excluído ou desativado é recusada e apagada pelo `SessionResolver` e pelo job de limpeza |
 | csrf_token | TEXT | aleatório por sessão |
 | created_at | TEXT | |
 | last_seen_at | TEXT | atualizado no máx. 1×/min |
@@ -218,9 +218,12 @@ Retenção (FR-041): remove `scheduled` concluídos cujo `createdAt` do header �
 (FR-045) via trava em memória (reentrante para a restauração, que gera o `safety` sob a mesma
 trava) + linha `running` única (índice parcial `WHERE status='running'`).
 
-O registro de backups é reconstruído no boot e após cada restauração a partir dos arquivos em
-`data/backups/`: `kind` vem do **nome do arquivo**; data, versão e `schemaVersions` vêm do
-header. Assim a lista sobrevive a uma restauração e arquivos enviados continuam `uploaded`. Formato em
+Reconciliação no boot (e após cada restauração, que preserva a tabela pelo gancho `onRestore`):
+linhas `running` viram `failed` (`error` = "interrompido"); arquivo em `data/backups/` sem linha
+ganha uma linha (`kind` do **nome do arquivo**; data, versão e `schemaVersions` do header);
+linha `completed` cujo arquivo sumiu é removida; linhas `failed` são mantidas (sustentam o
+alerta FR-046). Arquivos `.partial` em `data/tmp/` são apagados. Backups só chegam a
+`data/backups/` completos (backup-format.md). Formato em
 [contracts/backup-format.md](contracts/backup-format.md).
 
 ## Registro de recursos (em código, não em tabela)

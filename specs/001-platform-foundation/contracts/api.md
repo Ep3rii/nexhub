@@ -110,7 +110,7 @@ Não há `POST/PATCH/DELETE` (FR-031).
 | PUT | `/backups/schedule` | `{ enabled, time, retentionDays, version }` |
 | PUT | `/backups/password` | `{ currentPassword, newPassword }` — ambos obrigatórios; nova senha com no mínimo 12 caracteres; gera um novo par de chaves e recifra o cofre do keyring (FR-042b, backup-format.md); senha atual errada → `400 validation/bad_backup_password` + auditoria |
 | PUT | `/backups/upload` | Corpo bruto `application/octet-stream` (o arquivo `.mibk`), gravado em stream em `data/tmp/` com contador de bytes (acima de `MI_UPLOAD_MAX_BYTES` → `413`, arquivo parcial removido); valida magic e header e move para `data/backups/` com nome gerado pelo servidor (`kind=uploaded`) → `201 { id }`. Sem multipart. |
-| POST | `/backups/:id/restore` | `{ confirm: "RESTAURAR", backupPassword }` → `202`; senha errada → `400 validation/bad_backup_password` (+ auditoria); arquivo inválido → `422 unprocessable/invalid_backup`; versão mais nova → `422 unprocessable/newer_version` |
+| POST | `/backups/:id/restore` | `{ confirm: "RESTAURAR", backupPassword }`; header e senha verificados **antes** de responder, sem manutenção nem backup de segurança → `202`; senha errada → `400 validation/bad_backup_password` (+ auditoria); 5 senhas erradas em 15 min → `429 locked` por 15 min; arquivo inválido → `422 unprocessable/invalid_backup`; versão mais nova → `422 unprocessable/newer_version` |
 
 ## Cabeçalhos de segurança (FR-051) em todas as respostas
 

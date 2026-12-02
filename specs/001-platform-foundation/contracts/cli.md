@@ -8,13 +8,17 @@ Windows e Linux. Saída em pt-BR; código de saída `0` = sucesso, `1` = erro de
 |---|---|
 | `install` | Assistente interativo (padrão quando sem comando). Idempotente (FR-005). |
 | `install --non-interactive --site-name=... --port=... --transport=http\|https\|proxy [--tls-pfx=... \| --tls-cert=... --tls-key=...] [--trusted-proxies=...] --public-origin=... --data-dir=... --admin-user=... --admin-name=...` | Senhas lidas de `MI_SETUP_ADMIN_PASSWORD` e `MI_SETUP_BACKUP_PASSWORD` (nunca por argumento, para não ficar no histórico). |
+| `install --update-tls --tls-pfx=... \| --tls-cert=... --tls-key=...` | Copia o novo certificado para `data/tls/`, valida e reinicia o serviço. |
 | `service install` / `service uninstall` | Registra/remove o serviço (WinSW no Windows, unit systemd no Linux). `uninstall` preserva `data/` (FR-008). |
 | `service start\|stop\|status` | Atalhos para o gerenciador do SO. |
 | `reset-ip-ranges` | Restaura `access.ipRanges` para o padrão (FR-010b). Exige execução local com acesso ao `.env`. |
 | `reset-admin-password --user=...` | Gera senha temporária para um administrador (recuperação local). Registrado na auditoria. |
 | `doctor` | Verifica Node, porta, certificado (validade e leitura pela conta do serviço), dono e permissões de tudo em `data/`, espaço em disco, serviço. |
 
-Comandos que abrem o banco (`reset-*`, `install` em reexecução) **rodam como a conta do serviço**:
+Comandos que abrem o banco (`reset-*`, `install` em reexecução) são executados pelo próprio
+servidor empacotado (`node dist/server.mjs --bootstrap` / `--recover <comando>`), reaproveitando
+módulos, política de senha e auditoria; recusam rodar enquanto existir `data/restore.journal`;
+e **rodam como a conta do serviço**:
 no Linux, quando executados como root, o processo troca para o usuário `modelo-intranet`
 (`process.setgid`/`setuid`) antes de abrir `data/`; ao final, `doctor` confirma que nenhum arquivo
 de `data/` ficou com outro dono. No Windows, os arquivos herdam a ACL de `data/` (LocalService +
@@ -23,9 +27,9 @@ Administradores).
 ## Fluxo do `install`
 
 1. Verifica versão do Node (≥ 26) e se a porta está livre (edge case).
-2. Pergunta: nome do site, porta, transporte (+ certificado; ou proxies confiáveis), origem pública (URL que os usuários digitam), senha de backup (mínimo 12 caracteres), diretório de
-   dados, usuário/nome/senha do administrador (com confirmação e política de senha), senha de
-   backup (com confirmação e aviso de irrecuperabilidade).
+2. Pergunta: nome do site, porta, transporte (+ certificado; ou proxies confiáveis), origem pública (URL que os usuários digitam), diretório de dados,
+   usuário/nome/senha do administrador (com confirmação e política de senha), senha de backup
+   (mínimo 12 caracteres, com confirmação e aviso de irrecuperabilidade).
 3. Se `.env` já existe: não altera segredos nem dados; oferece apenas reconfigurar serviço.
 4. Gera `MI_SESSION_SECRET`, grava `.env` com permissões restritas, cria `data/` (e copia o
    certificado para `data/tls/`), aplica migrações, cria o administrador e gera o keyring de
