@@ -1,0 +1,43 @@
+# Contrato da Linha de Comando (instalação e operação)
+
+Todos os comandos rodam com `node setup.mjs <comando>` na raiz da instalação, idênticos em
+Windows e Linux. Saída em pt-BR; código de saída `0` = sucesso, `1` = erro de validação,
+`2` = falta de privilégio (com o comando exato a repetir como administrador/root).
+
+| Comando | Descrição |
+|---|---|
+| `install` | Assistente interativo (padrão quando sem comando). Idempotente (FR-005). |
+| `install --non-interactive --site-name=... --port=... --transport=http\|https\|proxy [--tls-pfx=... \| --tls-cert=... --tls-key=...] [--trusted-proxies=...] --data-dir=... --admin-user=... --admin-name=...` | Senhas lidas de `MI_SETUP_ADMIN_PASSWORD` e `MI_SETUP_BACKUP_PASSWORD` (nunca por argumento, para não ficar no histórico). |
+| `service install` / `service uninstall` | Registra/remove o serviço (WinSW no Windows, unit systemd no Linux). `uninstall` preserva `data/` (FR-008). |
+| `service start\|stop\|status` | Atalhos para o gerenciador do SO. |
+| `reset-ip-ranges` | Restaura `access.ipRanges` para o padrão (FR-010b). Exige execução local com acesso ao `.env`. |
+| `reset-admin-password --user=...` | Gera senha temporária para um administrador (recuperação local). Registrado na auditoria. |
+| `doctor` | Verifica Node, porta, certificado, permissões do `data/`, espaço em disco, serviço. |
+
+## Fluxo do `install`
+
+1. Verifica versão do Node (≥ 26) e se a porta está livre (edge case).
+2. Pergunta: nome do site, porta, transporte (+ certificado ou proxies confiáveis), diretório de
+   dados, usuário/nome/senha do administrador (com confirmação e política de senha), senha de
+   backup (com confirmação e aviso de irrecuperabilidade).
+3. Se `.env` já existe: não altera segredos nem dados; oferece apenas reconfigurar serviço.
+4. Gera `MI_SESSION_SECRET`, grava `.env` com permissões restritas, cria `data/` e aplica
+   migrações, cria o administrador e grava o verificador da senha de backup.
+5. Cria/usa a conta de serviço sem privilégios (usuário `modelo-intranet` no Linux;
+   `NT AUTHORITY\LocalService` no Windows) e dá a ela acesso de escrita só a `data/` (e leitura
+   ao `.env`).
+6. Registra e inicia o serviço com início automático e reinício em falha (FR-004).
+7. Mostra a URL de acesso e `#/admin`. Nunca imprime segredos (FR-003).
+
+## Serviço
+
+- **Windows**: `deploy/windows/modelo-intranet.xml` (WinSW v2.14) — `serviceaccount` =
+  `NT AUTHORITY\LocalService`, `executable` = `node.exe` detectado,
+  `arguments` = `dist/server.mjs`, `onfailure action="restart" delay="10 sec"`,
+  `startmode=Automatic`, logs em `data/logs/`.
+- **Linux**: `deploy/linux/modelo-intranet.service` — `User=modelo-intranet`,
+  `Restart=on-failure`, `NoNewPrivileges=yes`, `ProtectSystem=strict`,
+  `ReadWritePaths=<data dir>`, `PrivateTmp=yes`, `AmbientCapabilities=CAP_NET_BIND_SERVICE`
+  só se porta < 1024.
+- **Docker (opcional)**: `Dockerfile` (Node 26 LTS slim, usuário não-root, volume `/data`) e
+  `compose.yaml`; configuração por variáveis de ambiente equivalentes ao `.env`.
