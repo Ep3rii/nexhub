@@ -47,15 +47,19 @@ function* walk(dir) {
 function windowsSids(path) {
   const script =
     "(Get-Acl -LiteralPath $env:MI_DOCTOR_PATH).Access | ForEach-Object { try { $_.IdentityReference.Translate([System.Security.Principal.SecurityIdentifier]).Value } catch { $_.IdentityReference.Value } }";
+  // sem o PSModulePath herdado: vindo do PowerShell 7, ele impede o Windows PowerShell de
+  // carregar o módulo do Get-Acl
+  const { PSModulePath: _ignored, ...env } = process.env;
   const r = run("powershell", ["-NoProfile", "-NonInteractive", "-Command", script], {
-    env: { ...process.env, MI_DOCTOR_PATH: path },
+    env: { ...env, MI_DOCTOR_PATH: path },
   });
-  return r.status === 0
-    ? r.stdout
-        .split(/\r?\n/)
-        .map((s) => s.trim())
-        .filter(Boolean)
-    : null;
+  if (r.status !== 0) return { error: (r.stderr || r.stdout).trim().split(/\r?\n/)[0] ?? "" };
+  return {
+    sids: r.stdout
+      .split(/\r?\n/)
+      .map((s) => s.trim())
+      .filter(Boolean),
+  };
 }
 
 /** `GET /api/v1/health` local; `null` se não for a intranet respondendo. */
@@ -169,8 +173,8 @@ export async function doctor(_flags) {
     fail(`Diretório de dados ${dataDir} não existe.`);
   } else if (IS_WINDOWS) {
     for (const p of [dataDir, envFile]) {
-      const sids = windowsSids(p);
-      if (!sids) out.warn(`Não foi possível ler as permissões de ${p}.`);
+      const { sids, error } = windowsSids(p);
+      if (!sids) out.warn(`Não foi possível ler as permissões de ${p}${error ? ` (${error})` : ""}.`);
       else {
         const extra = sids.filter((s) => !ALLOWED_SIDS.has(s));
         if (extra.length > 0) out.warn(`${p} também é acessível por: ${[...new Set(extra)].join(", ")}.`);

@@ -93,7 +93,10 @@ jobs:
           }
           if (-not $ok) { Get-ChildItem data\logs | ForEach-Object { Get-Content $_.FullName -Tail 40 }; throw "health não respondeu" }
           (Get-CimInstance Win32_Service -Filter "Name='modelo-intranet'") | Format-List Name, State, StartMode, StartName
-          node setup.mjs doctor
+          $doctor = node setup.mjs doctor | Tee-Object -Variable doctorOut
+          $doctorOut
+          if ($LASTEXITCODE -ne 0) { throw "doctor encontrou problemas" }
+          if (($doctorOut -join "`n") -notmatch 'Permissões de .*data restritas') { throw "doctor não conferiu as permissões de data/" }
           node setup.mjs service status
           node setup.mjs service uninstall
           if ($LASTEXITCODE -ne 0) { throw "uninstall falhou" }
