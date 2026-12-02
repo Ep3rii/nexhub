@@ -10,8 +10,9 @@ dependências nativas, no Windows e no Linux a partir do mesmo pacote.
 
 ## Instalar (pacote)
 
-1. Instale o Node.js 26 LTS.
-2. Extraia `modelo-intranet-<versão>.zip`.
+1. Instale o Node.js 26 LTS para todos os usuários.
+2. Extraia `modelo-intranet-<versão>.zip` fora de pastas de perfil: `C:\ModeloIntranet` no
+   Windows (a conta do serviço não lê `C:\Users\...`), `/opt/modelo-intranet` no Linux.
 3. Na pasta extraída, como **Administrador** (Windows) ou **root** (Linux):
 
    ```sh
