@@ -85,10 +85,20 @@ export function AdminShell({ path }: { path: string }) {
   );
   const screen = match?.value;
 
-  // título da aba e foco no conteúdo a cada troca de tela (navegação por leitor de tela)
+  // título da aba conforme o que está na tela (login e troca obrigatória mandam sobre a rota)
+  const title =
+    state.status === "anonymous"
+      ? "Entrar"
+      : state.status === "ready" && state.me.mustChangePassword
+        ? "Defina uma nova senha"
+        : (screen?.title ?? "Página não encontrada");
   useEffect(() => {
-    document.title = `${screen?.title ?? "Página não encontrada"} · Painel`;
-    mainRef.current?.focus();
+    document.title = `${title} · Painel`;
+  }, [title]);
+
+  // foco no conteúdo a cada troca de tela (navegação por leitor de tela)
+  useEffect(() => {
+    if (screen) mainRef.current?.focus();
   }, [screen]);
 
   if (state.status === "loading") return <Loading />;

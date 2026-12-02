@@ -114,6 +114,7 @@ describe("casca do painel", () => {
     });
     const el = await render("/admin");
     expect(text(el)).toContain("Entrar no painel");
+    expect(document.title).toBe("Entrar · Painel");
     expect(document.activeElement).toBe(el.querySelector('input[name="username"]'));
 
     await submitLogin(el, "admin", "errada");
@@ -162,6 +163,7 @@ describe("casca do painel", () => {
     const el = await render("/admin/configuracoes");
 
     expect(el.querySelector('nav[aria-label="Menu do painel"]')).toBeNull();
+    expect(document.title).toBe("Defina uma nova senha · Painel");
     expect(text(el)).toContain("12");
     expect(el.querySelectorAll('input[type="password"]').length).toBeGreaterThanOrEqual(2);
     expect(text(el)).not.toContain("Olá,");

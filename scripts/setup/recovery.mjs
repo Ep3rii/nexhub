@@ -17,7 +17,9 @@ export function recoveryCommand(command, flags) {
       throw new SetupError("Informe o administrador: node setup.mjs reset-admin-password --user=<usuário>");
     const r = recover({ envFile, command, user, noDrop: Boolean(flags["skip-service"]), root });
     console.log(`Senha temporária de "${r.username}": ${r.temporaryPassword}`);
-    console.log("Ela vale para um único acesso: o painel pede uma senha nova logo no login.");
+    console.log(
+      "Entregue-a ao administrador: logo após entrar, o painel exige que ele defina uma senha nova.",
+    );
     if (r.sessionsClosed > 0) console.log(`Sessões abertas encerradas: ${r.sessionsClosed}.`);
     console.log("O bloqueio de login dessa conta foi desfeito. Não é preciso reiniciar o serviço.");
     return;

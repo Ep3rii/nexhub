@@ -19,3 +19,4 @@ deploy/windows/WinSW-*.exe
 service/
 data/
 deploy/docker/compose.env
+.playwright-mcp/
