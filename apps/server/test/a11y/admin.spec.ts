@@ -114,6 +114,38 @@ test("usuários, perfis e áreas sem violações", async ({ page }) => {
   // o seletor de áreas da matriz entra aqui quando houver recurso separado por área (US5+)
 });
 
+test("backups sem violações: lista, alerta, restauração e formulários", async ({ page }) => {
+  await login(page, E2E_ADMIN.username, E2E_ADMIN.password);
+  await page
+    .getByRole("navigation", { name: "Menu do painel" })
+    .getByRole("link", { name: "Backups" })
+    .click();
+  await expect(page.getByRole("heading", { name: "Backups" })).toBeVisible();
+  await expectNoViolations(page, "backups (vazio)");
+
+  await page.getByRole("button", { name: "Gerar backup agora" }).click();
+  await expect(page.getByRole("cell", { name: "Concluído" }).first()).toBeVisible({ timeout: 30_000 });
+  await expectNoViolations(page, "backups (com item)");
+
+  await page
+    .getByRole("button", { name: /^Restaurar backup de/ })
+    .first()
+    .click();
+  const dialog = page.getByRole("alertdialog");
+  await dialog.getByRole("button", { name: "Restaurar" }).click();
+  await expect(dialog.getByRole("textbox", { name: "Digite RESTAURAR para confirmar" })).toHaveAttribute(
+    "aria-invalid",
+    "true",
+  );
+  await expectNoViolations(page, "diálogo de restauração com erros");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Trocar senha de backup" }).click();
+  await expect(page.getByLabel("Senha de backup atual")).toHaveAttribute("aria-invalid", "true");
+  await expectNoViolations(page, "troca da senha de backup com erros");
+});
+
 test("troca obrigatória e bloqueio sem violações", async ({ page }) => {
   const reset = runSetup("a11y", ["reset-admin-password", `--user=${E2E_ADMIN.username}`, "--skip-service"]);
   expect(reset.status, reset.output).toBe(0);

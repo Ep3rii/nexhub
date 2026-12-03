@@ -7,7 +7,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { E2E_ADMIN } from "./env.ts";
+import { E2E_ADMIN, E2E_BACKUP_PASSWORD } from "./env.ts";
 
 const repo = resolve(fileURLToPath(import.meta.url), "../../../../..");
 const [root, port] = process.argv.slice(2);
@@ -51,7 +51,7 @@ const install = spawnSync(
       ...env,
       MI_SETUP_ROOT: root,
       MI_SETUP_ADMIN_PASSWORD: E2E_ADMIN.password,
-      MI_SETUP_BACKUP_PASSWORD: "backup-e2e-frase-longa-31",
+      MI_SETUP_BACKUP_PASSWORD: E2E_BACKUP_PASSWORD,
     },
     encoding: "utf8",
   },

@@ -11,8 +11,7 @@ WordPress legado.
 - O mesmo pacote serve para Windows e Linux; Docker é opcional.
 
 > **Estado: alfa.** A versão `0.1.0-alpha.1` serve para testar em ambiente controlado, não para
-> produção. O backup pelo painel (US4) ainda não está pronto, e o caminho de atualização entre
-> versões vem junto com ele.
+> produção.
 
 ## O que já faz
 
@@ -21,10 +20,11 @@ WordPress legado.
 | Instalação (US1)               | Assistente `setup.mjs` e modo não interativo; serviço do Windows (WinSW, LocalService) ou systemd; HTTPS nativo (PFX/PEM); `doctor`; imagem Docker opcional |
 | Acesso ao painel (US2)         | Login com bloqueio por conta e IP; troca de senha obrigatória e voluntária; faixas de IP para o painel; parâmetros de segurança; recuperação local          |
 | Usuários, perfis e áreas (US3) | Contas com senha temporária; perfis com matriz recurso × ação (Nenhum/Próprios/Todos) e restrição por área; delegação limitada ao que quem edita já tem     |
+| Backup (US4)                   | Backup cifrado automático e manual, download, envio, restauração com backup de segurança e recuperação após queda; alerta de backup atrasado                |
 | Painel                         | Interface em pt-BR, acessível (WCAG 2.1 AA) e com menu conforme as permissões de cada pessoa                                                                |
 
-Próximas etapas da especificação 001: backup e restauração pelo painel (US4), auditoria no painel
-(US5), site público mínimo com PWA (US6). Veja o [roteiro](#roteiro).
+Próximas etapas da especificação 001: auditoria no painel (US5) e site público mínimo com PWA
+(US6). Veja o [roteiro](#roteiro).
 
 ## Requisitos
 
@@ -131,7 +131,7 @@ Versões com sufixo (`-alpha`, `-beta`, `-rc`) saem como pré-release.
 
 | Spec | Conteúdo                                                                                    | Situação        |
 | ---- | ------------------------------------------------------------------------------------------- | --------------- |
-| 001  | Fundação: instalação, serviço, login, usuários e perfis, backup, auditoria, site mínimo/PWA | US1–US3 prontas |
+| 001  | Fundação: instalação, serviço, login, usuários e perfis, backup, auditoria, site mínimo/PWA | US1–US4 prontas |
 | 002  | Construtor visual (Puck) e site público com várias páginas, menu e cabeçalho/rodapé         | Planejada       |
 | 003  | Notícias (grade e destaque)                                                                 | Planejada       |
 | 004  | Aniversariantes e datas comemorativas                                                       | Planejada       |

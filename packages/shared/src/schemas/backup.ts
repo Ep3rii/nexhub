@@ -32,8 +32,23 @@ export type BackupRun = z.infer<typeof backupRunSchema>;
 export const backupListResponseSchema = z.object({
   items: z.array(backupRunSchema),
   schedule: backupScheduleSchema,
+  scheduleVersion: z.number().int(),
   lastSuccessAt: z.string().nullable(),
   alert: z.enum(["last_failed", "stale"]).nullable(),
+  /** Há um backup ou uma restauração em andamento. */
+  running: z.boolean(),
+});
+export type BackupListResponse = z.infer<typeof backupListResponseSchema>;
+
+export const backupStartResponseSchema = z.object({ id: z.number().int() });
+export const backupUploadResponseSchema = z.object({
+  id: z.number().int(),
+  signature: z.enum(["valid", "unverified"]),
+});
+export const restoreStartResponseSchema = z.object({ restoreId: z.string() });
+export const backupScheduleResponseSchema = z.object({
+  schedule: backupScheduleSchema,
+  version: z.number().int(),
 });
 
 export const backupScheduleRequestSchema = backupScheduleSchema.extend({

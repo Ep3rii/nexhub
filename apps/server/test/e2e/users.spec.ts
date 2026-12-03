@@ -89,9 +89,11 @@ test("quem tem só 'ver usuários' lista, mas não altera (checkpoint US3)", asy
   const csrf = (await (await page.request.get("/api/v1/auth/me")).json()).csrfToken as string;
   const patch = await page.request.patch("/api/v1/users/1", {
     data: { displayName: "Invasor", version: 1 },
-    headers: { "x-csrf-token": csrf },
+    // com CSRF e origem válidos: o 403 vem da falta de permissão, não da proteção de origem
+    headers: { "x-csrf-token": csrf, origin: new URL(page.url()).origin },
   });
   expect(patch.status()).toBe(403);
+  expect((await patch.json()).error.code).toBe("forbidden");
 });
 
 test("administrador continua entrando com a senha nova", async ({ page }) => {

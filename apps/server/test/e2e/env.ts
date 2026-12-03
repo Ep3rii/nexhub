@@ -11,6 +11,9 @@ export const E2E_ADMIN = {
   password: "girassol-azul-na-janela-9",
 };
 
+/** Senha de backup definida na instalação de teste. */
+export const E2E_BACKUP_PASSWORD = "backup-e2e-frase-longa-31";
+
 /** Raiz da instalação temporária e porta de cada suíte (cada uma tem a sua, com estado limpo). */
 export const SUITES: Record<"e2e" | "a11y", { root: string; port: number }> = {
   e2e: { root: join(tmpdir(), "mi-e2e"), port: 8091 },

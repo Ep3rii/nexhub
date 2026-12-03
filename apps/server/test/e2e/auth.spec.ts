@@ -27,6 +27,7 @@ test("entra, vê o painel de administrador e sai", async ({ page }) => {
     "Usuários",
     "Perfis e permissões",
     "Áreas",
+    "Backups",
     "Configurações",
   ]);
 

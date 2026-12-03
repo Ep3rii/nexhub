@@ -28,6 +28,7 @@ const FALLBACK: Record<ClientCode, string> = {
 const REASON_MESSAGES: Partial<Record<ErrorReason, string>> = {
   version_mismatch:
     "Outra pessoa alterou este item enquanto você editava. Recarregue para ver a versão atual.",
+  busy: "Já há um backup ou uma restauração em andamento. Aguarde terminar.",
 };
 
 const STATUS_CODE: Record<number, ErrorCode> = {
@@ -158,7 +159,8 @@ export function createApiClient(opts: ApiClientOptions = {}) {
     o: RequestOptions = {},
   ): Promise<T> {
     const headers: Record<string, string> = { Accept: "application/json" };
-    if (body !== undefined) headers["Content-Type"] = "application/json";
+    const raw = body instanceof Blob;
+    if (body !== undefined) headers["Content-Type"] = raw ? "application/octet-stream" : "application/json";
     if (!SAFE.has(method) && csrfToken) headers["X-CSRF-Token"] = csrfToken;
     let res: Response;
     try {
@@ -167,7 +169,7 @@ export function createApiClient(opts: ApiClientOptions = {}) {
         headers,
         credentials: "same-origin",
         cache: "no-store",
-        ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+        ...(body !== undefined ? { body: raw ? body : JSON.stringify(body) } : {}),
         ...(o.signal ? { signal: o.signal } : {}),
       });
     } catch (cause) {
@@ -212,6 +214,9 @@ export function createApiClient(opts: ApiClientOptions = {}) {
     patch: <T>(path: string, body: unknown, schema: Schema<T> | null, o?: RequestOptions) =>
       request("PATCH", path, schema, body, o),
     delete: (path: string, o?: RequestOptions) => request<void>("DELETE", path, null, undefined, o),
+    /** Envia um arquivo como corpo bruto (`PUT`, `application/octet-stream`). */
+    upload: <T>(path: string, file: Blob, schema: Schema<T>, o?: RequestOptions) =>
+      request("PUT", path, schema, file, o),
   };
 }
 

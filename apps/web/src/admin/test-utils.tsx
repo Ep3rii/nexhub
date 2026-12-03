@@ -6,6 +6,15 @@ import AdminApp from "./index.tsx";
 
 /** Utilitários dos testes do painel: `fetch` simulado por rota e montagem da casca. */
 
+// o jsdom não tem ResizeObserver (usado pelo Checkbox do Radix para medir o controle)
+if (!("ResizeObserver" in globalThis)) {
+  (globalThis as { ResizeObserver?: unknown }).ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+}
+
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 /** Casca do painel (T067/T069) com `fetch` simulado por rota. */

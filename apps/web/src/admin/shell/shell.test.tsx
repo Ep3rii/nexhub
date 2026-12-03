@@ -42,7 +42,14 @@ describe("casca do painel", () => {
 
     expect(text(el)).toContain("Olá, Ana Admin");
     expect(text(el)).toContain("(Administrador)");
-    expect(menuLabels(el)).toEqual(["Início", "Usuários", "Perfis e permissões", "Áreas", "Configurações"]);
+    expect(menuLabels(el)).toEqual([
+      "Início",
+      "Usuários",
+      "Perfis e permissões",
+      "Áreas",
+      "Backups",
+      "Configurações",
+    ]);
     expect(el.querySelector('[aria-current="page"]')?.textContent).toBe("Início");
     const login = fetch.mock.calls.find(
       ([u, i]) => String(u).endsWith("/auth/login") && i?.method === "POST",

@@ -8,7 +8,25 @@ A release no GitHub usa a seção da versão como notas (ver `.github/workflows/
 
 ## [Não lançado]
 
-- Backup e restauração pelo painel (US4), auditoria no painel (US5) e site público com PWA (US6).
+### Adicionado
+
+- **Backup e restauração pelo painel (US4):**
+  - backup cifrado automático (horário e retenção configuráveis) e manual, sem parar o site;
+  - baixar, excluir e enviar backups, com selo de procedência ("verificado" quando foi gerado por esta instalação);
+  - restauração com confirmação digitada e senha de backup; gera antes um backup de segurança e coloca o site em manutenção;
+  - uma restauração interrompida (queda de energia, falha) é concluída ou desfeita na próxima inicialização;
+  - troca da senha de backup no painel;
+  - alerta quando o último backup automático falhou ou não há backup há mais de 2 dias.
+- Script `scripts/bench-backup.mjs` para medir backup e restauração (SC-006).
+
+### Segurança
+
+- Backups cifrados por arquivo (X25519 + HKDF + AES-256-GCM em blocos), assinados (Ed25519) e validados antes de qualquer mudança (tars com `..`, links ou arquivos fora do manifesto são recusados).
+- 5 senhas de backup erradas em 15 minutos bloqueiam novas restaurações por 15 minutos.
+
+### Próximas etapas
+
+- Auditoria no painel (US5) e site público com PWA (US6).
 
 ## [0.1.0-alpha.1] - 2026-12-02
 
