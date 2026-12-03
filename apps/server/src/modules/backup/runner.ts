@@ -5,6 +5,7 @@ import { backup as sqliteBackup } from "node:sqlite";
 import type { BackupKind } from "@mi/shared";
 import { signingKeyFromSeed } from "../../core/crypto/backup-keyring.ts";
 import { schemaVersions } from "../../core/db/migrator.ts";
+import { journalPath } from "../../core/db/restore-journal.ts";
 import { AppError } from "../../core/http/errors.ts";
 import type { CoreContext } from "../../core/modules/types.ts";
 import { APP_VERSION } from "../../core/version.ts";
@@ -193,7 +194,14 @@ export function createRunner(ctx: CoreContext, repo: BackupRepo, lock: BackupLoc
       if (orphans) ctx.logger.warn("backups interrompidos marcados como falha", { quantidade: orphans });
       if (existsSync(dirs.tmp)) {
         for (const name of readdirSync(dirs.tmp)) {
-          if (name.endsWith(".partial") || name.startsWith("snapshot-") || name.startsWith("upload-")) {
+          // `restore-*`: área de uma restauração que caiu antes do journal (o boot já tratou o journal)
+          const staleRestore = name.startsWith("restore-") && !existsSync(journalPath(dirs.data));
+          if (
+            name.endsWith(".partial") ||
+            name.startsWith("snapshot-") ||
+            name.startsWith("upload-") ||
+            staleRestore
+          ) {
             rmSync(join(dirs.tmp, name), { recursive: true, force: true });
           }
         }

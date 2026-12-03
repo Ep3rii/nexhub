@@ -287,6 +287,19 @@ describe(".mibk", () => {
         [m("uploads/a.txt"), file("uploads/a.txt", body), file("uploads/b.txt", body)],
       ],
       ["repetido", [m("uploads/a.txt"), file("uploads/a.txt", body), file("uploads/a.txt", body)]],
+      ["nome reservado do Windows", [m("uploads/CON"), file("uploads/CON", body)]],
+      ["reservado com extensão", [m("uploads/nul.txt"), file("uploads/nul.txt", body)]],
+      ["ponto no fim", [m("uploads/a."), file("uploads/a.", body)]],
+      ["espaço no fim", [m("uploads/b "), file("uploads/b ", body)]],
+      ["caractere de controle", [m("uploads/a\u0001b"), file("uploads/a\u0001b", body)]],
+      ["fluxo alternativo NTFS", [m("uploads/a.txt:oculto"), file("uploads/a.txt:oculto", body)]],
+      [
+        "pasta fora do manifesto",
+        [
+          manifestEntry({ files: [], dirs: ["uploads"] }),
+          new WriteEntry({ path: "uploads/inventada/", type: "Directory", mode: 0o755 }),
+        ],
+      ],
     ];
     for (const [label, entries] of cases) {
       const t = await hostile(entries);

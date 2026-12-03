@@ -236,7 +236,7 @@ reinício, idempotência, HTTPS)
 - [X] T094 [US4] Implementar as rotas de backup (listar, criar `202`, status, download em stream, excluir, schedule, password, `PUT /backups/upload` com corpo bruto em stream para `data/tmp/`, contador de bytes e `413` acima de `MI_UPLOAD_MAX_BYTES` (arquivo parcial removido), nome gerado pelo servidor com `kind=uploaded` e assinatura verificada em stream, restore com `confirm: "RESTAURAR"` + `backupPassword` + `acceptUnverified` quando necessário), todas `adminOnly`, em `apps/server/src/modules/backup/routes.ts`; registrar em `apps/server/src/modules/backup/index.ts`
 - [X] T095 [P] [US4] Criar a tela de backups (lista com status, gerar agora, baixar, excluir, enviar arquivo, selo "verificado"/"não verificado" por backup, restaurar com diálogo de confirmação digitada + senha (e aviso destacado com confirmação adicional para backup não verificado), configuração de horário e retenção, troca da senha de backup com aviso, banner de alerta) em `apps/web/src/admin/modules/backup/`
 - [X] T096 [P] [US4] Criar `scripts/bench-backup.mjs` (gera 1 GB de uploads fictícios e mede backup e restauração, SC-006)
-- [ ] T097 [US4] Solicitar e registrar a revisão de segurança do `backup-keyring`, do `stream-aead`, do `format` e do journal de restauração (checklist em `specs/001-platform-foundation/checklists/crypto-review.md`)
+- [X] T097 [US4] Solicitar e registrar a revisão de segurança do `backup-keyring`, do `stream-aead`, do `format` e do journal de restauração (checklist em `specs/001-platform-foundation/checklists/crypto-review.md`)
 
 **Checkpoint**: backup → exclusão → restauração devolve o estado; backups inválidos recusados sem efeito
 

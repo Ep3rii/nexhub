@@ -14,7 +14,7 @@ export interface ServerModule {
   jobs?: JobDefinition[];             // tarefas agendadas (ex.: backup diário, retenção)
   backup?: {
     paths?: string[];                 // diretórios relativos a data/ incluídos no backup e trocados na restauração
-    onRestore?(staged: DatabaseSync, current: DatabaseSync): void; // passo 4 de backup-format.md: leva do banco atual
+    onRestore?(staged: DatabaseSync, current: DatabaseSync, info: { snapshotAt: string }): void; // passo 4 de backup-format.md: leva do banco atual
   };                                  // para o restaurado o que deve sobreviver (só tabelas do próprio módulo)
   providers?(ctx: CoreContext): Partial<CoreProviders>; // implementações de interfaces do núcleo
 }

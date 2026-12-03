@@ -24,6 +24,8 @@ export interface RestoreJournal {
   staging: string;
   /** data/.previous-<id> */
   previous: string;
+  /** Caminhos que não existiam antes da troca: desfazer significa removê-los. */
+  absent?: string[];
 }
 
 export const JOURNAL = "restore.journal";
@@ -71,13 +73,15 @@ export function readJournal(dataDir: string): RestoreJournal | "unreadable" | nu
   if (!existsSync(p)) return null;
   try {
     const j = JSON.parse(readFileSync(p, "utf8")) as RestoreJournal;
-    const safe = (s: unknown) => typeof s === "string" && !s.includes("..") && !/^[\\/]|^[A-Za-z]:/.test(s);
+    // mesmo formato dos `backup.paths` declarados: nunca vazio, ".", ".." nem com separador
+    const safe = (s: unknown) => typeof s === "string" && /^[a-z][a-z0-9_-]{0,39}$/.test(s);
     if (
       typeof j.id !== "string" ||
       !/^[A-Za-z0-9_-]{1,64}$/.test(j.id) ||
       (j.stage !== "prepared" && j.stage !== "swapped") ||
       !Array.isArray(j.paths) ||
-      !j.paths.every(safe)
+      !j.paths.every(safe) ||
+      (j.absent !== undefined && (!Array.isArray(j.absent) || !j.absent.every(safe)))
     ) {
       return "unreadable";
     }
@@ -117,15 +121,20 @@ export function recoverRestore(dataDir: string, logger: Logger): RecoveryOutcome
   const ids = journal === "unreadable" ? findPreviousIds(dataDir) : [journal.id];
   for (const id of ids) {
     const previous = join(dataDir, `.previous-${id}`);
-    if (!existsSync(previous)) continue;
-    const rels =
-      journal !== "unreadable"
-        ? journal.paths.filter((p) => existsSync(join(previous, p)))
-        : readdirSync(previous);
-    for (const rel of rels) {
-      const target = join(dataDir, rel);
-      rmSync(target, { recursive: true, force: true });
-      renameSync(join(previous, rel), target);
+    if (existsSync(previous)) {
+      const rels =
+        journal !== "unreadable"
+          ? journal.paths.filter((p) => existsSync(join(previous, p)))
+          : readdirSync(previous).filter((n) => /^[a-z][a-z0-9_-]{0,39}$/.test(n));
+      for (const rel of rels) {
+        const target = join(dataDir, rel);
+        rmSync(target, { recursive: true, force: true });
+        renameSync(join(previous, rel), target);
+      }
+    }
+    // caminho que não existia antes da troca: o que estiver no lugar veio do backup e sai
+    if (journal !== "unreadable") {
+      for (const rel of journal.absent ?? []) rmSync(join(dataDir, rel), { recursive: true, force: true });
     }
     rmSync(previous, { recursive: true, force: true });
     rmSync(join(dataDir, "tmp", `restore-${id}`), { recursive: true, force: true });

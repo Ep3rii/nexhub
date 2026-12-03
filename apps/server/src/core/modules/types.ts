@@ -144,9 +144,15 @@ export interface ServerModule {
     /** Diretórios relativos a data/ incluídos no backup e trocados na restauração. */
     paths?: string[];
     /** Passo 5 da restauração (backup-format.md): só tabelas do próprio módulo. */
-    onRestore?(staged: DatabaseSync, current: DatabaseSync): void;
+    onRestore?(staged: DatabaseSync, current: DatabaseSync, info: RestoreInfo): void;
   };
   providers?(ctx: CoreContext): Partial<CoreProviders>;
+}
+
+/** Dados autenticados do backup sendo restaurado (header verificado pelo `keyCheck`). */
+export interface RestoreInfo {
+  /** Instante em que o snapshot do banco foi concluído. */
+  snapshotAt: string;
 }
 
 export interface ResourceRegistry {

@@ -22,6 +22,7 @@ import { kindFromFileName, newFileName, readBackupHeader, signatureStatus } from
 import { changeBackupPassword } from "./password.ts";
 import { toRunDto } from "./repo.ts";
 import { FIXTURES } from "./routes.fixtures.ts";
+import { busy } from "./runner.ts";
 import { backupAlert } from "./schedule.ts";
 import type { BackupService } from "./service.ts";
 
@@ -136,10 +137,15 @@ export function backupRoutes(r: Router, ctx: CoreContext, s: BackupService): voi
 
   r.put("/backups/password", { access: { adminOnly: true }, fixture: FIXTURES.password }, async (c) => {
     const body = await readJson(c, backupPasswordRequestSchema);
+    s.restorer.passwordAttempts.check();
+    // sob a trava: uma restauração em andamento desfaria a troca na hora da troca dos arquivos
+    const token = s.lock.tryAcquire();
+    if (!token) throw busy();
     try {
       await changeBackupPassword(ctx, body.currentPassword, body.newPassword, session(c).user.id);
     } catch (err) {
       if (err instanceof AppError && err.reason === "bad_backup_password") {
+        s.restorer.passwordAttempts.fail();
         audit(c, "backup.password_change", "denied", { motivo: "senha atual incorreta" });
         throw new AppError("validation", {
           reason: "bad_backup_password",
@@ -148,6 +154,8 @@ export function backupRoutes(r: Router, ctx: CoreContext, s: BackupService): voi
         });
       }
       throw err;
+    } finally {
+      s.lock.release(token);
     }
     audit(c, "backup.password_change", "success", {});
     return c.body(null, 204);

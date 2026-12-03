@@ -1,7 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
 import type { RestoreRequest } from "@mi/shared";
 import { migrate, targetVersions } from "../../core/db/migrator.ts";
 import { removeJournal, writeJournal } from "../../core/db/restore-journal.ts";
@@ -18,6 +17,7 @@ import {
 } from "./format.ts";
 import type { BackupRepo } from "./repo.ts";
 import { type BackupLock, type BackupRunner, busy } from "./runner.ts";
+import { openStaged, referenceSchema, sanitizeSchema } from "./sanitize.ts";
 
 /**
  * Restauração (T091, FR-044), passos 1–8 de contracts/backup-format.md "Execução da restauração".
@@ -52,6 +52,12 @@ const unverified = () =>
     reason: "unverified_backup",
     message:
       "Este backup não foi gerado por esta instalação (não verificado). Confirme para restaurar mesmo assim.",
+  });
+
+const invalidBackup = () =>
+  new AppError("unprocessable", {
+    reason: "invalid_backup",
+    message: "O arquivo não é um backup válido ou foi alterado.",
   });
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -128,7 +134,10 @@ export function createRestorer(
 
     // 2. extrai e verifica com o site no ar
     try {
+      // o banco é obrigatório: um backup sem ele restauraria uma instalação vazia, sem nenhum admin
+      if (!opened.header.paths.includes("db")) throw invalidBackup();
       await extractBackup(opened, keys, staging);
+      if (!existsSync(join(staging, "db", "app.sqlite"))) throw invalidBackup();
       const signature = await signatureStatus(opened, runner.signingKey.publicRaw);
       if (signature !== "valid" && !req.acceptUnverified) throw unverified();
       for (const p of paths) mkdirSync(join(staging, p), { recursive: true });
@@ -143,31 +152,45 @@ export function createRestorer(
     ctx.maintenance.enter(`restauração ${restoreId}`);
     ctx.platform.pauseJobs();
     opts.cancelDownloads();
-    if (!(await ctx.maintenance.waitIdle(hooks.drainMs ?? DRAIN_MS))) {
-      ctx.logger.warn("requisições ainda em andamento ao iniciar a restauração", {
-        inflight: ctx.maintenance.inflight,
-      });
-    }
     const leave = () => {
       ctx.maintenance.leave();
       ctx.platform.resumeJobs();
     };
+    // requisições que não terminam no prazo poderiam gravar no banco atual depois da cópia dos
+    // ganchos e se perder na troca: a restauração é abortada em vez de seguir por cima delas
+    if (!(await ctx.maintenance.waitIdle(hooks.drainMs ?? DRAIN_MS))) {
+      const inflight = ctx.maintenance.inflight;
+      rmSync(staging, { recursive: true, force: true });
+      leave();
+      ctx.logger.error("restauração abortada: requisições em andamento não terminaram", {
+        ...base,
+        inflight,
+      });
+      audit(actor, "error", {
+        ...base,
+        etapa: "manutenção",
+        erro: "requisições em andamento não terminaram",
+      });
+      return;
+    }
 
     // 4–5. backup de segurança e preparo completo do banco restaurado
     let safetyId: number;
     try {
       safetyId = await runner.runHeld("safety", token);
-      const staged = new DatabaseSync(join(staging, "db", "app.sqlite"));
+      const staged = openStaged(join(staging, "db", "app.sqlite"));
       try {
         staged.exec("PRAGMA foreign_keys = ON");
         const modules = ctx.platform.modules();
-        migrate(
-          staged,
-          modules.map((m) => ({ module: m.name, migrations: m.migrations })),
-          ctx.clock,
-        );
+        const migrations = modules.map((m) => ({ module: m.name, migrations: m.migrations }));
+        migrate(staged, migrations, ctx.clock);
+        // esquema só das migrações: triggers, views e tabelas estranhas saem antes dos ganchos
+        const removed = sanitizeSchema(staged, referenceSchema(migrations, ctx.clock));
+        if (removed.length)
+          ctx.logger.warn("objetos estranhos removidos do banco restaurado", { ...base, removed });
         const current = ctx.db.get();
-        for (const m of modules) m.backup?.onRestore?.(staged, current);
+        const info = { snapshotAt: opened.header.snapshotAt };
+        for (const m of modules) m.backup?.onRestore?.(staged, current, info);
         staged.exec("PRAGMA wal_checkpoint(TRUNCATE)");
       } finally {
         staged.close();
@@ -184,7 +207,8 @@ export function createRestorer(
     }
 
     // 6. journal `prepared`
-    const journal = { id: restoreId, stage: "prepared" as const, paths, staging, previous };
+    const absent = paths.filter((p) => !existsSync(join(dirs.data, p)));
+    const journal = { id: restoreId, stage: "prepared" as const, paths, staging, previous, absent };
     writeJournal(dirs.data, journal);
     hooks.afterStage?.("prepared");
 
@@ -259,6 +283,15 @@ export function createRestorer(
 
   return {
     /**
+     * Limite de senhas de backup erradas (restauração e troca de senha compartilham o contador):
+     * 5 em 15 minutos → `429` por 15 minutos.
+     */
+    passwordAttempts: {
+      check: rateCheck,
+      fail: () => failures.push(ctx.clock().getTime()),
+    },
+
+    /**
      * Passo 1, antes do `202`: header, versões, assinatura e senha. Senha errada → `400`
      * auditado (sem manutenção nem backup de segurança); 5 erradas em 15 min → `429`.
      */
@@ -273,6 +306,9 @@ export function createRestorer(
         throw new AppError("not_found", { message: "Backup não encontrado." });
       }
       const fileName = row.file_name;
+      if (!existsSync(runner.filePath(fileName))) {
+        throw new AppError("not_found", { message: "O arquivo deste backup não existe mais." });
+      }
       const token = lock.tryAcquire();
       if (!token) throw busy();
       try {

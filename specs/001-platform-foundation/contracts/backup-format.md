@@ -167,16 +167,24 @@ diretórios é o único ponto sem volta.
    aborta aqui.
    Todo caminho declarado em `backup.paths` que não vier no arquivo é criado vazio no staging,
    para que **todos** os caminhos sejam trocados juntos. Falha → staging apagado, nada alterado.
-3. Modo manutenção; aguarda requisições e downloads em andamento terminarem (máx. 30 s; os que
-   restarem são cancelados) e pausa os jobs.
+3. Modo manutenção; cancela os downloads, pausa os jobs e aguarda as requisições em andamento
+   terminarem (máx. 30 s). Se alguma não terminar, a restauração é **abortada** (sai da
+   manutenção, nada é trocado, `backup.restore` com `outcome=error`): uma escrita tardia no banco
+   atual se perderia na troca. A troca da senha de backup também usa a trava.
 4. Gera o backup `safety` do estado atual.
 5. **Prepara o banco restaurado** abrindo `data/tmp/restore-<id>/db/app.sqlite` numa conexão
-   separada: aplica as migrações até as versões atuais e chama o gancho `onRestore(staged,
-   current)` de cada módulo, em ordem de boot (ver module-contract). Nesta fase:
+   separada em modo defensivo (`trusted_schema=OFF`, `integrity_check` = ok; o banco é
+   obrigatório no backup): aplica as migrações até as versões atuais; **higieniza o esquema**
+   (triggers, views e índices diferentes dos que as migrações criam num banco do zero são
+   removidos e os oficiais recriados; tabelas desconhecidas são removidas); só então chama o
+   gancho `onRestore(staged, current, { snapshotAt })` de cada módulo, em ordem de boot (ver
+   module-contract). Nesta fase:
    - `system`: copia `backup.keyring` e `jobs.lastRun` do banco atual;
-   - `audit`: copia os eventos do banco atual com `at > header.snapshotAt`, **sem** a coluna `id`
-     (o banco restaurado gera novos ids), ignorando linhas idênticas (`at`, `user_id`, `action`,
-     `resource`, `summary`) já presentes, e grava o evento `backup.restore` (sucesso);
+   - `audit`: copia os eventos do banco atual com `at >= header.snapshotAt` (o instante
+     autenticado do header, nunca um dado do banco restaurado), **sem** a coluna `id` (o banco
+     restaurado gera novos ids); no mesmo milissegundo do snapshot, ignora linhas idênticas
+     (`at`, `user_id`, `action`, `resource`, `summary`) já presentes. O evento `backup.restore`
+     (sucesso) é gravado depois da troca, pela auditoria normal;
    - `auth`: apaga todas as sessões e bloqueios;
    - `backup`: copia a tabela `backup_runs` do banco atual (histórico e falhas sobrevivem).
    Por fim `PRAGMA wal_checkpoint(TRUNCATE)` e fecha a conexão, deixando um único arquivo.

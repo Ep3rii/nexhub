@@ -381,7 +381,8 @@ export function readBackupHeader(path: string): OpenedBackup {
     const headerLength = prefix.readUInt32BE(6);
     if (headerLength === 0 || headerLength > MAX_HEADER_LENGTH) throw invalid();
     const bodyStart = PREFIX_LENGTH + headerLength + KEY_CHECK_LENGTH;
-    if (bodyStart + TRAILER_LENGTH > size) throw invalid();
+    // ao menos um bloco cifrado (4 B de tamanho + 16 B de tag) entre o header e a assinatura
+    if (bodyStart + 4 + 16 + TRAILER_LENGTH > size) throw invalid();
     const json = readExactly(fd, headerLength, PREFIX_LENGTH);
     let parsed: unknown;
     try {
@@ -485,14 +486,30 @@ export async function unlockBackup(
 
 // ---------------------------------------------------------------- leitura: extração
 
-const SEGMENT = /^[^/\\:*?"<>|\0]+$/;
+/** Sem separadores, caracteres proibidos no Windows nem caracteres de controle. */
+const FORBIDDEN = /[/\\:*?"<>|]/;
+/** Nomes de dispositivo do Windows, com ou sem extensão (CON, NUL.txt, COM1…). */
+const RESERVED = /^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(\..*)?$/i;
+const hasControl = (s: string) =>
+  [...s].some((ch) => (ch.codePointAt(0) as number) < 0x20 || ch === "\u007f");
 
-/** Caminho relativo seguro: sem absoluto, sem `..`, sem `\`, sem segmentos vazios. */
+/**
+ * Caminho relativo seguro e portátil: sem absoluto, `..`, `\`, segmentos vazios, caracteres de
+ * controle, nomes reservados do Windows nem segmentos terminados em ponto ou espaço.
+ */
 function safeRelative(p: string): string | null {
   const trimmed = p.endsWith("/") ? p.slice(0, -1) : p;
   if (!trimmed || trimmed.startsWith("/") || /^[A-Za-z]:/.test(trimmed)) return null;
   const parts = trimmed.split("/");
-  if (parts.some((s) => s === "" || s === "." || s === ".." || !SEGMENT.test(s))) return null;
+  const bad = (s: string) =>
+    s === "" ||
+    s === "." ||
+    s === ".." ||
+    FORBIDDEN.test(s) ||
+    hasControl(s) ||
+    RESERVED.test(s) ||
+    /[. ]$/.test(s);
+  if (parts.some(bad)) return null;
   return posix.normalize(trimmed) === trimmed ? trimmed : null;
 }
 
@@ -533,6 +550,7 @@ export async function extractBackup(
 
   let manifest: Manifest | null = null;
   let expected = new Map<string, { size: number; sha256: string }>();
+  let dirs = new Set<string>();
   const seen = new Set<string>();
   let bytes = 0;
 
@@ -547,6 +565,7 @@ export async function extractBackup(
         if (!parsed.success) fail();
         manifest = (parsed as { data: Manifest }).data;
         expected = new Map(manifest.files.map((f) => [f.path, { size: f.size, sha256: f.sha256 }]));
+        dirs = new Set(manifest.dirs);
         if (expected.size !== manifest.files.length) fail();
         for (const f of manifest.files) {
           const rel = safeRelative(f.path);
@@ -568,6 +587,8 @@ export async function extractBackup(
       if (!rel || !allowed.has(rel.split("/")[0] as string)) fail();
       const target = join(staging, ...(rel as string).split("/"));
       if (entry.type === "Directory") {
+        // só as pastas declaradas no manifesto (sem criar pastas à vontade)
+        if (!dirs.has(rel as string)) fail();
         mkdirSync(target, { recursive: true });
         continue;
       }

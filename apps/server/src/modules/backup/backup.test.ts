@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { BackupKeyring } from "@mi/shared";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -6,10 +6,11 @@ import { createTestApp, type TestApp, type TestSession } from "../../../test/hel
 import { testDocumentsModule } from "../../../test/helpers/test-documents.ts";
 import { generateKeyring } from "../../core/crypto/backup-keyring.ts";
 import type { Migration } from "../../core/db/migrator.ts";
-import { recoverRestore } from "../../core/db/restore-journal.ts";
+import { readJournal, recoverRestore, writeJournal } from "../../core/db/restore-journal.ts";
 import { silentLogger } from "../../core/log/index.ts";
 import type { ServerModule } from "../../core/modules/types.ts";
 import type { SettingsService } from "../service-contracts.ts";
+import { newFileName, writeBackup } from "./format.ts";
 import type { RestoreTestHooks } from "./restore.ts";
 import { SimulatedCrash } from "./restore.ts";
 import { applyRetention, backupAlert } from "./schedule.ts";
@@ -423,5 +424,172 @@ describe("restauração interrompida (journal) e EBUSY", () => {
     expect(existsSync(join(s.t.config.dataDir, "restore.journal"))).toBe(false);
     expect(audits(s.t, "backup.restore").at(-1)).toMatchObject({ outcome: "error" });
     expect((await s.t.request("GET", "/backups", { session: s.admin })).status).toBe(200);
+  });
+});
+
+describe("revisão de segurança (T097)", () => {
+  const schemaNames = (t: TestApp) =>
+    (t.db.get().prepare("SELECT name FROM sqlite_schema").all() as Array<{ name: string }>).map(
+      (r) => r.name,
+    );
+
+  it("F1: triggers, views e tabelas que não vêm das migrações são removidos antes dos ganchos", async () => {
+    const { t, admin, svc } = await setup();
+    const db = t.db.get();
+    db.exec("CREATE TABLE intrusa (x TEXT)");
+    db.exec("CREATE VIEW espia AS SELECT * FROM access_users");
+    db.exec(`CREATE TRIGGER troca_keyring AFTER INSERT ON system_settings WHEN NEW.key = 'backup.keyring'
+      BEGIN UPDATE system_settings SET value = '{"roubado":true}' WHERE key = 'backup.keyring'; END`);
+    db.exec("CREATE TRIGGER cala_auditoria BEFORE INSERT ON audit_events BEGIN SELECT RAISE(IGNORE); END");
+    db.exec("CREATE INDEX audit_events_at_hostil ON audit_events (username)");
+    const id = await backupNow(t, admin, svc);
+    // o banco atual volta ao normal; só o backup carrega os objetos hostis
+    db.exec("DROP TRIGGER cala_auditoria; DROP TRIGGER troca_keyring; DROP VIEW espia; DROP TABLE intrusa;");
+    db.exec("DROP INDEX audit_events_at_hostil");
+
+    expect((await restore(t, admin, id)).status).toBe(202);
+    await idle(svc);
+    const names = schemaNames(t);
+    for (const bad of ["intrusa", "espia", "troca_keyring", "cala_auditoria", "audit_events_at_hostil"]) {
+      expect(names, bad).not.toContain(bad);
+    }
+    expect(names).toContain("audit_events_no_update"); // os oficiais continuam
+    expect(t.ctx.service<SettingsService>("system").get("backup.keyring").value).toEqual(keyring);
+    expect(audits(t, "backup.restore").at(-1)?.outcome).toBe("success");
+  });
+
+  it("F2: eventos com data no futuro dentro do backup não escondem a auditoria atual", async () => {
+    const { t, admin, svc } = await setup();
+    await t.createUser({ username: "maria" });
+    t.db
+      .get()
+      .prepare(
+        "INSERT INTO audit_events (at, username, action, outcome) VALUES (?, 'x', 'forjado', 'success')",
+      )
+      .run("9999-12-31T00:00:00.000Z");
+    const id = await backupNow(t, admin, svc);
+    await divergeAfterBackup(t, admin);
+    expect((await restore(t, admin, id)).status).toBe(202);
+    await idle(svc);
+    expect(audits(t, "access.user.delete")).toHaveLength(1);
+  });
+
+  it("F3: backup sem o banco é recusado e nada muda", async () => {
+    const { t, admin, svc } = await setup();
+    writeFileSync(uploadFile(t), "atual");
+    const fileName = newFileName("manual", t.clock.now());
+    const uploads = join(t.config.dataDir, "uploads-do-forjado");
+    mkdirSync(uploads, { recursive: true });
+    writeFileSync(join(uploads, "a.txt"), "do backup");
+    await writeBackup({
+      target: svc.runner.filePath(fileName),
+      header: {
+        appVersion: "x",
+        createdAt: t.clock.now().toISOString(),
+        snapshotAt: t.clock.now().toISOString(),
+        originKind: "manual",
+        schemaVersions: {},
+        paths: ["uploads"],
+      },
+      keyring,
+      signingKey: svc.runner.signingKey,
+      sources: [{ archivePath: "uploads", absolute: uploads }],
+    });
+    const id = svc.repo.insertCompleted({
+      kind: "manual",
+      fileName,
+      size: 1,
+      sha256: null,
+      appVersion: "x",
+      schemaVersions: {},
+      signature: "valid",
+      startedAt: t.clock.now().toISOString(),
+      finishedAt: t.clock.now().toISOString(),
+      createdBy: null,
+    });
+    expect((await restore(t, admin, id)).status).toBe(202);
+    await idle(svc);
+    expect(userExists(t, "chefe")).toBe(true);
+    expect(readFileSync(uploadFile(t), "utf8")).toBe("atual");
+    expect(audits(t, "backup.restore").at(-1)).toMatchObject({ outcome: "error" });
+  });
+
+  it("F4: journal recusa caminhos vazios ou '.'; caminho que não existia antes é removido ao desfazer", async () => {
+    const { t } = await setup();
+    const dataDir = t.config.dataDir;
+    const base = { id: "j1", stage: "prepared" as const, staging: "x", previous: "y" };
+    writeJournal(dataDir, { ...base, paths: ["."] });
+    expect(readJournal(dataDir)).toBe("unreadable");
+    writeJournal(dataDir, { ...base, paths: [""] });
+    expect(readJournal(dataDir)).toBe("unreadable");
+
+    // uploads não existia antes; a troca já tinha trazido o do backup quando o processo caiu
+    rmSync(join(dataDir, "uploads"), { recursive: true, force: true });
+    mkdirSync(join(dataDir, "uploads"), { recursive: true });
+    writeFileSync(join(dataDir, "uploads", "do-backup.txt"), "x");
+    writeJournal(dataDir, { ...base, paths: ["uploads"], absent: ["uploads"] });
+    expect(recoverRestore(dataDir, silentLogger)).toBe("rolled-back");
+    expect(existsSync(join(dataDir, "uploads"))).toBe(false);
+  });
+
+  it("F4: área de restauração que caiu antes do journal é limpa na reconciliação", async () => {
+    const { svc } = await setup();
+    const stale = join(svc.runner.dirs.tmp, "restore-abc123");
+    mkdirSync(join(stale, "db"), { recursive: true });
+    writeFileSync(join(stale, "db", "app.sqlite"), "decifrado");
+    await svc.runner.reconcile();
+    expect(existsSync(stale)).toBe(false);
+  });
+
+  it("F6: requisição que não termina no prazo aborta a restauração sem mudar nada", async () => {
+    const { t, admin, svc } = await setup();
+    await t.createUser({ username: "maria" });
+    const id = await backupNow(t, admin, svc);
+    await divergeAfterBackup(t, admin);
+    t.ctx.maintenance.track(1); // requisição "presa"
+    try {
+      expect((await restore(t, admin, id)).status).toBe(202);
+      await idle(svc);
+    } finally {
+      t.ctx.maintenance.track(-1);
+    }
+    expect(userExists(t, "maria")).toBe(false);
+    expect(t.ctx.maintenance.active).toBe(false);
+    expect(audits(t, "backup.restore").at(-1)).toMatchObject({ outcome: "error" });
+    expect(rows(t).map((r) => r.kind)).toEqual(["manual"]); // nem backup de segurança
+  });
+
+  it("F7: troca de senha divide o limite de tentativas com a restauração", async () => {
+    const { t, admin, svc } = await setup();
+    const id = await backupNow(t, admin, svc);
+    for (let i = 0; i < 5; i++) {
+      const res = await t.request("PUT", "/backups/password", {
+        session: admin,
+        body: { currentPassword: `errada-${i}-xxxxxx`, newPassword: "senha-nova-de-backup-9" },
+      });
+      expect(res.status).toBe(400);
+    }
+    const blocked = await t.request("PUT", "/backups/password", {
+      session: admin,
+      body: { currentPassword: PASSWORD, newPassword: "senha-nova-de-backup-9" },
+    });
+    expect(blocked.status).toBe(429);
+    expect((await restore(t, admin, id)).status).toBe(429);
+  });
+
+  it("F8: arquivo apagado do disco → 404; arquivo sem blocos → invalid_backup", async () => {
+    const { t, admin, svc } = await setup();
+    const id = await backupNow(t, admin, svc);
+    rmSync(svc.runner.filePath(svc.repo.get(id)?.file_name as string));
+    expect((await restore(t, admin, id)).status).toBe(404);
+
+    const id2 = await backupNow(t, admin, svc);
+    const path = svc.runner.filePath(svc.repo.get(id2)?.file_name as string);
+    const bytes = readFileSync(path);
+    const headerEnd = 10 + bytes.readUInt32BE(6) + 32;
+    writeFileSync(path, Buffer.concat([bytes.subarray(0, headerEnd), bytes.subarray(bytes.length - 100)]));
+    const res = await restore(t, admin, id2);
+    expect(res.status).toBe(422);
+    expect((await json(res)).error.reason).toBe("invalid_backup");
   });
 });
