@@ -1,0 +1,313 @@
+import { randomBytes } from "node:crypto";
+import { existsSync, mkdirSync, renameSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import type { RestoreRequest } from "@mi/shared";
+import { migrate, targetVersions } from "../../core/db/migrator.ts";
+import { removeJournal, writeJournal } from "../../core/db/restore-journal.ts";
+import { AppError } from "../../core/http/errors.ts";
+import type { CoreContext } from "../../core/modules/types.ts";
+import type { SettingsService } from "../service-contracts.ts";
+import {
+  checkCompatibility,
+  extractBackup,
+  type OpenedBackup,
+  readBackupHeader,
+  signatureStatus,
+  unlockBackup,
+} from "./format.ts";
+import type { BackupRepo } from "./repo.ts";
+import { type BackupLock, type BackupRunner, busy } from "./runner.ts";
+
+/**
+ * Restauração (T091, FR-044), passos 1–8 de contracts/backup-format.md "Execução da restauração".
+ * Nada muda até a senha e o header serem verificados; o banco restaurado é preparado por
+ * completo antes da troca; a troca dos diretórios, sob o journal, é o único ponto sem volta.
+ */
+
+const WINDOW_MS = 15 * 60 * 1000;
+const MAX_FAILURES = 5;
+const DRAIN_MS = 30_000;
+const RETRY_MS = 10_000;
+
+export interface RestoreActor {
+  userId: number;
+  username: string;
+  ip: string;
+}
+
+/** Pontos de injeção para os testes (queda simulada, EBUSY). */
+export interface RestoreTestHooks {
+  rename?: (from: string, to: string) => void;
+  /** Chamado após cada passo do journal; lançar `SimulatedCrash` interrompe sem limpar nada. */
+  afterStage?: (stage: "prepared" | "swapped" | "moved") => void;
+  drainMs?: number;
+  retryMs?: number;
+}
+
+export class SimulatedCrash extends Error {}
+
+const unverified = () =>
+  new AppError("unprocessable", {
+    reason: "unverified_backup",
+    message:
+      "Este backup não foi gerado por esta instalação (não verificado). Confirme para restaurar mesmo assim.",
+  });
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+export function createRestorer(
+  ctx: CoreContext,
+  repo: BackupRepo,
+  lock: BackupLock,
+  runner: BackupRunner,
+  opts: { cancelDownloads(): void; hooks?: RestoreTestHooks },
+) {
+  const failures: number[] = [];
+  const hooks = opts.hooks ?? {};
+  const rename = hooks.rename ?? renameSync;
+  const { dirs } = runner;
+
+  function rateCheck(): void {
+    const cutoff = ctx.clock().getTime() - WINDOW_MS;
+    while (failures.length && (failures[0] as number) < cutoff) failures.shift();
+    if (failures.length >= MAX_FAILURES) {
+      throw new AppError("locked", {
+        message: "Muitas senhas de backup erradas. Tente novamente em 15 minutos.",
+      });
+    }
+  }
+
+  function audit(
+    actor: RestoreActor | null,
+    outcome: "success" | "error" | "denied",
+    summary: Record<string, unknown>,
+  ) {
+    ctx.audit.record({
+      userId: actor?.userId ?? null,
+      username: actor?.username ?? "sistema",
+      action: "backup.restore",
+      resource: "backup.runs",
+      outcome,
+      summary,
+      ...(actor?.ip ? { ip: actor.ip } : {}),
+    });
+  }
+
+  /** Renomeia com repetição em EBUSY/EPERM (Windows: antivírus, indexador). */
+  async function renameRetry(from: string, to: string): Promise<void> {
+    const limit = Date.now() + (hooks.retryMs ?? RETRY_MS);
+    let wait = 50;
+    for (;;) {
+      try {
+        rename(from, to);
+        return;
+      } catch (err) {
+        const code = (err as NodeJS.ErrnoException).code;
+        if ((code !== "EBUSY" && code !== "EPERM") || Date.now() >= limit) throw err;
+        await sleep(wait);
+        wait = Math.min(wait * 2, 1000);
+      }
+    }
+  }
+
+  /** Passos 2–8, em segundo plano, com a trava já adquirida. */
+  async function run(
+    restoreId: string,
+    opened: OpenedBackup,
+    keys: Awaited<ReturnType<typeof unlockBackup>>,
+    req: RestoreRequest,
+    actor: RestoreActor,
+    token: symbol,
+    fileName: string,
+  ): Promise<void> {
+    const paths = [...ctx.platform.backupPaths()];
+    const staging = join(dirs.tmp, `restore-${restoreId}`);
+    const previous = join(dirs.data, `.previous-${restoreId}`);
+    const base = { backup: fileName, restauracao: restoreId };
+
+    // 2. extrai e verifica com o site no ar
+    try {
+      await extractBackup(opened, keys, staging);
+      const signature = await signatureStatus(opened, runner.signingKey.publicRaw);
+      if (signature !== "valid" && !req.acceptUnverified) throw unverified();
+      for (const p of paths) mkdirSync(join(staging, p), { recursive: true });
+    } catch (err) {
+      rmSync(staging, { recursive: true, force: true });
+      ctx.logger.error("restauração abortada na extração", { ...base, error: String(err) });
+      audit(actor, "error", { ...base, etapa: "extração", erro: (err as Error).message });
+      return;
+    }
+
+    // 3. manutenção: sem novas requisições, jobs pausados, downloads cancelados
+    ctx.maintenance.enter(`restauração ${restoreId}`);
+    ctx.platform.pauseJobs();
+    opts.cancelDownloads();
+    if (!(await ctx.maintenance.waitIdle(hooks.drainMs ?? DRAIN_MS))) {
+      ctx.logger.warn("requisições ainda em andamento ao iniciar a restauração", {
+        inflight: ctx.maintenance.inflight,
+      });
+    }
+    const leave = () => {
+      ctx.maintenance.leave();
+      ctx.platform.resumeJobs();
+    };
+
+    // 4–5. backup de segurança e preparo completo do banco restaurado
+    let safetyId: number;
+    try {
+      safetyId = await runner.runHeld("safety", token);
+      const staged = new DatabaseSync(join(staging, "db", "app.sqlite"));
+      try {
+        staged.exec("PRAGMA foreign_keys = ON");
+        const modules = ctx.platform.modules();
+        migrate(
+          staged,
+          modules.map((m) => ({ module: m.name, migrations: m.migrations })),
+          ctx.clock,
+        );
+        const current = ctx.db.get();
+        for (const m of modules) m.backup?.onRestore?.(staged, current);
+        staged.exec("PRAGMA wal_checkpoint(TRUNCATE)");
+      } finally {
+        staged.close();
+      }
+    } catch (err) {
+      rmSync(staging, { recursive: true, force: true });
+      leave();
+      ctx.logger.error("restauração abortada no preparo", {
+        ...base,
+        error: (err as Error)?.stack ?? String(err),
+      });
+      audit(actor, "error", { ...base, etapa: "preparo", erro: (err as Error).message });
+      return;
+    }
+
+    // 6. journal `prepared`
+    const journal = { id: restoreId, stage: "prepared" as const, paths, staging, previous };
+    writeJournal(dirs.data, journal);
+    hooks.afterStage?.("prepared");
+
+    // 7. troca dos diretórios
+    ctx.db.close();
+    const movedOut: string[] = [];
+    const movedIn: string[] = [];
+    try {
+      mkdirSync(previous, { recursive: true });
+      for (const p of paths) {
+        const live = join(dirs.data, p);
+        if (existsSync(live)) {
+          await renameRetry(live, join(previous, p));
+          movedOut.push(p);
+        }
+        await renameRetry(join(staging, p), live);
+        movedIn.push(p);
+        hooks.afterStage?.("moved");
+      }
+    } catch (err) {
+      if (err instanceof SimulatedCrash) throw err;
+      try {
+        for (const p of [...paths].reverse()) {
+          const live = join(dirs.data, p);
+          if (movedIn.includes(p)) rename(live, join(staging, p));
+          if (movedOut.includes(p)) rename(join(previous, p), live);
+        }
+      } catch (undoErr) {
+        // o journal `prepared` continua no disco: a recuperação no boot termina de desfazer
+        ctx.logger.error("falha ao desfazer a troca; o serviço vai reiniciar e desfazer no boot", {
+          ...base,
+          error: String(undoErr),
+        });
+        process.exitCode = 1;
+        setImmediate(() => process.exit(1));
+        return;
+      }
+      removeJournal(dirs.data);
+      rmSync(staging, { recursive: true, force: true });
+      rmSync(previous, { recursive: true, force: true });
+      ctx.db.reopen();
+      leave();
+      ctx.logger.error("restauração desfeita: não foi possível trocar os arquivos", {
+        ...base,
+        error: String(err),
+      });
+      audit(actor, "error", {
+        ...base,
+        etapa: "troca",
+        erro: (err as Error).message,
+        backupSeguranca: safetyId,
+      });
+      return;
+    }
+    writeJournal(dirs.data, { ...journal, stage: "swapped" });
+    hooks.afterStage?.("swapped");
+
+    // 8. reabre, limpa e volta ao ar
+    ctx.db.reopen();
+    rmSync(previous, { recursive: true, force: true });
+    rmSync(staging, { recursive: true, force: true });
+    removeJournal(dirs.data);
+    try {
+      await runner.reconcile();
+    } catch (err) {
+      ctx.logger.warn("reconciliação após restauração falhou", { error: String(err) });
+    }
+    leave();
+    ctx.logger.info("restauração concluída", { ...base, safetyId });
+    audit(actor, "success", { ...base, backupSeguranca: safetyId, criadoEm: opened.header.createdAt });
+  }
+
+  return {
+    /**
+     * Passo 1, antes do `202`: header, versões, assinatura e senha. Senha errada → `400`
+     * auditado (sem manutenção nem backup de segurança); 5 erradas em 15 min → `429`.
+     */
+    async start(
+      id: number,
+      req: RestoreRequest,
+      actor: RestoreActor,
+    ): Promise<{ restoreId: string; done: Promise<void> }> {
+      rateCheck();
+      const row = repo.get(id);
+      if (row?.status !== "completed" || !row.file_name) {
+        throw new AppError("not_found", { message: "Backup não encontrado." });
+      }
+      const fileName = row.file_name;
+      const token = lock.tryAcquire();
+      if (!token) throw busy();
+      try {
+        const opened = readBackupHeader(runner.filePath(fileName));
+        const modules = ctx.platform.modules();
+        checkCompatibility(opened.header, {
+          schemaVersions: targetVersions(modules.map((m) => ({ module: m.name, migrations: m.migrations }))),
+          paths: [...ctx.platform.backupPaths()],
+        });
+        if (row.signature !== "valid" && !req.acceptUnverified) throw unverified();
+        let keys: Awaited<ReturnType<typeof unlockBackup>>;
+        try {
+          const keyring = ctx.service<SettingsService>("system").get("backup.keyring").value;
+          keys = await unlockBackup(opened, keyring, req.backupPassword);
+        } catch (err) {
+          if (err instanceof AppError && err.reason === "bad_backup_password") {
+            failures.push(ctx.clock().getTime());
+            audit(actor, "denied", { backup: fileName, motivo: "senha de backup incorreta" });
+          }
+          throw err;
+        }
+        const restoreId = `${ctx.clock().getTime().toString(36)}${randomBytes(4).toString("hex")}`;
+        const done = run(restoreId, opened, keys, req, actor, token, fileName).finally(() =>
+          lock.release(token),
+        );
+        done.catch((err) => {
+          if (!(err instanceof SimulatedCrash))
+            ctx.logger.error("restauração falhou", { error: String(err) });
+        });
+        return { restoreId, done };
+      } catch (err) {
+        lock.release(token);
+        throw err;
+      }
+    },
+  };
+}
+export type Restorer = ReturnType<typeof createRestorer>;

@@ -113,14 +113,14 @@ Não há `POST/PATCH/DELETE` (FR-031).
 
 | Método | Rota | Notas |
 |---|---|---|
-| GET | `/backups` | lista + `{ schedule, lastSuccessAt, alert }` (FR-046) |
+| GET | `/backups` | lista + `{ schedule, scheduleVersion, lastSuccessAt, alert, running }` (FR-046); linhas `failed` trazem só mensagem amigável com o id (FR-052) |
 | POST | `/backups` | inicia backup manual → `202 { id }`; `409 conflict/busy` se outro em andamento |
 | GET | `/backups/:id` | status |
 | GET | `/backups/:id/download` | stream do arquivo `.mibk` |
 | DELETE | `/backups/:id` | |
-| PUT | `/backups/schedule` | `{ enabled, time, retentionDays, version }` |
+| PUT | `/backups/schedule` | `{ enabled, time, retentionDays, version }` → `{ schedule, version }` |
 | PUT | `/backups/password` | `{ currentPassword, newPassword }` — ambos obrigatórios; nova senha com no mínimo 12 caracteres; gera um novo par de chaves e recifra o cofre do keyring (FR-042b, backup-format.md); senha atual errada → `400 validation/bad_backup_password` + auditoria |
-| PUT | `/backups/upload` | Corpo bruto `application/octet-stream` (o arquivo `.mibk`), gravado em stream em `data/tmp/` com contador de bytes (acima de `MI_UPLOAD_MAX_BYTES` → `413`, arquivo parcial removido); valida magic e header e move para `data/backups/` com nome gerado pelo servidor (`kind=uploaded`) → `201 { id }`. Sem multipart. |
+| PUT | `/backups/upload` | Corpo bruto `application/octet-stream` (o arquivo `.mibk`), gravado em stream em `data/tmp/` com contador de bytes (acima de `MI_UPLOAD_MAX_BYTES` → `413`, arquivo parcial removido); valida magic e header e move para `data/backups/` com nome gerado pelo servidor (`kind=uploaded`) → `201 { id, signature }`. Sem multipart. |
 | POST | `/backups/:id/restore` | `{ confirm: "RESTAURAR", backupPassword, acceptUnverified? }` (`acceptUnverified` obrigatório quando o backup não é verificado → senão `422 unprocessable/unverified_backup`, backup-format.md); header e senha verificados **antes** de responder, sem manutenção nem backup de segurança → `202`; senha errada → `400 validation/bad_backup_password` (+ auditoria); 5 senhas erradas em 15 min → `429 locked` por 15 min; arquivo inválido → `422 unprocessable/invalid_backup`; versão mais nova → `422 unprocessable/newer_version` |
 
 ## Cabeçalhos de segurança (FR-051) em todas as respostas

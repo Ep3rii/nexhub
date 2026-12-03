@@ -178,12 +178,30 @@ export interface CoreContext {
   /** Serviços de outros módulos, por nome do módulo. */
   service<T = unknown>(module: string): T;
   maintenance: MaintenanceState;
+  /** Visão da plataforma para backup e restauração (todos os módulos, caminhos, jobs). */
+  platform: PlatformControl;
+}
+
+export interface PlatformControl {
+  /** Módulos na ordem de boot (migrações e ganchos `backup.onRestore`). */
+  modules(): readonly ServerModule[];
+  /** União dos `backup.paths` declarados (diretórios relativos a data/). */
+  backupPaths(): readonly string[];
+  /** Pausa e retoma os jobs agendados (sem efeito antes de o agendador subir). */
+  pauseJobs(): void;
+  resumeJobs(): void;
 }
 
 export interface MaintenanceState {
   readonly active: boolean;
   enter(reason: string): void;
   leave(): void;
+  /** Requisições em andamento (fora o health). */
+  readonly inflight: number;
+  /** Espera as requisições em andamento terminarem; `false` se o prazo acabar antes. */
+  waitIdle(timeoutMs: number): Promise<boolean>;
+  /** Uso interno do middleware. */
+  track(delta: 1 | -1): void;
 }
 
 // ---------------------------------------------------------------- Hono

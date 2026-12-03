@@ -6,9 +6,36 @@ import type { AppEnv, MaintenanceState } from "../modules/types.ts";
 /** Flag de manutenção em memória (restauração de backup). */
 export function createMaintenance(logger: Logger): MaintenanceState {
   let active = false;
+  let inflight = 0;
+  let waiters: Array<() => void> = [];
   return {
     get active() {
       return active;
+    },
+    get inflight() {
+      return inflight;
+    },
+    track(delta) {
+      inflight = Math.max(0, inflight + delta);
+      if (inflight === 0) {
+        const w = waiters;
+        waiters = [];
+        for (const fn of w) fn();
+      }
+    },
+    waitIdle(timeoutMs) {
+      if (inflight === 0) return Promise.resolve(true);
+      return new Promise<boolean>((resolve) => {
+        const timer = setTimeout(() => {
+          waiters = waiters.filter((w) => w !== done);
+          resolve(false);
+        }, timeoutMs);
+        const done = () => {
+          clearTimeout(timer);
+          resolve(true);
+        };
+        waiters.push(done);
+      });
     },
     enter(reason: string) {
       active = true;
@@ -29,9 +56,13 @@ export const HEALTH_PATH = "/api/v1/health";
  */
 export function maintenanceMiddleware(state: MaintenanceState): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
-    if (state.active && c.req.path !== HEALTH_PATH) {
-      throw new AppError("maintenance");
+    if (c.req.path === HEALTH_PATH) return next();
+    if (state.active) throw new AppError("maintenance");
+    state.track(1);
+    try {
+      await next();
+    } finally {
+      state.track(-1);
     }
-    await next();
   };
 }

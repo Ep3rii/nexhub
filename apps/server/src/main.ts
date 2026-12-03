@@ -76,6 +76,7 @@ export async function startApp(opts: StartOptions): Promise<RunningApp> {
       ...(opts.clock ? { clock: opts.clock } : {}),
     });
     for (const job of core.jobs) scheduler.add(job);
+    core.bindScheduler(scheduler);
     scheduler.start();
 
     let stopping: Promise<void> | null = null;

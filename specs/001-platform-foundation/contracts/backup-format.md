@@ -117,7 +117,9 @@ restauração).
    info = "mibk/v1" ‖ ephemeralPublicKey ‖ publicKey do destinatário)` → 64 B: `fileKey` (32 B)
    ‖ `checkKey` (32 B). Incluir as duas chaves públicas amarra a chave do arquivo ao par usado.
 3. `keyCheck` conforme a Estrutura.
-4. Conteúdo em claro = **tar** com `manifest.json` (arquivos, tamanho, SHA-256) + cada caminho de
+4. Conteúdo em claro = **tar** com `manifest.json` como **primeira entrada** (arquivos, tamanho,
+   SHA-256, calculados numa leitura prévia e conferidos de novo durante a gravação; pastas, inclusive
+   vazias) + cada caminho de
    `paths` (união dos `backup.paths` declarados pelos módulos; nesta fase `db` — contendo só
    `db/app.sqlite`, snapshot online via `sqlite.backup()` — e `uploads`).
 5. O arquivo é gravado em `data/tmp/<nome>.partial` e só é renomeado para `data/backups/<nome>`

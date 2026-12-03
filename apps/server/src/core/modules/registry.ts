@@ -25,6 +25,8 @@ export interface Core {
   jobs: JobDefinition[];
   /** União dos `backup.paths` declarados (diretórios relativos a data/). */
   backupPaths: string[];
+  /** Liga o agendador de jobs à plataforma (pausa durante a restauração). */
+  bindScheduler(s: { pause(): void; resume(): void }): void;
 }
 
 export interface BootOptions {
@@ -78,6 +80,11 @@ export async function bootCore(opts: BootOptions): Promise<Core> {
   const services = new Map<string, unknown>();
   let providers: CoreProviders | null = null;
   const maintenance = createMaintenance(logger);
+  let scheduler: { pause(): void; resume(): void } | null = null;
+  const backupPaths = [...new Set(modules.flatMap((m) => m.backup?.paths ?? []))];
+  for (const p of backupPaths) {
+    if (!/^[a-z][a-z0-9_-]{0,39}$/.test(p)) throw new Error(`Caminho de backup inválido: ${p}`);
+  }
 
   const ctx: CoreContext = {
     db,
@@ -104,6 +111,12 @@ export async function bootCore(opts: BootOptions): Promise<Core> {
       return services.get(module) as T;
     },
     maintenance,
+    platform: {
+      modules: () => modules,
+      backupPaths: () => backupPaths,
+      pauseJobs: () => scheduler?.pause(),
+      resumeJobs: () => scheduler?.resume(),
+    },
   };
   ctx.authz = createAuthz(ctx);
 
@@ -171,12 +184,14 @@ export async function bootCore(opts: BootOptions): Promise<Core> {
   const jobs: JobDefinition[] = [];
   for (const m of modules) jobs.push(...(m.jobs?.(ctx) ?? []));
 
-  const backupPaths = [...new Set(modules.flatMap((m) => m.backup?.paths ?? []))];
-  for (const p of backupPaths) {
-    if (p.includes("..") || p.startsWith("/") || p.includes("\\")) {
-      throw new Error(`Caminho de backup inválido: ${p}`);
-    }
-  }
-
-  return { ctx, modules, routes, jobs, backupPaths };
+  return {
+    ctx,
+    modules,
+    routes,
+    jobs,
+    backupPaths,
+    bindScheduler(s) {
+      scheduler = s;
+    },
+  };
 }

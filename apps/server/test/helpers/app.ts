@@ -1,3 +1,6 @@
+import { mkdirSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { Action, Scope } from "@mi/shared";
 import type { Config } from "../../src/core/config/index.ts";
 import { DbHandle } from "../../src/core/db/connection.ts";
@@ -29,7 +32,8 @@ export const fakePasswords = {
 
 export function testConfig(overrides: Partial<Config> = {}): Config {
   const base: Config = {
-    dataDir: ".data-test",
+    // cada app de teste tem a própria pasta de dados (backups, tmp)
+    dataDir: mkdtempSync(join(tmpdir(), "mi-test-")),
     host: "127.0.0.1",
     port: 0,
     transport: "http",
@@ -38,7 +42,7 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
     publicOrigin: "http://intranet.test",
     secure: false,
     sessionSecret: "s".repeat(64),
-    backupSigningSeed: "0".repeat(64),
+    backupSigningSeed: "A".repeat(43), // 32 bytes em base64url
     logLevel: "error",
     uploadMaxBytes: 1024 ** 3,
   };
@@ -69,6 +73,8 @@ export interface TestSession {
 export interface RequestOptions {
   session?: TestSession;
   body?: unknown;
+  /** Corpo binário (upload de backup), enviado como `application/octet-stream`. */
+  rawBody?: Uint8Array;
   query?: Record<string, string>;
   headers?: Record<string, string>;
   /** `null` remove o cabeçalho; padrão: a origem pública em métodos não-GET. */
@@ -86,12 +92,19 @@ export interface TestAppOptions {
   modules?: ServerModule[];
   now?: Date;
   remoteAddress?: string;
+  /** Banco em arquivo dentro de `dataDir/db` (a restauração fecha e reabre o banco). */
+  fileDb?: boolean;
 }
 
 /** App em memória com SQLite temporário, módulos do produto + `test.documents` (T034). */
 export async function createTestApp(opts: TestAppOptions = {}) {
   const config = testConfig(opts.config);
-  const db = new DbHandle({ path: ":memory:" });
+  let dbPath = ":memory:";
+  if (opts.fileDb) {
+    mkdirSync(join(config.dataDir, "db"), { recursive: true });
+    dbPath = join(config.dataDir, "db", "app.sqlite");
+  }
+  const db = new DbHandle({ path: dbPath });
   let now = opts.now ?? new Date("2026-12-02T12:00:00Z");
   const core: Core = await bootCore({
     modules: [
@@ -187,14 +200,17 @@ export async function createTestApp(opts: TestAppOptions = {}) {
     if (origin !== null) headers.set("origin", origin);
     const csrf = o.csrf === undefined ? (unsafe ? o.session?.csrfToken : undefined) : o.csrf;
     if (csrf) headers.set("x-csrf-token", csrf);
-    let body: string | undefined;
-    if (o.body !== undefined) {
+    let body: string | Uint8Array | undefined;
+    if (o.rawBody !== undefined) {
+      headers.set("content-type", "application/octet-stream");
+      body = o.rawBody;
+    } else if (o.body !== undefined) {
       headers.set("content-type", "application/json");
       body = JSON.stringify(o.body);
     }
     const qs = o.query ? `?${new URLSearchParams(o.query)}` : "";
     const url = `${o.baseUrl ?? "http://127.0.0.1:8020"}/api/v1${path}${qs}`;
-    return Promise.resolve(app.request(url, { method, headers, body }));
+    return Promise.resolve(app.request(url, { method, headers, body: body as RequestInit["body"] }));
   }
 
   return {
