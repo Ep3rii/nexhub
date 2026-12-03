@@ -20,7 +20,7 @@ e jobs por contrato ([contracts/module-contract.md](contracts/module-contract.md
 **Language/Version**: TypeScript (`strict`) sobre Node.js 26 LTS (`engines >= 26`)
 
 **Primary Dependencies**: Hono 4.x + @hono/node-server 2.x; Zod 4.x; node-tar 8.x; React 19;
-Vite; vite-plugin-pwa; Tailwind CSS 4; Radix UI (primitivas); lucide-react. Ferramentas de desenvolvimento:
+Vite; service worker próprio (sem vite-plugin-pwa, decisão da US6); Tailwind CSS 4; Radix UI (primitivas); lucide-react. Ferramentas de desenvolvimento:
 Biome 2, Vitest, Playwright + axe, esbuild
 
 **Storage**: SQLite via `node:sqlite` (WAL), arquivo em `MI_DATA_DIR/db/app.sqlite`; arquivos em

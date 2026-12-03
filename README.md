@@ -22,9 +22,11 @@ WordPress legado.
 | Usuários, perfis e áreas (US3) | Contas com senha temporária; perfis com matriz recurso × ação (Nenhum/Próprios/Todos) e restrição por área; delegação limitada ao que quem edita já tem     |
 | Backup (US4)                   | Backup cifrado automático e manual, download, envio, restauração com backup de segurança e recuperação após queda; alerta de backup atrasado                |
 | Auditoria (US5)                | Consulta somente leitura com filtros, detalhes e exportação em CSV; retenção de 365 dias; delegável pela matriz                                             |
+| Site público (US6)             | Página inicial com o nome do site (editável no painel); instalável como app (PWA) e disponível sem rede                                                     |
 | Painel                         | Interface em pt-BR, acessível (WCAG 2.1 AA) e com menu conforme as permissões de cada pessoa                                                                |
 
-Próxima etapa da especificação 001: site público mínimo com PWA (US6). Veja o [roteiro](#roteiro).
+Próxima etapa da especificação 001: acabamento (revisão de textos, documentação de operação e
+arquitetura, avisos de licença). Veja o [roteiro](#roteiro).
 
 ## Requisitos
 
@@ -131,7 +133,7 @@ Versões com sufixo (`-alpha`, `-beta`, `-rc`) saem como pré-release.
 
 | Spec | Conteúdo                                                                                    | Situação        |
 | ---- | ------------------------------------------------------------------------------------------- | --------------- |
-| 001  | Fundação: instalação, serviço, login, usuários e perfis, backup, auditoria, site mínimo/PWA | US1–US5 prontas |
+| 001  | Fundação: instalação, serviço, login, usuários e perfis, backup, auditoria, site mínimo/PWA | US1–US6 prontas |
 | 002  | Construtor visual (Puck) e site público com várias páginas, menu e cabeçalho/rodapé         | Planejada       |
 | 003  | Notícias (grade e destaque)                                                                 | Planejada       |
 | 004  | Aniversariantes e datas comemorativas                                                       | Planejada       |

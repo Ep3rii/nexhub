@@ -28,6 +28,13 @@ export function App() {
   return <PublicApp path={path} />;
 }
 
+// PWA (US6): só no build de produção; o service worker não guarda a API nem o painel
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  });
+}
+
 const container = document.getElementById("root");
 if (container) {
   initCspNonce();

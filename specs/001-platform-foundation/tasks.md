@@ -271,17 +271,17 @@ reinício, idempotência, HTTPS)
 
 ### Tests for User Story 6 ⚠️
 
-- [ ] T103 [P] [US6] Teste do bundle: após `vite build`, nenhum chunk carregado por `#/` referencia módulos de `src/admin`, e o HTML público não contém link para `#/admin` (FR-061) em `apps/web/test/bundle.test.ts`
-- [ ] T104 [P] [US6] Teste E2E (Playwright): `#/` mostra o nome do site; rota inexistente mostra a página "não encontrada" em `apps/server/test/e2e/public.spec.ts`
+- [X] T103 [P] [US6] Teste do bundle: após `vite build`, nenhum chunk carregado por `#/` referencia módulos de `src/admin`, e o HTML público não contém link para `#/admin` (FR-061) em `apps/web/test/bundle.test.ts`
+- [X] T104 [P] [US6] Teste E2E (Playwright): `#/` mostra o nome do site; rota inexistente mostra a página "não encontrada" em `apps/server/test/e2e/public.spec.ts`
 
 ### Implementation for User Story 6
 
-- [ ] T105 [US6] Implementar `GET /api/v1/public/site` (só `{ name }`, FR-060) em `apps/server/src/modules/system/routes.ts`
-- [ ] T106 [US6] Implementar `PATCH /settings/site` (nome do site, `adminOnly`, `version`) em `apps/server/src/modules/system/settings.routes.ts` + teste
-- [ ] T107 [P] [US6] Criar a página pública provisória (nome do site, responsiva, acessível) e a página 404 em `apps/web/src/public/`
-- [ ] T107a [US6] Tornar o site público instalável como PWA (Constituição VII): `vite-plugin-pwa` em `apps/web/vite.config.ts` com manifest (nome do site, ícones em `apps/web/public/icons/`, `theme_color`, `start_url: "/#/"`), service worker com precache só do shell público e **sem** cache de `/api/*` nem do chunk do painel; o cache offline de notícias entra na fase 003
-- [ ] T107b [P] [US6] Teste de que o manifest é servido, o service worker registra e o precache não contém arquivos de `src/admin` nem rotas `/api`, em `apps/web/test/pwa.test.ts`
-- [ ] T108 [P] [US6] Criar a aba "Site" da tela de configurações (nome do site) em `apps/web/src/admin/modules/settings/SiteTab.tsx`
+- [X] T105 [US6] Implementar `GET /api/v1/public/site` (só `{ name }`, FR-060) em `apps/server/src/modules/system/routes.ts`
+- [X] T106 [US6] Implementar `PATCH /settings/site` (nome do site, `adminOnly`, `version`) em `apps/server/src/modules/system/settings.routes.ts` + teste
+- [X] T107 [P] [US6] Criar a página pública provisória (nome do site, responsiva, acessível) e a página 404 em `apps/web/src/public/`
+- [X] T107a [US6] Tornar o site público instalável como PWA (Constituição VII) — **feito com service worker próprio em `apps/web/pwa/` (decisão da US6), sem `vite-plugin-pwa`; manifest servido em `/api/v1/public/manifest.webmanifest` com o nome atual** — (plano original: `vite-plugin-pwa` em `apps/web/vite.config.ts` com manifest (nome do site, ícones em `apps/web/public/icons/`, `theme_color`, `start_url: "/#/"`), service worker com precache só do shell público e **sem** cache de `/api/*` nem do chunk do painel; o cache offline de notícias entra na fase 003
+- [X] T107b [P] [US6] Teste de que o manifest é servido, o service worker registra e o precache não contém arquivos de `src/admin` nem rotas `/api`, em `apps/web/test/pwa.test.ts`
+- [X] T108 [P] [US6] Criar a aba "Site" da tela de configurações (nome do site) em `apps/web/src/admin/modules/settings/SiteTab.tsx`
 
 **Checkpoint**: todas as histórias funcionam de forma independente
 
@@ -290,7 +290,7 @@ reinício, idempotência, HTTPS)
 ## Phase 9: Polish & Cross-Cutting Concerns
 
 - [ ] T110 [P] Testes de acessibilidade (axe + navegação por teclado) em todas as telas desta fase (SC-009) em `apps/server/test/a11y/admin.spec.ts`
-  - Iniciado no checkpoint da US2: login, início, troca de senha (voluntária e obrigatória), configurações e página não encontrada já cobertos; no checkpoint da US3 entraram usuários (lista, ficha, formulário com erros, confirmação), perfis (lista, editor de matriz) e áreas. As telas das US4–US5 entram na mesma suíte; o seletor de áreas da matriz, quando houver recurso separado por área. E2E dos cenários 6–8 em `apps/server/test/e2e/auth.spec.ts` e do checkpoint da US3 em `apps/server/test/e2e/users.spec.ts`.
+  - Iniciado no checkpoint da US2: login, início, troca de senha (voluntária e obrigatória), configurações e página não encontrada já cobertos; nas US4–US6 entraram backups, auditoria e o site público (início e não encontrada); no checkpoint da US3 entraram usuários (lista, ficha, formulário com erros, confirmação), perfis (lista, editor de matriz) e áreas. As telas das US4–US5 entram na mesma suíte; o seletor de áreas da matriz, quando houver recurso separado por área. E2E dos cenários 6–8 em `apps/server/test/e2e/auth.spec.ts` e do checkpoint da US3 em `apps/server/test/e2e/users.spec.ts`.
 - [ ] T111 [P] Revisar todas as mensagens de erro e textos da interface em pt-BR e formatar datas em pt-BR, em `packages/shared/src/i18n/pt-BR.ts`
 - [ ] T112 [P] Escrever `README.md` (visão geral, requisitos, instalação Windows/Linux/Docker, operação, backup e restauração, solução de problemas) e `docs/arquitetura.md` (núcleo, contrato de módulo, como criar um módulo)
 - [ ] T113 [P] Criar `LICENSES/` com os avisos de terceiros (Hono, Zod, node-tar BlueOak, React, Radix, WinSW, lucide) gerados por `scripts/package.mjs`

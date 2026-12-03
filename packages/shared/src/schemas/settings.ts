@@ -2,7 +2,20 @@ import { z } from "zod";
 
 // Esquemas de `system_settings.value` (data-model.md, chaves e faixas). Chave desconhecida é recusada.
 
-export const siteNameSchema = z.string().trim().min(1).max(120);
+export const siteNameSchema = z
+  .string()
+  .trim()
+  .min(1, "Informe o nome do site.")
+  .max(120, "Use no máximo 120 caracteres.");
+
+/** `PATCH /settings/site` (US6, T106). */
+export const sitePatchSchema = z.object({ name: siteNameSchema, version: z.number().int().min(1) }).strict();
+export const sitePatchResponseSchema = z.object({
+  site: z.object({ name: z.string() }),
+  version: z.number().int(),
+});
+/** `GET /public/site` (FR-060): só o nome, nada interno. */
+export const publicSiteSchema = z.object({ name: z.string() });
 
 export const securityParamsSchema = z.object({
   idleMinutes: z.number().int().min(15).max(1440).default(480),

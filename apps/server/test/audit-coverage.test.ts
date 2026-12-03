@@ -114,6 +114,16 @@ describe("cobertura da auditoria (SC-008)", () => {
           200,
         ),
     );
+    // ---- US6: nome do site
+    await expectOneEvent(
+      t,
+      { action: "system.settings.site", outcome: "success", username: "chefe" },
+      async () =>
+        ok(
+          await asAdmin("PATCH", "/settings/site", { name: "Intranet", version: settings.versions.site }),
+          200,
+        ),
+    );
 
     // ---- US3: usuários, perfis e áreas
     const roleOptions = await json(await asAdmin("GET", "/users/role-options"));

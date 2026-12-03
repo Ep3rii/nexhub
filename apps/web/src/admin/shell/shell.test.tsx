@@ -215,4 +215,35 @@ describe("configurações", () => {
       version: 1,
     });
   });
+
+  it("aba Site: valida o nome vazio e salva com a versão", async () => {
+    let sent: unknown;
+    fakeFetch({
+      "GET /auth/me": () => json(200, me()),
+      "GET /settings": () => json(200, settings),
+      "PATCH /settings/site": (init) => {
+        sent = JSON.parse(String(init?.body));
+        return json(200, { site: { name: "Portal RH" }, version: 2 });
+      },
+    });
+    const el = await render("/admin/configuracoes");
+    await until(() => !!el.querySelector('[role="tab"]'));
+    const tab = [...el.querySelectorAll('[role="tab"]')].find((t) => t.textContent === "Site");
+    act(() => {
+      tab?.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
+    });
+    await until(() => !!byId(el, "site-name"));
+    expect(byId(el, "site-name").value).toBe("Intranet");
+
+    type(byId(el, "site-name"), "   ");
+    act(() => (byId(el, "site-name").form as HTMLFormElement).requestSubmit());
+    await until(() => text(el).includes("Informe o nome do site."));
+    expect(sent).toBeUndefined();
+
+    type(byId(el, "site-name"), "  Portal RH ");
+    act(() => (byId(el, "site-name").form as HTMLFormElement).requestSubmit());
+    await until(() => sent !== undefined);
+    expect(sent).toEqual({ name: "Portal RH", version: 1 });
+    await until(() => text(document.body).includes("Nome do site salvo"));
+  });
 });

@@ -132,7 +132,7 @@ Pesquisa de 2026-12-02. Cada item: Decisão / Justificativa / Alternativas.
 
 - **Decisão**: React 19, Vite, Tailwind CSS 4, roteamento por hash com um roteador próprio
   mínimo (cerca de 60 linhas, `hashchange`). O painel fica em chunk separado, carregado só ao
-  abrir `#/admin` (`import()` dinâmico). O PWA usa `vite-plugin-pwa`, ativado já na fase 001 só para o shell público (constituição VII) e ampliado na 003 com cache offline de notícias.
+  abrir `#/admin` (`import()` dinâmico). O PWA usa um service worker próprio (`apps/web/pwa/`), gerado por um pequeno plugin do Vite que pré-carrega só o casco público e falha o build se algo de `src/admin` entrar nele; o manifest é servido pelo servidor com o nome atual do site. Decisão da US6 (2026-12-03), no lugar do `vite-plugin-pwa` previsto: sem dependência nova (Workbox), controle total do que é cacheado (nunca `/api` nem o painel) e o nome do site muda sem novo build. Na 003 o mesmo service worker ganha o cache offline de notícias.
   Os componentes acessíveis do painel são próprios, sobre primitivas da **Radix UI**
   (diálogo, menu, abas), e os ícones vêm do `lucide-react`.
 - **Justificativa**: alinhado ao modelo de referência. O roteador próprio evita uma dependência

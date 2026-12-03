@@ -6,6 +6,7 @@ import { describeError } from "../../api/client.ts";
 import { useSession } from "../../session.tsx";
 import { IpRangesTab } from "./IpRangesTab.tsx";
 import { SecurityTab } from "./SecurityTab.tsx";
+import { SiteTab } from "./SiteTab.tsx";
 
 /** Configurações do sistema (T069b): só administradores. */
 export default function SettingsPage() {
@@ -46,6 +47,9 @@ export default function SettingsPage() {
             <Tabs.Trigger value="access" className={trigger}>
               Acesso ao painel
             </Tabs.Trigger>
+            <Tabs.Trigger value="site" className={trigger}>
+              Site
+            </Tabs.Trigger>
           </Tabs.List>
           <Tabs.Content value="security">
             <SecurityTab
@@ -64,6 +68,16 @@ export default function SettingsPage() {
               currentIp={data.currentIp}
               onSaved={(ipRanges, version) =>
                 setData({ ...data, ipRanges, versions: { ...data.versions, ipRanges: version } })
+              }
+              onConflict={load}
+            />
+          </Tabs.Content>
+          <Tabs.Content value="site">
+            <SiteTab
+              name={data.site.name}
+              version={data.versions.site}
+              onSaved={(name, version) =>
+                setData({ ...data, site: { name }, versions: { ...data.versions, site: version } })
               }
               onConflict={load}
             />

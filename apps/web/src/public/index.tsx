@@ -1,21 +1,38 @@
 import { useEffect, useState } from "react";
 
 /**
- * Site público provisório (FR-060). Não importa nada do painel (FR-061; regra do Biome).
- * A rota `GET /api/v1/public/site` chega na US6 (T105); até lá, ou se falhar, usa o nome padrão.
+ * Site público provisório (FR-060, US6). Não importa nada do painel (FR-061; regra do Biome).
+ * O nome vem de `GET /api/v1/public/site`; o último nome recebido fica guardado no navegador,
+ * então o app instalado (PWA) mostra o nome certo mesmo sem rede.
  */
 
 const DEFAULT_NAME = "Modelo Intranet";
+const STORAGE_KEY = "mi.site.name";
+
+function storedName(): string {
+  try {
+    return localStorage.getItem(STORAGE_KEY) || DEFAULT_NAME;
+  } catch {
+    return DEFAULT_NAME;
+  }
+}
 
 function useSiteName(): string {
-  const [name, setName] = useState(DEFAULT_NAME);
+  const [name, setName] = useState(storedName);
   useEffect(() => {
     const ctrl = new AbortController();
     fetch("/api/v1/public/site", { signal: ctrl.signal, credentials: "same-origin" })
       .then((r) => (r.ok ? r.json() : null))
       .then((body: unknown) => {
         const n = (body as { name?: unknown } | null)?.name;
-        if (typeof n === "string" && n.trim()) setName(n);
+        if (typeof n === "string" && n.trim()) {
+          setName(n);
+          try {
+            localStorage.setItem(STORAGE_KEY, n);
+          } catch {
+            // navegador sem armazenamento (modo privado restrito): segue sem guardar
+          }
+        }
       })
       .catch(() => {});
     return () => ctrl.abort();

@@ -20,6 +20,15 @@ async function expectNoViolations(page: Page, label: string) {
   expect(summary, `violações de acessibilidade em ${label}`).toEqual([]);
 }
 
+test("site público: início e página não encontrada sem violações", async ({ page }) => {
+  await page.goto("/#/");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expectNoViolations(page, "site público: início");
+  await page.goto("/#/nao-existe");
+  await expect(page.getByRole("heading", { name: "Página não encontrada" })).toBeVisible();
+  await expectNoViolations(page, "site público: não encontrada");
+});
+
 test("login: sem violações, foco no usuário e ordem de tabulação", async ({ page }) => {
   await page.goto("/#/admin");
   await expect(page.getByRole("textbox", { name: "Usuário", exact: true })).toBeFocused();

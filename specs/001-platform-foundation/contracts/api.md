@@ -103,12 +103,19 @@ Não há `POST/PATCH/DELETE` (FR-031). Todas exigem `audit.events: view` (deleg�
 Administrador sempre). Retenção: job diário `audit.retention` apaga eventos com mais de 365 dias
 (única rotina com o `DELETE` liberado) e registra `audit.retention`.
 
+## Site público (sem sessão)
+
+| Método | Rota | Notas |
+|---|---|---|
+| GET | `/public/site` | `{ name }` — só o nome (FR-060) |
+| GET | `/public/manifest.webmanifest` | manifest do PWA com o nome atual, ícones em `/icons/`, `start_url: "/#/"` |
+
 ## Configurações do sistema (`system.settings`, somente Administrador)
 
 | Método | Rota | Corpo |
 |---|---|---|
 | GET | `/settings` | `{ site: { name }, security: {...}, ipRanges: [...], versions }` |
-| PATCH | `/settings/site` | `{ name, version }` |
+| PATCH | `/settings/site` | `{ name, version }` → `{ site: { name }, version }`; auditado (`system.settings.site`) |
 | PATCH | `/settings/security` | parâmetros FR-016a + `version`; fora dos limites → `400` |
 | PUT | `/settings/ip-ranges` | `{ ranges: [{ cidr, description }], version }`; `409 conflict/self_lockout` se excluir o IP atual (FR-010b) |
 

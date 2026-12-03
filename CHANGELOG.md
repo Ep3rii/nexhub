@@ -19,6 +19,7 @@ A release no GitHub usa a seção da versão como notas (ver `.github/workflows/
   - alerta quando o último backup automático falhou ou não há backup há mais de 2 dias.
 - Script `scripts/bench-backup.mjs` para medir backup e restauração (SC-006).
 - **Auditoria no painel (US5):** consulta somente leitura com filtros por período, usuário, ação, recurso e resultado; detalhes de cada evento; exportação em CSV (Excel em português); retenção automática de 365 dias. Ver a auditoria pode ser delegado pela matriz de perfis.
+- **Site público provisório (US6):** página inicial com o nome do site e página "não encontrada"; nome do site editável no painel (Configurações → Site); site instalável como app (PWA) com ícone, que abre sem rede depois da primeira visita; favicon.
 
 ### Segurança
 
@@ -28,7 +29,7 @@ A release no GitHub usa a seção da versão como notas (ver `.github/workflows/
 
 ### Próximas etapas
 
-- Site público com PWA (US6).
+- Acabamento da especificação 001 (Phase 9): revisão de textos, documentação de operação e arquitetura, avisos de licença.
 
 ## [0.1.0-alpha.1] - 2026-12-02
 

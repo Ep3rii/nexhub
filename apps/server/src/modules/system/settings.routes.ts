@@ -1,4 +1,4 @@
-import { ipRangesPutSchema, type SecurityParams, securityPatchSchema } from "@mi/shared";
+import { ipRangesPutSchema, type SecurityParams, securityPatchSchema, sitePatchSchema } from "@mi/shared";
 import { readJson } from "../../core/http/app.ts";
 import { CidrList } from "../../core/http/cidr.ts";
 import { AppError } from "../../core/http/errors.ts";
@@ -33,6 +33,42 @@ export function settingsRoutes(r: Router, ctx: CoreContext): void {
       currentIp: c.get("ip"),
     });
   });
+
+  // nome do site (US6, T106): aparece no site público, no título das páginas e no PWA
+  r.patch(
+    "/settings/site",
+    {
+      access: { adminOnly: true },
+      fixture: {
+        body: { name: "Intranet da varredura", version: 1 },
+        expect: 200,
+        setup: (fctx) => {
+          // a versão precisa bater a cada chamada da varredura
+          fctx.db.get().prepare("UPDATE system_settings SET version = 1 WHERE key = 'site.name'").run();
+          return undefined;
+        },
+      },
+    },
+    async (c) => {
+      const session = c.get("session") as SessionInfo;
+      const { name, version } = await readJson(c, sitePatchSchema);
+      const before = settings().get("site.name").value;
+      const newVersion = settings().set("site.name", name, {
+        expectedVersion: version,
+        updatedBy: session.user.id,
+      });
+      ctx.audit.record({
+        userId: session.user.id,
+        username: session.user.username,
+        action: "system.settings.site",
+        resource: "system.settings",
+        outcome: "success",
+        ip: c.get("ip"),
+        summary: { nome: { de: before, para: name } },
+      });
+      return c.json({ site: { name }, version: newVersion });
+    },
+  );
 
   r.patch(
     "/settings/security",

@@ -19,6 +19,7 @@ const ACTIONS: Record<string, string> = {
   "system.bootstrap": "Instalação",
   "system.settings.security": "Parâmetros de segurança alterados",
   "system.settings.ip_ranges": "Faixas de IP alteradas",
+  "system.settings.site": "Nome do site alterado",
   "settings.ip_ranges_reset": "Faixas de IP restauradas no servidor",
   "backup.create": "Backup gerado",
   "backup.delete": "Backup excluído",
