@@ -95,10 +95,13 @@ caixa ("Comunicação" = "COMUNICAÇÃO").
 
 | Método | Rota | Notas |
 |---|---|---|
-| GET | `/audit?from=&to=&userId=&action=&resource=&outcome=` | paginado, mais recente primeiro |
-| GET | `/audit/export.csv?<mesmos filtros>` | CSV UTF-8 com BOM, `;` como separador, máx. 100 mil linhas |
+| GET | `/audit?from=&to=&userId=&action=&resource=&outcome=&page=&pageSize=` | paginado, mais recente primeiro; `from` inclusivo e `to` exclusivo, ISO 8601 com fuso |
+| GET | `/audit/facets` | `{ actions, resources, users: [{ id, username }] }` existentes, para os filtros da tela |
+| GET | `/audit/export.csv?<mesmos filtros>` | CSV UTF-8 com BOM, `;` como separador, máx. 100 mil linhas (`X-Total-Rows`; `X-Truncated: true` quando cortado); células que começam com `= + - @` recebem `'` (proteção contra fórmulas); a exportação é auditada (`audit.export`) |
 
-Não há `POST/PATCH/DELETE` (FR-031).
+Não há `POST/PATCH/DELETE` (FR-031). Todas exigem `audit.events: view` (delegável pela matriz; o
+Administrador sempre). Retenção: job diário `audit.retention` apaga eventos com mais de 365 dias
+(única rotina com o `DELETE` liberado) e registra `audit.retention`.
 
 ## Configurações do sistema (`system.settings`, somente Administrador)
 

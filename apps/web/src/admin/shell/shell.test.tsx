@@ -48,6 +48,7 @@ describe("casca do painel", () => {
       "Perfis e permissões",
       "Áreas",
       "Backups",
+      "Auditoria",
       "Configurações",
     ]);
     expect(el.querySelector('[aria-current="page"]')?.textContent).toBe("Início");

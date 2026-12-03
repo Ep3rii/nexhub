@@ -146,6 +146,33 @@ test("backups sem violações: lista, alerta, restauração e formulários", asy
   await expectNoViolations(page, "troca da senha de backup com erros");
 });
 
+test("auditoria sem violações: lista, filtros e detalhes", async ({ page }) => {
+  await login(page, E2E_ADMIN.username, E2E_ADMIN.password);
+  await page
+    .getByRole("navigation", { name: "Menu do painel" })
+    .getByRole("link", { name: "Auditoria" })
+    .click();
+  await expect(page.getByRole("heading", { name: "Auditoria" })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "Entrada no painel" }).first()).toBeVisible();
+  await expectNoViolations(page, "auditoria");
+
+  await page.getByRole("textbox", { name: "De" }).fill("2026-12-31");
+  await page.getByRole("textbox", { name: "Até" }).fill("2026-01-01");
+  await page.getByRole("button", { name: "Filtrar" }).click();
+  await expect(page.getByRole("textbox", { name: "Até" })).toHaveAttribute("aria-invalid", "true");
+  await expectNoViolations(page, "auditoria com erro de período");
+  await page.getByRole("button", { name: "Limpar filtros" }).click();
+
+  await page
+    .getByRole("button", { name: /^Ver detalhes do evento/ })
+    .first()
+    .click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expectNoViolations(page, "detalhes do evento");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
 test("troca obrigatória e bloqueio sem violações", async ({ page }) => {
   const reset = runSetup("a11y", ["reset-admin-password", `--user=${E2E_ADMIN.username}`, "--skip-service"]);
   expect(reset.status, reset.output).toBe(0);

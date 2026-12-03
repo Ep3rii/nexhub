@@ -1,0 +1,310 @@
+import { describe, expect, it } from "vitest";
+import { generateKeyring } from "../src/core/crypto/backup-keyring.ts";
+import type { BackupService } from "../src/modules/backup/service.ts";
+import type { SettingsService } from "../src/modules/service-contracts.ts";
+import { createTestApp, TEST_PASSWORD, type TestApp, type TestSession } from "./helpers/app.ts";
+
+// T099 (SC-008): cada ação administrativa das US1–US4 gera exatamente um evento de auditoria
+// com o usuário, a ação e o resultado corretos. As ações só do terminal (setup, recuperação)
+// têm a auditoria conferida em setup-recovery.test.ts e no bootstrap.
+
+// biome-ignore lint/suspicious/noExplicitAny: respostas JSON inspecionadas livremente nos testes de API
+type Json = Record<string, any>;
+const json = async (res: Response): Promise<Json> => (await res.json()) as Json;
+const BACKUP_PASSWORD = "senha-de-backup-cobertura-1";
+
+interface Expected {
+  action: string;
+  outcome: "success" | "denied" | "error";
+  username: string;
+}
+
+function eventsOf(t: TestApp, action: string) {
+  return t.db
+    .get()
+    .prepare("SELECT username, outcome FROM audit_events WHERE action = ? ORDER BY id")
+    .all(action) as Array<{ username: string; outcome: string }>;
+}
+
+/** Roda `fn` e confere que surgiu exatamente um evento novo da ação, com usuário e resultado. */
+async function expectOneEvent(t: TestApp, e: Expected, fn: () => Promise<unknown>) {
+  const before = eventsOf(t, e.action).length;
+  await fn();
+  const after = eventsOf(t, e.action);
+  expect(after.length - before, `${e.action}: um evento novo`).toBe(1);
+  expect(after.at(-1), e.action).toEqual({ username: e.username, outcome: e.outcome });
+}
+
+async function idle(svc: BackupService) {
+  for (let i = 0; i < 800 && svc.lock.busy; i++) await new Promise((r) => setTimeout(r, 25));
+}
+
+describe("cobertura da auditoria (SC-008)", () => {
+  it("todas as ações administrativas aparecem uma vez, com usuário, ação e resultado corretos", async () => {
+    const t = await createTestApp({ fileDb: true });
+    t.ctx.service<SettingsService>("system").set("backup.keyring", await generateKeyring(BACKUP_PASSWORD));
+    await t.createUser({ role: "admin", username: "chefe" });
+    const svc = t.ctx.service<BackupService>("backup");
+    let admin!: TestSession;
+    const ok = (res: Response, status: number) => {
+      expect(res.status).toBe(status);
+      return res;
+    };
+    const asAdmin = (method: string, path: string, body?: unknown) =>
+      t.request(method, path, { session: admin, ...(body !== undefined ? { body } : {}) });
+
+    // ---- US2: autenticação
+    await expectOneEvent(t, { action: "auth.login", outcome: "denied", username: "chefe" }, async () =>
+      ok(
+        await t.request("POST", "/auth/login", { body: { username: "chefe", password: "senha-errada-123" } }),
+        401,
+      ),
+    );
+    await expectOneEvent(t, { action: "auth.login", outcome: "success", username: "chefe" }, async () =>
+      ok(
+        await t.request("POST", "/auth/login", { body: { username: "chefe", password: TEST_PASSWORD } }),
+        200,
+      ),
+    );
+    admin = await t.loginAs(
+      (await t.ctx
+        .service<{ getAuthUser(id: number): never }>("access")
+        .getAuthUser(
+          (t.db.get().prepare("SELECT id FROM access_users WHERE username = 'chefe'").get() as { id: number })
+            .id,
+        )) as never,
+    );
+    const dora = await t.userSession({ username: "dora" });
+    await expectOneEvent(t, { action: "auth.password", outcome: "success", username: "dora" }, async () =>
+      ok(
+        await t.request("POST", "/auth/password", {
+          session: dora,
+          body: { currentPassword: TEST_PASSWORD, newPassword: "Outra-Senha-Da-Dora-7" },
+        }),
+        204,
+      ),
+    );
+    await expectOneEvent(t, { action: "auth.logout", outcome: "success", username: "dora" }, async () =>
+      ok(await t.request("POST", "/auth/logout", { session: dora }), 204),
+    );
+
+    // ---- US2: configurações
+    const settings = await json(await asAdmin("GET", "/settings"));
+    await expectOneEvent(
+      t,
+      { action: "system.settings.security", outcome: "success", username: "chefe" },
+      async () =>
+        ok(
+          await asAdmin("PATCH", "/settings/security", {
+            idleMinutes: 240,
+            version: settings.versions.security,
+          }),
+          200,
+        ),
+    );
+    await expectOneEvent(
+      t,
+      { action: "system.settings.ip_ranges", outcome: "success", username: "chefe" },
+      async () =>
+        ok(
+          await asAdmin("PUT", "/settings/ip-ranges", {
+            ranges: [{ cidr: "127.0.0.0/8", description: "local" }, ...settings.ipRanges],
+            version: settings.versions.ipRanges,
+          }),
+          200,
+        ),
+    );
+
+    // ---- US3: usuários, perfis e áreas
+    const roleOptions = await json(await asAdmin("GET", "/users/role-options"));
+    const editorRole = roleOptions.items.find((r: Json) => !r.isSystem);
+    let user!: Json;
+    await expectOneEvent(
+      t,
+      { action: "access.user.create", outcome: "success", username: "chefe" },
+      async () => {
+        user = await json(
+          ok(
+            await asAdmin("POST", "/users", {
+              username: "eva",
+              displayName: "Eva",
+              roleId: editorRole.id,
+              password: TEST_PASSWORD,
+            }),
+            201,
+          ),
+        );
+      },
+    );
+    await expectOneEvent(
+      t,
+      { action: "access.user.update", outcome: "success", username: "chefe" },
+      async () =>
+        ok(
+          await asAdmin("PATCH", `/users/${user.id}`, { displayName: "Eva Lima", version: user.version }),
+          200,
+        ),
+    );
+    await expectOneEvent(
+      t,
+      { action: "access.user.reset_password", outcome: "success", username: "chefe" },
+      async () => ok(await asAdmin("POST", `/users/${user.id}/reset-password`), 200),
+    );
+    await expectOneEvent(
+      t,
+      { action: "access.user.delete", outcome: "success", username: "chefe" },
+      async () => ok(await asAdmin("DELETE", `/users/${user.id}`), 204),
+    );
+    let role!: Json;
+    await expectOneEvent(
+      t,
+      { action: "access.role.create", outcome: "success", username: "chefe" },
+      async () => {
+        role = await json(ok(await asAdmin("POST", "/roles", { name: "Auditores" }), 201));
+      },
+    );
+    await expectOneEvent(
+      t,
+      { action: "access.role.update", outcome: "success", username: "chefe" },
+      async () =>
+        ok(
+          await asAdmin("PUT", `/roles/${role.id}`, {
+            name: "Auditores",
+            permissions: [{ resource: "audit.events", action: "view", scope: "all" }],
+            version: role.version,
+          }),
+          200,
+        ),
+    );
+    await expectOneEvent(
+      t,
+      { action: "access.role.delete", outcome: "success", username: "chefe" },
+      async () => ok(await asAdmin("DELETE", `/roles/${role.id}`), 204),
+    );
+    let area!: Json;
+    await expectOneEvent(
+      t,
+      { action: "access.area.create", outcome: "success", username: "chefe" },
+      async () => {
+        area = await json(ok(await asAdmin("POST", "/areas", { name: "RH" }), 201));
+      },
+    );
+    await expectOneEvent(
+      t,
+      { action: "access.area.update", outcome: "success", username: "chefe" },
+      async () =>
+        ok(
+          await asAdmin("PATCH", `/areas/${area.id}`, { name: "Recursos Humanos", version: area.version }),
+          200,
+        ),
+    );
+    await expectOneEvent(
+      t,
+      { action: "access.area.delete", outcome: "success", username: "chefe" },
+      async () => ok(await asAdmin("DELETE", `/areas/${area.id}`), 204),
+    );
+
+    // ---- recusa por permissão (FR-030: recusas também são registradas)
+    const viewer = await t.userSession({
+      username: "leo",
+      role: [{ resource: "access.users", action: "view", scope: "all" }],
+    });
+    await expectOneEvent(t, { action: "access.users.create", outcome: "denied", username: "leo" }, async () =>
+      ok(
+        await t.request("POST", "/users", {
+          session: viewer,
+          body: { username: "x", displayName: "X", roleId: editorRole.id, password: TEST_PASSWORD },
+        }),
+        403,
+      ),
+    );
+
+    // ---- US4: backup
+    let backupId!: number;
+    await expectOneEvent(t, { action: "backup.create", outcome: "success", username: "chefe" }, async () => {
+      backupId = (await json(ok(await asAdmin("POST", "/backups"), 202))).id;
+      await idle(svc);
+    });
+    const list = await json(await asAdmin("GET", "/backups"));
+    await expectOneEvent(t, { action: "backup.schedule", outcome: "success", username: "chefe" }, async () =>
+      ok(
+        await asAdmin("PUT", "/backups/schedule", {
+          enabled: true,
+          time: "03:00",
+          retentionDays: 10,
+          version: list.scheduleVersion,
+        }),
+        200,
+      ),
+    );
+    let file!: Uint8Array;
+    await expectOneEvent(
+      t,
+      { action: "backup.download", outcome: "success", username: "chefe" },
+      async () => {
+        file = new Uint8Array(
+          await ok(await asAdmin("GET", `/backups/${backupId}/download`), 200).arrayBuffer(),
+        );
+      },
+    );
+    let uploadedId!: number;
+    await expectOneEvent(t, { action: "backup.upload", outcome: "success", username: "chefe" }, async () => {
+      uploadedId = (
+        await json(ok(await t.request("PUT", "/backups/upload", { session: admin, rawBody: file }), 201))
+      ).id;
+    });
+    await expectOneEvent(t, { action: "backup.delete", outcome: "success", username: "chefe" }, async () =>
+      ok(await asAdmin("DELETE", `/backups/${uploadedId}`), 204),
+    );
+    await expectOneEvent(
+      t,
+      { action: "backup.password_change", outcome: "denied", username: "chefe" },
+      async () =>
+        ok(
+          await asAdmin("PUT", "/backups/password", {
+            currentPassword: "nao-e-esta-aqui",
+            newPassword: "nova-senha-backup-9",
+          }),
+          400,
+        ),
+    );
+    await expectOneEvent(
+      t,
+      { action: "backup.password_change", outcome: "success", username: "chefe" },
+      async () =>
+        ok(
+          await asAdmin("PUT", "/backups/password", {
+            currentPassword: BACKUP_PASSWORD,
+            newPassword: "nova-senha-backup-9",
+          }),
+          204,
+        ),
+    );
+    await expectOneEvent(t, { action: "backup.restore", outcome: "denied", username: "chefe" }, async () =>
+      ok(
+        await asAdmin("POST", `/backups/${backupId}/restore`, {
+          confirm: "RESTAURAR",
+          backupPassword: BACKUP_PASSWORD,
+        }),
+        400,
+      ),
+    );
+
+    // ---- US5: exportar também é registrado
+    await expectOneEvent(t, { action: "audit.export", outcome: "success", username: "chefe" }, async () =>
+      ok(await asAdmin("GET", "/audit/export.csv"), 200).text(),
+    );
+
+    // ---- por último a restauração: depois dela as sessões caem
+    await expectOneEvent(t, { action: "backup.restore", outcome: "success", username: "chefe" }, async () => {
+      ok(
+        await asAdmin("POST", `/backups/${backupId}/restore`, {
+          confirm: "RESTAURAR",
+          backupPassword: "nova-senha-backup-9",
+        }),
+        202,
+      );
+      await idle(svc);
+    });
+  });
+});

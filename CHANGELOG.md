@@ -18,15 +18,17 @@ A release no GitHub usa a seção da versão como notas (ver `.github/workflows/
   - troca da senha de backup no painel;
   - alerta quando o último backup automático falhou ou não há backup há mais de 2 dias.
 - Script `scripts/bench-backup.mjs` para medir backup e restauração (SC-006).
+- **Auditoria no painel (US5):** consulta somente leitura com filtros por período, usuário, ação, recurso e resultado; detalhes de cada evento; exportação em CSV (Excel em português); retenção automática de 365 dias. Ver a auditoria pode ser delegado pela matriz de perfis.
 
 ### Segurança
 
 - Backups cifrados por arquivo (X25519 + HKDF + AES-256-GCM em blocos), assinados (Ed25519) e validados antes de qualquer mudança (tars com `..`, links ou arquivos fora do manifesto são recusados).
 - 5 senhas de backup erradas em 15 minutos bloqueiam novas restaurações por 15 minutos.
+- Exportação da auditoria protegida contra fórmulas de planilha e registrada na própria auditoria.
 
 ### Próximas etapas
 
-- Auditoria no painel (US5) e site público com PWA (US6).
+- Site público com PWA (US6).
 
 ## [0.1.0-alpha.1] - 2026-12-02
 

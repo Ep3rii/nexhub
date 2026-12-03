@@ -250,14 +250,14 @@ reinício, idempotência, HTTPS)
 
 ### Tests for User Story 5 ⚠️
 
-- [ ] T098 [P] [US5] Testes de `/audit` (filtros, ordem decrescente, paginação, CSV com BOM e `;`, limite de 100 mil linhas, sem rotas de escrita) e da retenção de 365 dias (gatilho permite só a rotina) em `apps/server/src/modules/audit/audit.test.ts`
-- [ ] T099 [P] [US5] Teste de cobertura da auditoria: executa todas as ações administrativas das US1–US4 e confere um evento correto por ação (SC-008) em `apps/server/test/audit-coverage.test.ts`
+- [X] T098 [P] [US5] Testes de `/audit` (filtros, ordem decrescente, paginação, CSV com BOM e `;`, limite de 100 mil linhas, sem rotas de escrita) e da retenção de 365 dias (gatilho permite só a rotina) em `apps/server/src/modules/audit/audit.test.ts`
+- [X] T099 [P] [US5] Teste de cobertura da auditoria: executa todas as ações administrativas das US1–US4 e confere um evento correto por ação (SC-008) em `apps/server/test/audit-coverage.test.ts`
 
 ### Implementation for User Story 5
 
-- [ ] T100 [US5] Implementar as consultas filtradas e o export CSV em stream (data-model.md `audit_events.at`/`.user_id`/`.action`/`.resource`/`.outcome`) em `apps/server/src/modules/audit/repo.ts` e `apps/server/src/modules/audit/routes.ts`
-- [ ] T101 [US5] Implementar o job de retenção de 365 dias (FR-031) e acrescentar ao módulo `audit` (T029a) as rotas e o recurso `audit.events` (só `view`) em `apps/server/src/modules/audit/index.ts`
-- [ ] T102 [P] [US5] Criar a tela de auditoria (filtros por período, usuário, ação, recurso e resultado; tabela paginada; detalhes do resumo; exportar CSV) em `apps/web/src/admin/modules/audit/`
+- [X] T100 [US5] Implementar as consultas filtradas e o export CSV em stream (data-model.md `audit_events.at`/`.user_id`/`.action`/`.resource`/`.outcome`) em `apps/server/src/modules/audit/repo.ts` e `apps/server/src/modules/audit/routes.ts`
+- [X] T101 [US5] Implementar o job de retenção de 365 dias (FR-031) e acrescentar ao módulo `audit` (T029a) as rotas e o recurso `audit.events` (só `view`) em `apps/server/src/modules/audit/index.ts`
+- [X] T102 [P] [US5] Criar a tela de auditoria (filtros por período, usuário, ação, recurso e resultado; tabela paginada; detalhes do resumo; exportar CSV) em `apps/web/src/admin/modules/audit/`
 
 **Checkpoint**: todas as ações dos cenários anteriores aparecem na auditoria filtrada e exportada
 
