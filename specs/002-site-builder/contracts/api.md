@@ -32,6 +32,32 @@ manutenção. Aqui ficam só as rotas e regras novas.
   padrão `["panel"]`. Uma sessão `panel` vale nas duas superfícies. A
   opção entra no `module-contract.md` da 001 (gate 4 do plano), e a varredura de autorização
   chama cada rota também com uma sessão `site`.
+- **Token CSRF pré-sessão** (decisão do responsável de 2026-12-04; research R15a): os dois
+  logins (`POST /auth/login` da 001 e `POST /public/auth/login`) **exigem token CSRF**, além do
+  `Origin`. Desenho sem estado no servidor (double-submit assinado):
+  - `GET /auth/csrf` (painel, sob as faixas de IP) e `GET /public/auth/csrf` (site,
+    `ipRestricted: false`, sempre ativa), as duas `{ public: true }` e com a mesma função do
+    núcleo, respondem `200 { csrfToken }` e gravam o cookie `__Host-nexhub_precsrf` (em
+    requisição não segura, `nexhub_precsrf` sem `Secure`, como o cookie de sessão; HttpOnly,
+    SameSite=Strict, Path=/, Max-Age 7200) com o valor `issuedAt.nonce` (segundos desde a
+    época e 32 bytes aleatórios em base64url). Cada `GET` gera um par novo, sem reaproveitar o
+    anterior (o cliente busca o token logo antes de cada envio).
+  - `csrfToken = base64url(HMAC-SHA256(NEXHUB_SESSION_SECRET, "precsrf:" + issuedAt + "." + nonce))`.
+    Nada é gravado no banco.
+  - O login envia `X-CSRF-Token` com esse valor; o `routeGuard` recalcula o HMAC a partir do
+    cookie, compara em tempo constante e recusa `issuedAt` com mais de 7200 s ou no futuro (o
+    prazo vale no servidor, não só pelo Max-Age do navegador). Cookie ausente, cabeçalho ausente,
+    valor diferente ou par vencido → `403 forbidden/csrf`, auditado `auth.csrf` como `anônimo`,
+    antes do handler (não conta tentativa de senha nem ocupa a fila do scrypt).
+  - No sucesso, o cookie pré-sessão é apagado e o `csrfToken` da sessão assume; `logout` e
+    `password` continuam exigindo o token **da sessão**. Nas recusas `401`/`429` o cookie
+    fica, e o navegador busca um token novo antes de cada envio.
+  - Opção genérica de rota nova no contrato de módulo: `preSessionCsrf?: boolean`. A opção
+    `csrfTokenExempt` da 001 **sai** de `RouteOptions` (só o login a usava).
+  - **Formato único da recusa**: toda recusa de token CSRF, pré-sessão **ou da sessão** (rotas da
+    001 e desta fase), passa a responder `403 forbidden` com `reason: "csrf"`; hoje a do token da
+    sessão sai sem `reason`. Assim a ação `auth.csrf` tem uma só forma de resposta (T051, T001).
+    A recusa de `Origin` (`auth.origin`) continua sem `reason`.
 - **Cache**: `Cache-Control: no-store` continua em todo `/api/*`. As rotas públicas que dependem
   da sessão (`/public/pages/*`, `/public/chrome` e `/public/directory`) também enviam
   `Vary: Cookie`. Imagens e folhas de estilo geradas têm regra própria (seção "Arquivos públicos
@@ -69,6 +95,7 @@ manutenção. Aqui ficam só as rotas e regras novas.
   | `image_corrupt` | 400 `validation` | estrutura truncada ou inválida |
   | `image_in_use` | 409 `conflict` | excluir uma imagem com referências |
   | `login_required` | 401 `unauthenticated` | página publicada "somente com login" sem sessão válida (FR-037a) |
+  | `csrf` | 403 `forbidden` | qualquer recusa de token CSRF (`auth.csrf`): login (`/auth/login` ou `/public/auth/login`) sem `X-CSRF-Token`, sem o cookie pré-sessão, com token que não confere com ele ou com par de mais de 2 h; e demais requisições não-GET sem o token da sessão ou com token diferente ("Token CSRF pré-sessão") |
   | `site_login_disabled` | 404 `not_found` | `POST /public/auth/login` ou `/public/auth/password` enquanto o login do site está desligado (`loginAvailable = false`) |
   | `must_change_password` | 401 `unauthenticated` (rotas públicas) | conteúdo restrito com troca de senha pendente |
   | `category_in_use` | 409 `conflict` | excluir uma categoria com itens |
@@ -97,13 +124,14 @@ manutenção. Aqui ficam só as rotas e regras novas.
 ### Login no site público (FR-037b)
 
 Todas com `ipRestricted: false`. `login` e `password` respondem `404 not_found/site_login_disabled`
-enquanto `loginAvailable = false` (research R15). `logout` e `session` ficam **sempre** ativas:
+enquanto `loginAvailable = false` (research R15). `logout`, `session` e `csrf` ficam **sempre** ativas:
 quem entrou pelo site continua podendo sair mesmo depois que a última página restrita for
 despublicada.
 
 | Método | Rota | Corpo | Resposta / regras |
 |---|---|---|---|
-| POST | `/public/auth/login` | `{ username, password }` | `200 { displayName, csrfToken, mustChangePassword }` + cookie de sessão `channel = "site"`; `401 unauthenticated` genérico; `429 locked` com `retryAfterSeconds`. Mesmas regras da 001 (scrypt, hash fictício, tempo constante, `Origin` obrigatório, isento só do token CSRF). Bloqueio pela chave `s:<usuário>`, com os parâmetros de `security.params`. No máximo 10 logins do site na fila do scrypt; acima disso, `429 locked` com `retryAfterSeconds: 1`. **Contas com o perfil Administrador não entram pelo site** (P10 aprovada; spec FR-037b): a resposta é o mesmo `401` genérico de senha errada, com o mesmo tempo, e a tentativa conta falha na chave `s:`. A tela de login do site diz, sem condicionar ao usuário digitado, que administradores entram pelo painel. Substitui a sessão anterior do navegador. Auditoria `auth.login` com `{ canal: "site" }` (a recusa de Administrador grava `outcome: denied` com `{ canal: "site", motivo: "perfil_administrador" }`). |
+| POST | `/public/auth/login` | `{ username, password }` | `200 { displayName, csrfToken, mustChangePassword }` + cookie de sessão `channel = "site"`; `401 unauthenticated` genérico; `429 locked` com `retryAfterSeconds`. Mesmas regras da 001 (scrypt, hash fictício, tempo constante, `Origin` obrigatório) e **exige `X-CSRF-Token` pré-sessão** obtido em `GET /public/auth/csrf` (rota `preSessionCsrf: true`; sem ele, `403 forbidden/csrf` auditado `auth.csrf`; "Token CSRF pré-sessão"). No sucesso, apaga o cookie pré-sessão. Bloqueio pela chave `s:<usuário>`, com os parâmetros de `security.params`. No máximo 10 logins do site na fila do scrypt; acima disso, `429 locked` com `retryAfterSeconds: 1`. **Contas com o perfil Administrador não entram pelo site** (P10 aprovada; spec FR-037b): a resposta é o mesmo `401` genérico de senha errada, com o mesmo tempo, e a tentativa conta falha na chave `s:`. A tela de login do site diz, sem condicionar ao usuário digitado, que administradores entram pelo painel. Substitui a sessão anterior do navegador. Auditoria `auth.login` com `{ canal: "site" }` (a recusa de Administrador grava `outcome: denied` com `{ canal: "site", motivo: "perfil_administrador" }`). |
+| GET | `/public/auth/csrf` | — | `200 { csrfToken }` + cookie `__Host-nexhub_precsrf` ("Token CSRF pré-sessão"). `{ public: true }`, sempre ativa, sem auditoria. |
 | POST | `/public/auth/logout` | — | `204`; apaga a sessão (`sessionChannels: ["panel", "site"]`) e o cookie. Exige o token CSRF. Sempre ativa. Auditoria `auth.logout`. |
 | GET | `/public/auth/session` | — | `200 { authenticated: false }` ou `200 { authenticated: true, displayName, csrfToken, mustChangePassword }`. Nunca traz permissões, id ou perfil (Constituição I). Sempre ativa. |
 | POST | `/public/auth/password` | `{ currentPassword, newPassword }` | **Só a troca obrigatória**: aceita apenas sessão `site` com `mustChangePassword = true`. Rota `{ authenticated: true }`, `allowDuringPasswordChange`, `sessionChannels: ["site"]`: sessão `panel` recebe `401` (canal não aceito), e sessão `site` sem troca pendente recebe `403 forbidden`, auditado. A troca voluntária continua só em `/auth/password`, sob as faixas de IP. `204`; mesma política de senha da 001 (`400 validation/password_policy`); encerra as outras sessões `site` da conta e **mantém** as `panel`. Exige o token CSRF. A senha atual errada conta falha na chave `s:` e pode levar a `429 locked`. Auditoria `auth.password` com `{ canal: "site" }`. |
@@ -323,8 +351,11 @@ Leitura com `site.pages: create`; gestão com `site.layout: edit`.
 
 ## Mudanças em rotas da fase 001
 
-- `/auth/login`, `/auth/me`, `/auth/logout` e `/auth/password`: **inalteradas** e sob as faixas
-  de IP. Elas ficam no padrão `sessionChannels: ["panel"]`, então sessões `site` recebem `401`.
+- `/auth/me`, `/auth/logout` e `/auth/password`: **inalteradas** e sob as faixas de IP.
+  `POST /auth/login` passa a exigir o token CSRF pré-sessão (`preSessionCsrf: true` no lugar de
+  `csrfTokenExempt`), obtido na rota nova `GET /auth/csrf` (sob as faixas de IP); o resto do
+  login não muda ("Token CSRF pré-sessão"). Todas ficam no padrão `sessionChannels: ["panel"]`, então
+  sessões `site` recebem `401`.
   O login do painel continua criando sessões `channel = "panel"`.
 - `GET /audit/export.csv` passa a usar o `csvField` do núcleo (`core/http/csv.ts`), sem mudança
   de comportamento. O `csvLine(AuditEventDto)` continua em `modules/audit`.
