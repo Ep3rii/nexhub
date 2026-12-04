@@ -1,4 +1,5 @@
 import {
+  ACTION_LABELS,
   ACTIONS,
   type Action,
   type AreaDto,
@@ -22,13 +23,6 @@ import { Loading, PageHeader, type Problem, ProblemAlert, useLoad } from "../com
  * Tudo é salvo de uma vez (`PUT /roles/:id`); edição concorrente → aviso de conflito.
  */
 
-export const ACTION_LABEL: Record<Action, string> = {
-  view: "Ver",
-  create: "Criar",
-  edit: "Editar",
-  delete: "Excluir",
-  publish: "Publicar",
-};
 const SCOPE_LABEL: Record<Scope, string> = { none: "Nenhum", own: "Próprios", all: "Todos" };
 
 interface Cell {
@@ -206,7 +200,7 @@ function RoleEditor({
           Este é o seu perfil. Para mudar as suas próprias permissões, peça a um administrador.
         </Alert>
       ) : null}
-      {!role.isSystem && !ownRole && me && !me.isAdmin && editable ? (
+      {editable && me && !me.isAdmin ? (
         <p className="max-w-3xl text-slate-700">
           Você só pode conceder permissões que você também tem; reduzir o que o perfil já tinha é sempre
           permitido.
@@ -262,7 +256,7 @@ function RoleEditor({
                   </th>
                   {columns.map((a) => (
                     <th key={a} scope="col" className="px-2 py-2">
-                      {ACTION_LABEL[a]}
+                      {ACTION_LABELS[a]}
                     </th>
                   ))}
                 </tr>
@@ -288,7 +282,7 @@ function RoleEditor({
                       return (
                         <td key={a} className="px-2 py-2">
                           <select
-                            aria-label={`${r.label}: ${ACTION_LABEL[a]}`}
+                            aria-label={`${r.label}: ${ACTION_LABELS[a]}`}
                             disabled={!editable}
                             value={c.scope}
                             onChange={(e) => setCell(r.id, a, { ...c, scope: e.target.value as Scope })}
@@ -305,7 +299,7 @@ function RoleEditor({
                               type="button"
                               disabled={!editable}
                               onClick={() => setPicking({ resource: r, action: a })}
-                              aria-label={`Áreas de ${r.label}: ${ACTION_LABEL[a]} (${areaSummary(c)})`}
+                              aria-label={`Áreas de ${r.label}: ${ACTION_LABELS[a]} (${areaSummary(c)})`}
                               className="mt-1 block max-w-44 truncate text-left text-xs text-blue-800 underline disabled:text-slate-600 disabled:no-underline"
                             >
                               {areaSummary(c)}
@@ -332,7 +326,7 @@ function RoleEditor({
 
       {picking ? (
         <AreaPicker
-          title={`Áreas de ${picking.resource.label}: ${ACTION_LABEL[picking.action]}`}
+          title={`Áreas de ${picking.resource.label}: ${ACTION_LABELS[picking.action]}`}
           areas={areas}
           value={cell(picking.resource.id, picking.action)}
           onClose={() => setPicking(null)}

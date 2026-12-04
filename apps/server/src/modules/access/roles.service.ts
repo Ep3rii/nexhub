@@ -1,12 +1,5 @@
-import type {
-  Action,
-  Permission,
-  ResourceDto,
-  RoleCreate,
-  RoleDetail,
-  RolePut,
-  RoleSummary,
-} from "@mi/shared";
+import type { Permission, ResourceDto, RoleCreate, RoleDetail, RolePut, RoleSummary } from "@mi/shared";
+import { ACTION_LABELS } from "@mi/shared";
 import { AppError } from "../../core/http/errors.ts";
 import type { CoreContext } from "../../core/modules/types.ts";
 import { uncoveredGrants } from "./delegation.ts";
@@ -32,14 +25,6 @@ import type { Actor } from "./users.admin.ts";
 const NAME_TAKEN = "Já existe um perfil com esse nome.";
 const SYSTEM_ROLE = "O perfil Administrador não pode ser alterado nem excluído.";
 const OWN_ROLE = "Você não pode alterar o seu próprio perfil. Peça a um administrador.";
-
-const ACTION_LABEL: Record<Action, string> = {
-  view: "Ver",
-  create: "Criar",
-  edit: "Editar",
-  delete: "Excluir",
-  publish: "Publicar",
-};
 
 export function createRolesService(ctx: Pick<CoreContext, "clock" | "resources">, repo: AccessRepo) {
   const now = () => ctx.clock().toISOString();
@@ -160,7 +145,7 @@ export function createRolesService(ctx: Pick<CoreContext, "clock" | "resources">
         const wider = uncoveredGrants(actor.grants, before.permissions, rows);
         if (wider.length > 0) {
           const labels = wider.map(
-            (c) => `${ctx.resources.get(c.resource)?.label ?? c.resource}: ${ACTION_LABEL[c.action]}`,
+            (c) => `${ctx.resources.get(c.resource)?.label ?? c.resource}: ${ACTION_LABELS[c.action]}`,
           );
           throw new AppError("forbidden", {
             message: `Você só pode conceder permissões que você também tem. Fora do seu alcance: ${labels.join("; ")}.`,

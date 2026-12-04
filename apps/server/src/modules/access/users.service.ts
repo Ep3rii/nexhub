@@ -1,5 +1,4 @@
-import { usernameSchema } from "@mi/shared";
-import { z } from "zod";
+import { displayNameSchema, emailSchema, usernameSchema } from "@mi/shared";
 import { hashPassword } from "../../core/crypto/password.ts";
 import { validatePassword } from "../../core/crypto/password-policy.ts";
 import { temporaryPassword } from "../../core/crypto/tokens.ts";
@@ -7,9 +6,6 @@ import { AppError } from "../../core/http/errors.ts";
 import type { AuthUser, CoreContext } from "../../core/modules/types.ts";
 import type { AccessService, CreateUserInput, SettingsService } from "../service-contracts.ts";
 import type { AccessRepo } from "./repo.ts";
-
-const displayNameSchema = z.string().trim().min(1).max(120);
-const emailSchema = z.email().max(254).nullable().optional();
 
 export interface UsersServiceOptions {
   /** Injetável nos testes para não pagar o scrypt de produção. */
@@ -53,10 +49,11 @@ export function createUsersService(
     async createUser(input: CreateUserInput) {
       const username = usernameSchema.safeParse(input.username);
       const displayName = displayNameSchema.safeParse(input.displayName);
+      // mesmos esquemas da API (e-mail vazio vira null), para o bootstrap e as rotas validarem igual
       const email = emailSchema.safeParse(input.email ?? null);
       const fields: Record<string, string> = {};
       if (!username.success) fields.username = username.error.issues[0]?.message ?? "Usuário inválido";
-      if (!displayName.success) fields.displayName = "Informe um nome de 1 a 120 caracteres.";
+      if (!displayName.success) fields.displayName = displayName.error.issues[0]?.message ?? "Nome inválido";
       if (!email.success) fields.email = "E-mail inválido.";
       if (!repo.roleById(input.roleId)) fields.roleId = "Perfil inexistente.";
       if (Object.keys(fields).length > 0 || !username.success || !displayName.success || !email.success) {

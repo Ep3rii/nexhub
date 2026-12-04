@@ -79,14 +79,15 @@ export function createUserAdmin(
     if (touchesAdmin && !actor.isAdmin) throw new AppError("forbidden", { message: ADMIN_ONLY });
   }
 
-  /** FR-027: chamado dentro da transação, antes de gravar. */
+  /** As permissões do perfil cabem inteiras nas de quem age? */
+  const coversRole = (actor: Actor, roleId: number) =>
+    uncoveredGrants(actor.grants, [], repo.grantsForRole(roleId)).length === 0;
+
   /** Delegação: quem não é administrador não troca o próprio perfil nem atribui perfil mais amplo que o seu. */
   function guardDelegation(actor: Actor, roleId: number, targetId: number | null) {
     if (actor.isAdmin) return;
     if (targetId === actor.id) throw new AppError("forbidden", { message: OWN_ROLE });
-    if (uncoveredGrants(actor.grants, [], repo.grantsForRole(roleId)).length > 0) {
-      throw new AppError("forbidden", { message: WIDER_ROLE });
-    }
+    if (!coversRole(actor, roleId)) throw new AppError("forbidden", { message: WIDER_ROLE });
   }
 
   /**
@@ -96,11 +97,10 @@ export function createUserAdmin(
    */
   function guardTargetCovered(actor: Actor, u: UserWithRoleRow) {
     if (actor.isAdmin || u.id === actor.id) return;
-    if (uncoveredGrants(actor.grants, [], repo.grantsForRole(u.role_id)).length > 0) {
-      throw new AppError("forbidden", { message: WIDER_TARGET });
-    }
+    if (!coversRole(actor, u.role_id)) throw new AppError("forbidden", { message: WIDER_TARGET });
   }
 
+  /** FR-027: chamado dentro da transação, antes de gravar. */
   function guardLastAdmin(u: UserWithRoleRow, staysActiveAdmin: boolean) {
     const isActiveAdmin = u.role_is_system === 1 && u.status === "active";
     if (isActiveAdmin && !staysActiveAdmin && repo.countActiveAdmins() <= 1) {

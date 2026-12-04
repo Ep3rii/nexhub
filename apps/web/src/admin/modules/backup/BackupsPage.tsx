@@ -1,4 +1,5 @@
 import {
+  BACKUP_PASSWORD_MIN_LENGTH,
   type BackupKind,
   type BackupListResponse,
   type BackupRun,
@@ -515,7 +516,10 @@ function BackupPasswordForm() {
     e.preventDefault();
     const problems: Record<string, string> = {};
     if (!current) problems.currentPassword = "Informe a senha de backup atual.";
-    if (next.length < 12) problems.newPassword = "Use no mínimo 12 caracteres.";
+    // mesma contagem do servidor: caracteres, não unidades UTF-16
+    if ([...next].length < BACKUP_PASSWORD_MIN_LENGTH) {
+      problems.newPassword = `Use no mínimo ${BACKUP_PASSWORD_MIN_LENGTH} caracteres.`;
+    }
     if (next !== confirm) problems.confirmPassword = "A confirmação não confere com a senha nova.";
     if (Object.keys(problems).length) {
       setFields(problems);
@@ -577,7 +581,7 @@ function BackupPasswordForm() {
         <PasswordField
           id="backup-new"
           label="Senha nova"
-          hint="No mínimo 12 caracteres; uma frase longa é mais fácil de lembrar."
+          hint={`No mínimo ${BACKUP_PASSWORD_MIN_LENGTH} caracteres; uma frase longa é mais fácil de lembrar.`}
           autoComplete="new-password"
           value={next}
           error={fields?.newPassword}

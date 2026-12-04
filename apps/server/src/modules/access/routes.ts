@@ -8,6 +8,7 @@ import {
   userPatchSchema,
 } from "@mi/shared";
 import type { Context } from "hono";
+import { auditDiff as diff } from "../../core/audit-diff.ts";
 import { idParam, readJson, requireSession } from "../../core/http/app.ts";
 import type { AppEnv, CoreContext, Router } from "../../core/modules/types.ts";
 import type { AreasService } from "./areas.service.ts";
@@ -28,17 +29,6 @@ export interface AccessRouteServices {
 }
 
 type C = Context<AppEnv>;
-
-/** Campos que mudaram, no formato `{ campo: { de, para } }` da auditoria. */
-function diff(before: Record<string, unknown>, after: Record<string, unknown>, keys: string[]) {
-  const out: Record<string, { de: unknown; para: unknown }> = {};
-  for (const k of keys) {
-    const de = before[k] ?? null;
-    const para = after[k] ?? null;
-    if (JSON.stringify(de) !== JSON.stringify(para)) out[k] = { de, para };
-  }
-  return out;
-}
 
 export function accessRoutes(r: Router, ctx: CoreContext, s: AccessRouteServices): void {
   const session = requireSession;
@@ -184,7 +174,7 @@ export function accessRoutes(r: Router, ctx: CoreContext, s: AccessRouteServices
         );
       const b = cells(before);
       const a = cells(after);
-      const matrix = diff(b, a, [...new Set([...Object.keys(b), ...Object.keys(a)])]);
+      const matrix = diff(b, a);
       audit(c, "access.role.update", "access.roles", id, {
         perfil: after.name,
         ...diff(

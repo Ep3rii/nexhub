@@ -51,9 +51,9 @@ console.log(`   ${writeLicenses(root, join(root, "dist", "LICENSES"))} component
 console.log("4/4 zip…");
 const include = [
   join(root, "setup.mjs"),
-  ...[...files(join(root, "dist"))],
-  ...[...files(join(root, "scripts", "setup"))],
-  ...[...files(join(root, "deploy"))],
+  ...files(join(root, "dist")),
+  ...files(join(root, "scripts", "setup")),
+  ...files(join(root, "deploy")),
 ];
 for (const extra of ["README.md", "LICENSE"])
   if (existsSync(join(root, extra))) include.push(join(root, extra));

@@ -1,5 +1,6 @@
 import type { ServerModule } from "../../core/modules/types.ts";
 import { m001 } from "./migrations/001.ts";
+import { m002 } from "./migrations/002.ts";
 import { createAuditRepo } from "./repo.ts";
 import { auditOnRestore } from "./restore-hook.ts";
 import { auditJobs } from "./retention.ts";
@@ -12,7 +13,7 @@ import { createAuditSink } from "./service.ts";
  */
 export const auditModule: ServerModule = {
   name: "audit",
-  migrations: [m001],
+  migrations: [m001, m002],
   resources: [
     {
       id: "audit.events",

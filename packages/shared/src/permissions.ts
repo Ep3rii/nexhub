@@ -2,6 +2,15 @@ import { z } from "zod";
 
 /** Ações possíveis sobre um recurso (data-model `access_role_permissions.action`). */
 export const ACTIONS = ["view", "create", "edit", "delete", "publish"] as const;
+
+/** Nome de cada ação na interface e nas mensagens (pt-BR). */
+export const ACTION_LABELS: Record<Action, string> = {
+  view: "Ver",
+  create: "Criar",
+  edit: "Editar",
+  delete: "Excluir",
+  publish: "Publicar",
+};
 export const actionSchema = z.enum(ACTIONS);
 export type Action = z.infer<typeof actionSchema>;
 

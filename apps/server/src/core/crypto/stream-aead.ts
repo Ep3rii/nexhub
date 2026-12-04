@@ -56,11 +56,65 @@ function nonce(prefix: Buffer, counter: number, last: boolean): Buffer {
   return n;
 }
 
+/**
+ * Fila de bytes: junta os pedaços recebidos e só copia na hora de tirar um bloco inteiro (cada
+ * byte é copiado uma vez, em vez de refazer o buffer a cada pedaço de 64 KiB).
+ */
+class ByteQueue {
+  #chunks: Buffer[] = [];
+  length = 0;
+
+  push(chunk: Buffer): void {
+    if (chunk.length === 0) return;
+    this.#chunks.push(chunk);
+    this.length += chunk.length;
+  }
+
+  /** u32 big-endian no início da fila (exige `length >= 4`). */
+  peekUInt32(): number {
+    const first = this.#chunks[0] as Buffer;
+    return first.length >= 4 ? first.readUInt32BE(0) : this.take(4, true).readUInt32BE(0);
+  }
+
+  /** Tira (ou só lê, com `peek`) os primeiros `n` bytes. */
+  take(n: number, peek = false): Buffer {
+    const first = this.#chunks[0] as Buffer;
+    let out: Buffer;
+    if (first.length >= n) {
+      out = first.subarray(0, n);
+    } else {
+      out = Buffer.allocUnsafe(n);
+      let off = 0;
+      for (const c of this.#chunks) {
+        const part = c.subarray(0, Math.min(c.length, n - off));
+        part.copy(out, off);
+        off += part.length;
+        if (off === n) break;
+      }
+    }
+    if (!peek) this.#drop(n);
+    return out;
+  }
+
+  #drop(n: number): void {
+    this.length -= n;
+    while (n > 0) {
+      const c = this.#chunks[0] as Buffer;
+      if (c.length <= n) {
+        this.#chunks.shift();
+        n -= c.length;
+      } else {
+        this.#chunks[0] = c.subarray(n);
+        n = 0;
+      }
+    }
+  }
+}
+
 /** Cifra o texto em claro recebido em blocos STREAM. */
 export function createEncryptStream(keys: StreamKeys): Transform {
   const size = check(keys);
-  let pending: Buffer[] = [];
-  let pendingLength = 0;
+  const pending = new ByteQueue();
   /** Bloco completo retido até saber se é o último. */
   let held: Buffer | null = null;
   let counter = 0;
@@ -80,16 +134,11 @@ export function createEncryptStream(keys: StreamKeys): Transform {
     transform(chunk: Buffer, _enc, cb: TransformCallback) {
       try {
         pending.push(chunk);
-        pendingLength += chunk.length;
-        while (pendingLength >= size) {
-          const all = Buffer.concat(pending);
-          const block = all.subarray(0, size);
-          const rest = all.subarray(size);
-          pending = rest.length > 0 ? [rest] : [];
-          pendingLength = rest.length;
+        while (pending.length >= size) {
+          const block = pending.take(size);
           // há mais dados depois do bloco retido: ele não é o último
           if (held) this.push(seal(held, false));
-          held = Buffer.from(block);
+          held = block;
         }
         cb();
       } catch (err) {
@@ -98,7 +147,7 @@ export function createEncryptStream(keys: StreamKeys): Transform {
     },
     flush(cb: TransformCallback) {
       try {
-        const tail = Buffer.concat(pending);
+        const tail = pending.length > 0 ? pending.take(pending.length) : Buffer.alloc(0);
         if (held && tail.length > 0) {
           this.push(seal(held, false));
           this.push(seal(tail, true));
@@ -122,7 +171,7 @@ export function createEncryptStream(keys: StreamKeys): Transform {
  */
 export function createDecryptStream(keys: StreamKeys): Transform {
   const size = check(keys);
-  let buf: Buffer = Buffer.alloc(0);
+  const queue = new ByteQueue();
   /** Registro completo retido até saber se é o último. */
   let held: { ct: Buffer; tag: Buffer } | null = null;
   let counter = 0;
@@ -144,18 +193,16 @@ export function createDecryptStream(keys: StreamKeys): Transform {
   return new Transform({
     transform(chunk: Buffer, _enc, cb: TransformCallback) {
       try {
-        buf = buf.length === 0 ? chunk : Buffer.concat([buf, chunk]);
-        for (;;) {
-          if (buf.length < 4) break;
-          const len = buf.readUInt32BE(0);
+        queue.push(chunk);
+        while (queue.length >= 4) {
+          const len = queue.peekUInt32();
           if (len > size) throw new StreamAuthError("Bloco maior que o permitido");
           const total = 4 + len + TAG_LENGTH;
-          if (buf.length < total) break;
-          const rec = { ct: buf.subarray(4, 4 + len), tag: buf.subarray(4 + len, total) };
-          buf = buf.subarray(total);
+          if (queue.length < total) break;
+          const rec = queue.take(total);
           // chegou outro registro: o retido não é o último
           if (held) this.push(open(held, false));
-          held = { ct: Buffer.from(rec.ct), tag: Buffer.from(rec.tag) };
+          held = { ct: rec.subarray(4, 4 + len), tag: rec.subarray(4 + len, total) };
         }
         cb();
       } catch (err) {
@@ -164,7 +211,7 @@ export function createDecryptStream(keys: StreamKeys): Transform {
     },
     flush(cb: TransformCallback) {
       try {
-        if (buf.length > 0) throw new StreamAuthError("Bloco incompleto no fim do arquivo");
+        if (queue.length > 0) throw new StreamAuthError("Bloco incompleto no fim do arquivo");
         if (!held) throw new StreamAuthError("Arquivo sem blocos");
         this.push(open(held, true));
         cb();

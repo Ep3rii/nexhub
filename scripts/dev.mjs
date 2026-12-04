@@ -8,12 +8,12 @@ import { randomBytes } from "node:crypto";
 import { existsSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { newSecret } from "./setup/env-file.mjs";
 import { bootstrap } from "./setup/server-call.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const envFile = join(root, ".env.development");
 const serverSource = join(root, "apps", "server", "src", "main.ts");
-const secret = () => randomBytes(32).toString("base64url");
 // senha aleatória legível, longe das listas de senhas comuns
 const password = () => `dev-${randomBytes(9).toString("base64url")}`;
 
@@ -27,8 +27,8 @@ if (!existsSync(envFile)) {
       "MI_PORT=8020",
       "MI_DATA_DIR=./.data",
       "MI_PUBLIC_ORIGIN=http://localhost:5173",
-      `MI_SESSION_SECRET=${secret()}`,
-      `MI_BACKUP_SIGNING_SEED=${secret()}`,
+      `MI_SESSION_SECRET=${newSecret()}`,
+      `MI_BACKUP_SIGNING_SEED=${newSecret()}`,
       "MI_LOG_LEVEL=debug",
       "",
     ].join("\n"),
