@@ -10,6 +10,7 @@ arquivo tem **um tipo só**: `kind=departments` ou `kind=systems`.
 | Item | Regra |
 |---|---|
 | Codificação | UTF-8. A exportação grava BOM (`EF BB BF`) para o Excel reconhecer. A importação aceita com ou sem BOM. Bytes inválidos em UTF-8 recusam o arquivo inteiro (`TextDecoder` com `fatal: true`) com a mensagem "Salve a planilha como 'CSV UTF-8 (delimitado por vírgulas)'". |
+| Bytes iniciais | Conferidos antes de ler (Constituição I, uploads pelos bytes iniciais): o arquivo MUST ser texto. BOM UTF-8 opcional; depois dele, os primeiros 8 KiB e o arquivo inteiro não podem ter o byte NUL nem caracteres de controle fora de TAB, CR e LF; assinaturas binárias conhecidas no início (`PK\x03\x04` de xlsx/zip, `%PDF`, `MZ`, `\xD0\xCF\x11\xE0` do xls antigo, `\x89PNG`, `\xFF\xD8\xFF`) recusam o arquivo inteiro (`422 unprocessable/csv_invalid`) com a mensagem "O arquivo não é um CSV de texto. Salve a planilha como 'CSV UTF-8 (delimitado por vírgulas)'." |
 | Separador | `;`. Um cabeçalho sem `;` e com `,` recusa o arquivo com uma mensagem que explica o separador. |
 | Aspas | RFC 4180: um campo com `;`, `"` ou quebra de linha vai entre aspas, e `"` dentro dele vira `""`. |
 | Quebra de linha | A exportação usa CRLF. A importação aceita CRLF e LF. Quebra de linha dentro de um campo entre aspas é lida, mas recusa a linha: nenhum campo do diretório aceita várias linhas. |
@@ -127,11 +128,11 @@ importação nunca a altera.
   O cabeçalho `X-Total-Rows` traz a quantidade de linhas.
 - Auditoria `directory.export` com `{ tipo, linhas }`.
 
-## Modelo para download
+## Planilha de exemplo para download
 
 `GET /directory/template.csv?kind=` devolve o cabeçalho completo e uma linha de exemplo
 fictícia:
 - departamentos: `ADM;Administração;;Áreas-meio;(61) 3333-0000;1234;adm@exemplo.org;Bloco A, sala 1;8h às 18h;;10;sim`;
 - sistemas: `Protocolo;https://protocolo.exemplo.org;Atendimento;Abertura e consulta de processos;ADM;interno;10;sim`.
 
-O modelo também tem BOM. Baixá-lo não gera evento de auditoria.
+A planilha de exemplo também tem BOM (o termo "modelo" fica reservado ao modelo de página). Baixá-lo não gera evento de auditoria.

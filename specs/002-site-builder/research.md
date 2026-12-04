@@ -269,7 +269,7 @@ substituídas pela D1. As pendências novas, P16 a P20, estão no fim do documen
   (React 68,8 + renderizador 0,17 + CSS 0,59), com 0 ocorrências de dnd-kit; editor = +39,7 KB
   gzip com dnd-kit e o editor do protótipo. O ProseMirror soma cerca de 66 KB gzip (medido com
   esbuild, minificado) só no chunk do construtor. O casco atual do Nexhub tem cerca de 78 KB
-  gzip (JS mais CSS), ou 126 KB com a fonte Inter. A meta da SC-005 é 500 KB na primeira visita.
+  gzip (JS mais CSS), ou 126 KB com a fonte Inter. A meta da SC-005 é 500 KiB na primeira visita.
 - **Verificação do bundle** (`apps/web/test/bundle.test.ts`):
   - (a) `publicReachable(bundle)` calcula o fecho de `imports` mais os `dynamicImports` que não
     levam a chunks com `/src/admin/`. Nenhum módulo do fecho pode casar
@@ -285,7 +285,7 @@ substituídas pela D1. As pendências novas, P16 a P20, estão no fim do documen
   - (b2) **primeira visita** (SC-005), medida no e2e `site.spec.ts` e não só à mão: soma dos
     bytes transferidos ao abrir `#/` com cache limpo (HTML, JS, CSS, fontes, JSON de
     `/public/chrome`, `/public/site` e da página inicial, e as folhas `/site-css/*`), sem as
-    imagens de conteúdo, ≤ **500 KB**;
+    imagens de conteúdo, ≤ **500 KiB**;
   - (c) **orçamento do construtor**: os chunks do construtor somados ≤ **250 KB** gzip
     (estimativa: dnd-kit e editor ≈ 40 + ProseMirror ≈ 66 + código do editor ≈ 60–80).
 - **Alternativas**: classes utilitárias fixas para tudo (não cobrem a cor livre da D2); estilo
@@ -642,10 +642,10 @@ substituídas pela D1. As pendências novas, P16 a P20, estão no fim do documen
     `version` (`version_mismatch`), depois o documento.
   - **Menu, cabeçalho, rodapé e tema** seguem o mesmo modelo, sem revisão nem dono.
   - **Salvamento automático no servidor** (P14 aprovada com alteração, FR-017a): ver R25. O
-    editor também guarda uma cópia do rascunho não salvo no `sessionStorage` do painel, com a
-    chave do documento e o `version` de base, para sobreviver à manutenção da restauração
-    (caso-limite) e a um conflito. O site público nunca grava conteúdo de página no navegador
-    (R16).
+    editor também guarda uma cópia do rascunho não salvo no `localStorage` do painel, com a
+    chave do documento, da pessoa e o `version` de base, para sobreviver ao fechamento da aba, à
+    manutenção da restauração (caso-limite) e a um conflito (R25). O site público nunca grava
+    conteúdo de página no navegador (R16).
   - **Página inicial**: exatamente uma, garantida por um índice único parcial. Excluir ou
     despublicar a página inicial é recusado (`409 conflict/is_home`). Trocar a página inicial
     acontece numa transação e exige que a página-alvo esteja publicada e não seja "somente com
@@ -744,7 +744,10 @@ substituídas pela D1. As pendências novas, P16 a P20, estão no fim do documen
   - Imagens e folhas de estilo de páginas restritas saem com `no-store` e `Vary: Cookie` (R4,
     R12), então não ficam no cache HTTP.
   - Conteúdo de página **nunca** vai para `localStorage`, `sessionStorage` nem Cache Storage no
-    site público. Só o nome do site continua guardado (`nexhub.site.name`, FR-041).
+    site público. Só o nome do site continua guardado (`nexhub.site.name`, FR-041). A regra vale
+    para o casco público: o **painel** (`#/admin`, sessão `panel`) guarda a cópia local do
+    rascunho em edição no `localStorage` (R25), apagada ao salvar e ao sair da conta; o casco
+    público nunca lê essas chaves.
   - **Ao sair**, ou ao receber `401` em conteúdo restrito: o estado em memória é limpo (e o
     `<link>` da folha da página restrita é removido); as outras abas são avisadas por
     `BroadcastChannel("nexhub-sessao")`; a sessão é relida em `visibilitychange` e em `pageshow`
@@ -773,6 +776,10 @@ substituídas pela D1. As pendências novas, P16 a P20, estão no fim do documen
     `aria-live` ("12 resultados").
   - **Carregamento**: o bloco e os dados são carregados sob demanda, quando o bloco entra na
     tela.
+- **Escopo da medida** (FR-028): o limite de 500 ms vale para a função pura de busca
+  (`packages/shared/src/site/directory-search.ts`: normalização e filtragem dos itens já
+  recebidos), medida em Node no CI com 2.000 itens; a renderização da lista e o anúncio
+  `aria-live` ficam fora da medida (o teste do bloco só confere que a lista muda a cada tecla).
 - **Justificativa (medida)**: 2.000 itens levam 0,088 ms por tecla (SC-004 pede < 500 ms). A
   resposta com 2.000 itens sintéticos tem 18 KB com gzip (medido); com dados reais, a
   **estimativa** é de 60 a 100 KB gzip.
@@ -895,8 +902,8 @@ substituídas pela D1. As pendências novas, P16 a P20, estão no fim do documen
     comandos da Estrutura; **soltar numa coluna vazia** (regressão do protótipo); **anúncio final
     com posição e coluna** (regressão do protótipo); salvamento automático e conflito entre duas
     abas; contraste bloqueado na interface e na API; tema publicado mudando duas páginas; seção
-    salva reutilizada; página por modelo; ocultar no celular nas três larguras; soma da
-    primeira visita ≤ 500 KB (R4).
+    salva reutilizada; página por modelo; ocultar no celular nas três larguras, ocultar no tablet (conferido em 800 px) e recusa de ocultar nos três tamanhos; soma da
+    primeira visita ≤ 500 KiB (R4).
   - **Navegadores no CI**: todos os e2e e o axe rodam no Chromium. O Firefox entra num segundo
     projeto do Playwright (`apps/server/test/e2e/env.ts`, `testMatch` só com `editor-csp`,
     `editor-keyboard` e `editor-dnd`), onde estão os riscos que dependem do navegador (CSP,
@@ -1006,8 +1013,9 @@ substituídas pela D1. As pendências novas, P16 a P20, estão no fim do documen
     largura "contida" ou "total", espaçamento entre colunas; `Grid` com 1 a 4 colunas por
     tamanho de tela.
   - **Por tamanho de tela** (FR-010b): `responsive.hide` com `mobile`, `tablet` e `desktop`;
-    `Section` com `stackOn` (`mobile`, `tablet` ou `never`) e `mobileOrder` (ordem das colunas
-    quando empilhadas). Larguras de contêiner: celular < 640 px, tablet 640–1023 px, computador
+    `Section` com `stackOn` (`mobile`, `tablet` ou `never`; `never` só em layouts de até 2
+    colunas, senão `content_invalid`, para que nada exija rolagem horizontal em 360 px) e
+    `mobileOrder` (ordem das colunas quando empilhadas). Larguras de contêiner: celular < 640 px, tablet 640–1023 px, computador
     ≥ 1024 px. Valores de estilo por tamanho de tela (ex.: espaçamento diferente no celular) ficam
     fora da v1.
   - **Fora da v1** (Assumptions da spec): posicionamento livre, redimensionar colunas arrastando,
@@ -1102,16 +1110,38 @@ substituídas pela D1. As pendências novas, P16 a P20, estão no fim do documen
     quando há alterações não salvas, salva a cada **30 s** de edição; também salva ao sair do
     editor (troca de rota no painel, `visibilitychange` para `hidden`, `pagehide`). Na saída por
     fechamento da aba, usa `fetch` com `keepalive` (que aceita o cabeçalho CSRF) quando o corpo
-    tem até 60 KiB; acima disso, o navegador não garante o envio, então vale a cópia no
-    `sessionStorage` e o aviso `beforeunload` de alterações não salvas. Não salva enquanto um
-    salvamento anterior está em andamento, e nunca publica.
+    tem até 60 KiB; acima disso, o navegador não garante o envio, então vale a cópia local
+    (abaixo), que sobrevive ao fechamento da aba, e o aviso `beforeunload` de alterações não
+    salvas. Não salva enquanto um salvamento anterior está em andamento, e nunca publica.
+  - **Cópia local das alterações não salvas** (`autosave/draft-storage.ts`, FR-017a, decisão da
+    análise 2): fica no **`localStorage`** do painel, com a chave
+    `nexhub.draft.<userId>.<kind>.<id|key>` (documento e pessoa) e o valor `{ version, savedAt,
+    doc }` (`version` = versão de base no servidor). É gravada a cada mudança do modelo, com
+    espera de 1 s, e de forma síncrona em `pagehide` e `beforeunload`. É apagada quando o
+    servidor confirma um salvamento cujo conteúdo é igual ao da cópia, quando a pessoa descarta a
+    recuperação, ao sair da conta (o `logout` do painel apaga todas as chaves `nexhub.draft.*`) e
+    ao entrar com outra conta no mesmo navegador (apaga as chaves de outro `userId`). Cópias com
+    mais de 7 dias são descartadas ao abrir o editor. Ao reabrir o documento, se há cópia mais
+    nova que o rascunho do servidor, o editor oferece "Recuperar alterações não salvas". Se a
+    cota acabar (`QuotaExceededError`), o editor avisa que a cópia local não pôde ser guardada e
+    mantém o aviso `beforeunload`.
+    - **Por que `localStorage`, e não IndexedDB**: a gravação é síncrona, então termina dentro de
+      `pagehide`/`beforeunload`, quando a aba está fechando; o IndexedDB é assíncrono e a
+      transação pode não terminar antes de a aba fechar. O documento tem no máximo 1 MiB de JSON,
+      dentro da cota de cerca de 5 MiB por origem; o painel guarda só os documentos com
+      alterações não salvas. O `sessionStorage` (desenho anterior) é apagado ao fechar a aba e
+      não cumpria a FR-017a.
+    - **Privacidade**: só o painel (sessão `panel`, sob as faixas de IP) grava essas chaves; o
+      casco público não as lê (R16). A limpeza no `logout` e na troca de conta protege máquinas
+      compartilhadas; quem fecha o navegador sem sair deixa a cópia até a próxima entrada nesse
+      navegador, o mesmo risco do rascunho aberto na tela.
   - **No servidor**: `PUT …/draft` com `{ …, version, autosave: true }`, mesma validação da
     gravação manual (R5, inclusive contraste) e mesmo controle de versão. Campos obrigatórios
     vazios viram aviso `incomplete`, nunca recusa.
   - **Conflito**: `409 version_mismatch` num salvamento automático **para** o salvamento
     automático e mostra o aviso "Outra pessoa (ou outra aba) salvou esta página. Recarregue para
     ver a versão atual; suas alterações ficam guardadas neste navegador." com a ação
-    "Recarregar". A cópia das alterações fica no `sessionStorage` e, ao reabrir o documento, o
+    "Recarregar". A cópia das alterações fica no `localStorage` e, ao reabrir o documento, o
     editor oferece "Recuperar alterações não salvas": a cópia local substitui o rascunho no
     editor, com o aviso de que vai sobrescrever o que a outra pessoa salvou, e só é gravada
     quando a pessoa confirma. Não há mesclagem automática.
@@ -1121,7 +1151,7 @@ substituídas pela D1. As pendências novas, P16 a P20, estão no fim do documen
     envia `themeVersionId`. Se o tema publicado mudou, a resposta (de sucesso ou o `400
     contrast_insufficient`) traz o `theme` atual. O `useAutosave` então: troca o tema do editor
     e recalcula o contraste de todos os nós; num `400` de contraste, **pausa** os salvamentos
-    automáticos (não repete a cada 30 s), mantém a cópia no `sessionStorage`, marca os nós em
+    automáticos (não repete a cada 30 s), mantém a cópia no `localStorage`, marca os nós em
     falha na Estrutura e no canvas ("Contraste insuficiente com o tema atual") e mostra o aviso
     "O tema do site mudou e N blocos ficaram com contraste insuficiente. Ajuste-os para voltar a
     salvar." com a ação "Ir para o primeiro". Os salvamentos voltam sozinhos quando a
@@ -1160,7 +1190,8 @@ substituídas pela D1. As pendências novas, P16 a P20, estão no fim do documen
     apaga as encerradas há mais de 180 dias (o evento de auditoria continua).
 - **Justificativa**: gravar o evento no início da sessão o torna imediato e à prova de queda do
   servidor, sem reescrever eventos de auditoria (que são imutáveis na 001). O limite de 60 KiB do
-  `keepalive` é do navegador; a cópia local cobre o resto.
+  `keepalive` é do navegador; a cópia local no `localStorage` cobre o resto, inclusive depois de
+  fechar a aba.
 - **Alternativas**: evento no encerramento da sessão (perde o evento se o servidor cair e atrasa
   a trilha); um evento por salvamento automático (fere a FR-035 emendada); `sendBeacon` (não
   envia o cabeçalho CSRF); identificador de sessão vindo do navegador (o servidor deve decidir o
@@ -1238,7 +1269,7 @@ substituídas pela D1. As pendências novas, P16 a P20, estão no fim do documen
 | ProseMirror direto ainda não medido sob a CSP real | violação inesperada | `prosemirror-view` só usa CSSOM (lido no código); e2e `editor-csp` como primeira tarefa; TipTap como alternativa |
 | Consultas de contêiner (`@container`) | navegador antigo sem suporte | navegadores evergreen são o alvo da 001 (Chrome 105+, Firefox 110+, Safari 16+) |
 | Troca de tema recusada por contraste em muitos documentos | atrito para quem cuida do tema | "Verificar contraste" antes de publicar, com a lista de onde corrigir |
-| `keepalive` com teto de 64 KiB no navegador (usado só até 60 KiB, R25) | perder o último salvamento ao fechar a aba com documento grande | cópia no `sessionStorage`, aviso `beforeunload` e "Recuperar alterações não salvas" (FR-017a) |
+| `keepalive` com teto de 64 KiB no navegador (usado só até 60 KiB, R25) | perder o último salvamento ao fechar a aba com documento grande | cópia no `localStorage` (sobrevive ao fechamento da aba), aviso `beforeunload` e "Recuperar alterações não salvas" (FR-017a) |
 | Canvas com 200 nós e 4 níveis | lentidão ao arrastar | memorização por identidade; meta de desempenho no plano; medição no e2e |
 
 ## Pendências do responsável
@@ -1256,7 +1287,7 @@ substituídas pela D1. As pendências novas, P16 a P20, estão no fim do documen
 | P13 | Visibilidade dos campos só pelo Administrador; sigla e nome únicos; categoria desconhecida do CSV criada automaticamente | **Aprovado (2026-12-04)** (R14, R17, R18) |
 | P14 | Salvamento automático | **Aprovado com alteração (2026-12-04)**: no servidor, a cada 30 s de edição com alterações e ao sair, um evento de auditoria por sessão de edição, com controle de versão (FR-017a, R25) |
 | P15 | Um evento de auditoria por importação CSV | **Aprovado (2026-12-04)**; FR-035 e SC-008 emendadas (R18) |
-| **P16** (**aprovado 2026-12-04**) | **Emenda PATCH 1.0.3 → 1.0.4 da constituição**: no Princípio IV, "construtor visual (Puck)" passa a "construtor visual próprio do painel"; em Restrições Técnicas, "Construtor visual: Puck (licença MIT)" passa a "Construtor visual: editor próprio (React) sobre `@dnd-kit` (licença MIT), com versões exatas". Nenhum princípio muda de sentido | **Aprovado (2026-12-04).** Recomendação aceita: aprovar como PATCH. A Governança exige proposta escrita e aprovação; sem ela, a constituição continua citando uma ferramenta que a D1 descartou (plan.md, gate 1) |
+| **P16** (**aprovado 2026-12-04**) | **Emenda 1.0.3 → 1.1.0 da constituição** (publicada como PATCH 1.0.4 e reclassificada como MINOR na 2ª análise): no Princípio IV, "construtor visual (Puck)" passa a "construtor visual próprio do painel"; em Restrições Técnicas, "Construtor visual: Puck (licença MIT)" passa a "Construtor visual: editor próprio (React) sobre `@dnd-kit` (licença MIT), com versões exatas". Nenhum princípio muda de sentido | **Aprovado (2026-12-04).** Recomendação aceita: aprovar como PATCH. A Governança exige proposta escrita e aprovação; sem ela, a constituição continua citando uma ferramenta que a D1 descartou (plan.md, gate 1) |
 | **P17** (**aprovado 2026-12-04**) | Fontes oferecidas pelo tema: **Inter** (já no casco, padrão) e **"Fonte do sistema"** (sem download). Nenhuma fonte externa; outras fontes só embarcadas no build em fase futura | **Aprovado (2026-12-04).** Recomendação aceita: aprovar. Cada fonte embarcada soma ~25–50 KB à primeira visita (SC-005) e precisa vir de `'self'` (R26) |
 | **P18** (**aprovado 2026-12-04**) | Texto sobre imagem de fundo **exige véu** (camada de cor do tema ou livre, com opacidade 60, 75 ou 90 %), com o contraste conferido no pior caso (pixel preto e pixel branco). O véu com cor do tema acompanha a publicação do tema (variável da folha do tema); o com cor livre é fixo | **Aprovado (2026-12-04).** Recomendação aceita: aprovar. É a única forma determinística de bloquear contraste insuficiente sobre fotos (R24); sem véu, só imagens sem texto por cima |
 | **P19** (**aprovado 2026-12-04**) | Definição da **sessão de edição** para a auditoria: termina com 30 min sem salvamento, com **8 h de duração**, com publicação, envio, devolução, restauração ou exclusão, com um Salvar manual, ou com um salvamento automático que muda **área, endereço ou "somente com login"** (que abre sessão nova com evento próprio e `campos`); o evento é gravado no primeiro salvamento automático da sessão; cada Salvar manual continua gerando o próprio evento. A quantidade de salvamentos e a última revisão de cada sessão ficam só na tabela de sessões (180 dias), não na auditoria imutável | **Aprovado (2026-12-04).** Recomendação aceita: aprovar. Detalha a FR-017a e a FR-035 sem mudar o texto delas (R25); depois emendadas na análise de 2026-12-04 (definição curta da sessão de edição na FR-017a). Alternativa mais rastreável: um evento também no encerramento da sessão, com `{ ultimaRev, salvamentos }`, o que exige emendar a FR-035 (dois eventos por sessão) |
