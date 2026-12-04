@@ -1,7 +1,19 @@
 import type { AuditEventDto, AuditFacets, MeResponse } from "@nexhub/shared";
 import { act } from "react";
 import { describe, expect, it } from "vitest";
-import { fakeFetch, json, me, menuLabels, render, text, type, until } from "../test-utils.tsx";
+import {
+  buttonByText,
+  captureDownloads,
+  err,
+  fakeFetch,
+  json,
+  me,
+  menuLabels,
+  render,
+  text,
+  type,
+  until,
+} from "../test-utils.tsx";
 import { actionLabel } from "./audit/labels.ts";
 
 /** Tela de auditoria (T102) contra a API simulada. */
@@ -54,11 +66,13 @@ describe("auditoria", () => {
     expect(menuLabels(el)).toEqual(["Início", "Auditoria"]);
     expect(text(el)).toContain("Sem permissão: Usuários (criar)");
     expect(text(el)).toContain("Recusado");
-    expect(el.querySelector('a[href="/api/v1/audit/export.csv"]')).not.toBeNull();
+    expect(buttonByText("Exportar CSV", el)).toBeDefined();
   });
 
   it("filtrar por período manda o início do dia local e o dia seguinte como fim; a exportação usa os mesmos filtros", async () => {
     const queries: string[] = [];
+    const exports: string[] = [];
+    const saved = captureDownloads();
     fakeFetch({
       "GET /auth/me": () => json(200, me()),
       "GET /audit/facets": () => json(200, facets),
@@ -69,6 +83,16 @@ describe("auditoria", () => {
       if (url.pathname.endsWith("/audit")) {
         queries.push(url.search);
         return json(200, page([event()]));
+      }
+      if (url.pathname.endsWith("/audit/export.csv")) {
+        exports.push(url.search);
+        return new Response("data;usuario\n", {
+          status: 200,
+          headers: {
+            "content-type": "text/csv; charset=utf-8",
+            "content-disposition": 'attachment; filename="auditoria-20261204.csv"',
+          },
+        });
       }
       return original(input, init);
     }) as typeof fetch;
@@ -84,9 +108,43 @@ describe("auditoria", () => {
     expect(q.get("from")).toBe(new Date(2026, 10, 1).toISOString());
     expect(q.get("to")).toBe(new Date(2026, 11, 1).toISOString());
     expect(q.get("page")).toBe("1");
-    const href =
-      el.querySelector<HTMLAnchorElement>('a[href^="/api/v1/audit/export.csv"]')?.getAttribute("href") ?? "";
-    expect(new URLSearchParams(href.split("?")[1]).get("from")).toBe(q.get("from"));
+    act(() => buttonByText("Exportar CSV", el)?.click());
+    await until(() => saved.length > 0);
+    expect(new URLSearchParams(exports[0]).get("from")).toBe(q.get("from"));
+    expect(new URLSearchParams(exports[0]).get("to")).toBe(q.get("to"));
+    expect(saved[0]?.name).toBe("auditoria-20261204.csv");
+    expect(text(el)).not.toContain("Exportação incompleta");
+  });
+
+  it("exportação cortada em 100 mil linhas avisa; erro da API vira mensagem, não arquivo (revisão T118 j)", async () => {
+    const saved = captureDownloads();
+    fakeFetch({
+      "GET /auth/me": () => json(200, me()),
+      "GET /audit": () => json(200, page([event()])),
+      "GET /audit/facets": () => json(200, facets),
+      "GET /audit/export.csv": [
+        () =>
+          new Response("a;b\n", {
+            status: 200,
+            headers: { "content-type": "text/csv", "x-truncated": "true", "x-total-rows": "150000" },
+          }),
+        () => json(503, err("maintenance", { message: "Sistema em manutenção.", ref: "ref-exp" })),
+      ],
+    });
+    const el = await render("/admin/auditoria");
+    await until(() => text(el).includes("Usuário criado"));
+
+    act(() => buttonByText("Exportar CSV", el)?.click());
+    await until(() => text(el).includes("Exportação incompleta"));
+    expect(saved).toHaveLength(1);
+    expect(saved[0]?.name).toBe("auditoria.csv");
+    expect(text(el)).toContain("100 mil linhas de 150.000");
+
+    act(() => buttonByText("Exportar CSV", el)?.click());
+    await until(() => text(el).includes("Sistema em manutenção."));
+    expect(text(el)).toContain("ref-exp");
+    expect(saved).toHaveLength(1);
+    expect(text(el)).not.toContain("Exportação incompleta");
   });
 
   it("fim antes do início é recusado na tela", async () => {
@@ -138,6 +196,9 @@ describe("auditoria", () => {
 describe("nomes das ações", () => {
   it.each([
     ["backup.restore", "Restauração de backup"],
+    ["auth.origin", "Requisição recusada: origem inválida"],
+    ["auth.csrf", "Requisição recusada: token de segurança (CSRF) inválido"],
+    ["auth.must_change_password", "Ação bloqueada: troca de senha obrigatória pendente"],
     ["access.roles.edit", "Sem permissão: Perfis e permissões (editar)"],
     ["algo.desconhecido", "algo.desconhecido"],
   ])("%s", (action, label) => expect(actionLabel(action)).toBe(label));

@@ -78,3 +78,10 @@ export const PASSWORD_ENV = {
 export function openDb(root: string): DatabaseSync {
   return new DatabaseSync(join(root, "data", "db", "app.sqlite"), { readOnly: true });
 }
+
+/** O processo de teste tem privilégio de root/Administrador? (mesma regra do setup.mjs) */
+export function isPrivileged(): boolean {
+  if (process.platform === "win32")
+    return spawnSync("net", ["session"], { windowsHide: true, stdio: "ignore" }).status === 0;
+  return typeof process.getuid === "function" && process.getuid() === 0;
+}

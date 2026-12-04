@@ -46,6 +46,7 @@ export default function RolesPage() {
         rows={roles.data?.items ?? []}
         rowKey={(r) => r.id}
         busy={roles.busy}
+        failed={Boolean(roles.problem)}
         emptyMessage="Nenhum perfil."
       />
       {creating ? <NewRoleDialog onClose={() => setCreating(false)} /> : null}
@@ -57,7 +58,7 @@ function NewRoleDialog({ onClose }: { onClose: () => void }) {
   const { api } = useSession();
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
-  const { fields, setFields, problem, busy, run } = useSubmit();
+  const { fields, reference, setFields, problem, busy, run } = useSubmit();
 
   async function submit(e?: FormEvent) {
     e?.preventDefault();
@@ -89,7 +90,12 @@ function NewRoleDialog({ onClose }: { onClose: () => void }) {
       }
     >
       <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-        <FormErrors errors={fields} labels={{ name: "Nome", description: "Descrição" }} />
+        <FormErrors
+          errors={fields}
+          labels={{ name: "Nome", description: "Descrição" }}
+          fieldIds={{ name: "role-name", description: "role-description" }}
+          reference={reference}
+        />
         <ProblemAlert problem={problem} />
         <TextField
           id="role-name"

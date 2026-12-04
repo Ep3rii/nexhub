@@ -18,7 +18,7 @@ function keys(over: Partial<StreamKeys> = {}): StreamKeys {
   return {
     fileKey: randomBytes(32),
     noncePrefix: randomBytes(7),
-    aad: Buffer.from("MIBK-preambulo"),
+    aad: Buffer.from("NXBK-preambulo"),
     chunkSize: SIZE,
     ...over,
   };
@@ -70,7 +70,7 @@ describe("stream-aead", () => {
     const sealed = await encrypt(k, randomBytes(SIZE * 2 + 3));
     await expect(decrypt({ ...k, fileKey: randomBytes(32) }, sealed)).rejects.toThrow(StreamAuthError);
     await expect(decrypt({ ...k, noncePrefix: randomBytes(7) }, sealed)).rejects.toThrow(StreamAuthError);
-    await expect(decrypt({ ...k, aad: Buffer.from("MIBK-adulterado") }, sealed)).rejects.toThrow(
+    await expect(decrypt({ ...k, aad: Buffer.from("NXBK-adulterado") }, sealed)).rejects.toThrow(
       StreamAuthError,
     );
   });

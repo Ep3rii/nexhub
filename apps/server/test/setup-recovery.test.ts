@@ -4,7 +4,15 @@ import { DatabaseSync } from "node:sqlite";
 import { DEFAULT_IP_RANGES } from "@nexhub/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { verifyPassword } from "../src/core/crypto/password.ts";
-import { freePort, nonInteractiveArgs, openDb, PASSWORD_ENV, runSetup, tempRoot } from "./helpers/setup.ts";
+import {
+  freePort,
+  isPrivileged,
+  nonInteractiveArgs,
+  openDb,
+  PASSWORD_ENV,
+  runSetup,
+  tempRoot,
+} from "./helpers/setup.ts";
 
 // T069c: `reset-ip-ranges` e `reset-admin-password` pelo setup.mjs, executados pelo servidor
 // (`--recover`), auditados e recusados com restauração pendente (FR-010b/FR-018).
@@ -126,5 +134,20 @@ describe("setup.mjs reset-ip-ranges", () => {
     const r = runSetup(root, ["reset-ip-ranges", "--skip-service"]);
     expect(r.status).toBe(1);
     expect(r.output).toMatch(/restauração pendente/);
+  });
+});
+
+// T119(d): sem --skip-service, os comandos reset-* exigem privilégio como os demais
+describe.skipIf(isPrivileged())("setup.mjs reset-* sem privilégio", () => {
+  it("reset-ip-ranges sai com código 2 e o comando a repetir", () => {
+    const r = runSetup(root, ["reset-ip-ranges"]);
+    expect(r.status, r.output).toBe(2);
+    expect(r.output).toContain("node setup.mjs reset-ip-ranges");
+  });
+
+  it("reset-admin-password sai com código 2 e repete o --user", () => {
+    const r = runSetup(root, ["reset-admin-password", "--user=admin"]);
+    expect(r.status, r.output).toBe(2);
+    expect(r.output).toContain("node setup.mjs reset-admin-password --user=admin");
   });
 });

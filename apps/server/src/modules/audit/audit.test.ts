@@ -218,6 +218,18 @@ describe("retenção de 365 dias", () => {
     const t = await createTestApp();
     expect(t.core.jobs.map((j) => j.id)).toContain("audit.retention");
   });
+
+  it("o job de retenção registra `audit.retention` também quando nada é removido", async () => {
+    const t = await createTestApp();
+    const job = t.core.jobs.find((j) => j.id === "audit.retention");
+    await job?.run(new AbortController().signal);
+    const row = t.db
+      .get()
+      .prepare("SELECT username, outcome, summary FROM audit_events WHERE action = 'audit.retention'")
+      .get() as { username: string; outcome: string; summary: string } | undefined;
+    expect(row).toMatchObject({ username: "sistema", outcome: "success" });
+    expect(JSON.parse(row?.summary ?? "{}")).toMatchObject({ removidos: 0 });
+  });
 });
 
 describe("csvField", () => {

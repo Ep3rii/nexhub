@@ -52,12 +52,37 @@ export function originAllowed(c: Context, config: Config): boolean {
   return c.req.header("sec-fetch-site") === "same-origin";
 }
 
+/** Grava a recusa `denied` na auditoria (com a sessão, quando houver). */
+function auditDenied(
+  ctx: CoreContext,
+  c: Context<AppEnv>,
+  action: string,
+  resource: string,
+  summary?: Record<string, unknown>,
+): void {
+  const user = c.get("session")?.user;
+  ctx.audit.record({
+    userId: user?.id ?? null,
+    username: user?.username ?? "anônimo",
+    action,
+    resource,
+    outcome: "denied",
+    ip: c.get("ip"),
+    ...(summary ? { summary } : {}),
+  });
+}
+
 /** Resolve a sessão (se houver) e barra requisições de outra origem em métodos não seguros. */
-export function sessionMiddleware(ctx: CoreContext): MiddlewareHandler<AppEnv> {
+export function sessionMiddleware(ctx: CoreContext, apiPrefix = ""): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
     c.set("session", null);
     if (!SAFE_METHODS.has(c.req.method) && !originAllowed(c, ctx.config)) {
-      throw new AppError("forbidden", { message: "Requisição de origem não permitida." });
+      // antes de ler a sessão: o pedido de outra origem não deve renovar nem tocar na sessão
+      auditDenied(ctx, c, "auth.origin", c.req.path.slice(apiPrefix.length), {
+        metodo: c.req.method,
+        origem: (c.req.header("origin") ?? c.req.header("sec-fetch-site") ?? "").slice(0, 200),
+      });
+      throw new AppError("forbidden", { message: "Requisição de origem não permitida.", audited: true });
     }
     const token = readSessionToken(c, ctx.config);
     if (token) {
@@ -72,19 +97,26 @@ export function sessionMiddleware(ctx: CoreContext): MiddlewareHandler<AppEnv> {
 /** Guarda por rota: autenticação, troca de senha obrigatória, token CSRF e permissão. */
 export function routeGuard(route: RouteDefinition, ctx: CoreContext): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
+    c.set("route", route);
     if ("public" in route.access) return next();
     const session = c.get("session");
     if (!session) throw new AppError("unauthenticated");
     if (session.user.mustChangePassword && !route.allowDuringPasswordChange) {
+      auditDenied(ctx, c, "auth.must_change_password", route.path, { metodo: c.req.method });
       throw new AppError("forbidden", {
         reason: "must_change_password",
         message: "Troque sua senha para continuar.",
+        audited: true,
       });
     }
     if (!SAFE_METHODS.has(c.req.method) && !route.csrfTokenExempt) {
       const sent = c.req.header("x-csrf-token") ?? "";
       if (!safeEqual(sent, session.csrfToken)) {
-        throw new AppError("forbidden", { message: "Token de segurança inválido. Recarregue a página." });
+        auditDenied(ctx, c, "auth.csrf", route.path, { metodo: c.req.method });
+        throw new AppError("forbidden", {
+          message: "Token de segurança inválido. Recarregue a página.",
+          audited: true,
+        });
       }
     }
     if ("adminOnly" in route.access) {
@@ -97,7 +129,7 @@ export function routeGuard(route: RouteDefinition, ctx: CoreContext): Middleware
           outcome: "denied",
           ip: c.get("ip"),
         });
-        throw new AppError("forbidden");
+        throw new AppError("forbidden", { audited: true });
       }
     } else if ("resource" in route.access) {
       await ctx.authz.check(session, route.access.resource, route.access.action, c.get("ip"));

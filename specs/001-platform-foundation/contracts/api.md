@@ -14,13 +14,19 @@ Base: `/api/v1`. JSON UTF-8. Toda entrada é validada por esquemas do pacote `sh
 - **CSRF**: toda requisição não-GET exige `X-CSRF-Token` igual ao token da sessão (obtido em
   `GET /auth/me`) **e** cabeçalho `Origin` igual a `NEXHUB_PUBLIC_ORIGIN` (ou, na ausência de
   `Origin`, `Sec-Fetch-Site: same-origin`). Nunca se compara com a URL interna vista pelo
-  servidor.
+  servidor. Recusas → `403` auditado: `auth.origin` (antes de ler a sessão, como `anônimo`) e
+  `auth.csrf` (com o usuário da sessão).
 - **Limite de corpo**: 1 MB em todas as rotas, exceto `PUT /backups/upload` (streaming, limite
   `NEXHUB_UPLOAD_MAX_BYTES`).
 - **Faixas de IP** (FR-010a): todo `/api/v1/*` exceto `/api/v1/public/*` e `/api/v1/health`
   responde `403 forbidden` para origens fora de `access.ipRanges`.
 - **Permissão**: cada rota declara `resource` + `action`; o escopo (`own`/`all`, áreas) é
-  aplicado no serviço. Recusa → `403` + evento de auditoria `outcome=denied`.
+  aplicado no serviço. Recusa → `403` + evento de auditoria `outcome=denied` (um só por
+  recusa): a guarda e a matriz gravam `<recurso>.<ação>` (ou `<módulo>.<método>` nas rotas só do
+  Administrador); recusas por regra do serviço (escopo, delegação, perfil de sistema, conta de
+  administrador) são gravadas pelo tratador central com a mesma ação, `itemId` e `{ motivo }`.
+  Com troca de senha obrigatória pendente, as rotas não liberadas respondem
+  `403 forbidden/must_change_password` e gravam `auth.must_change_password`.
 - **Concorrência**: recursos editáveis retornam `version`; `PATCH`/`PUT` exigem `version`;
   divergência → `409 conflict`.
 - **Paginação**: `?page=1&pageSize=25` (máx. 100) → `{ items, page, pageSize, total }`.
@@ -48,7 +54,7 @@ Base: `/api/v1`. JSON UTF-8. Toda entrada é validada por esquemas do pacote `sh
 
 | Método | Rota | Corpo | Resposta / regras |
 |---|---|---|---|
-| POST | `/auth/login` | `{ username, password }` | `200 { user, csrfToken, mustChangePassword }` + cookie; `401 unauthenticated` genérico; `429 locked` com `retryAfterSeconds` (FR-013). Isento de CSRF por token, mas exige `Origin` same-origin. |
+| POST | `/auth/login` | `{ username, password }` | `200 { user, csrfToken, mustChangePassword }` + cookie; `401 unauthenticated` genérico; `429 locked` com `retryAfterSeconds` (FR-013). Isento de CSRF por token, mas exige `Origin` same-origin. Auditoria `auth.login`: nas recusas, o nome vai só quando a conta existe (na grafia cadastrada); senão `anônimo` (o campo pode conter uma senha digitada no lugar errado). |
 | POST | `/auth/logout` | — | `204`; invalida sessão (FR-014) |
 | GET | `/auth/me` | — | `{ user: { id, username, displayName, role }, permissions: [{ resource, action, scope, areaIds }], csrfToken, mustChangePassword }` |
 | POST | `/auth/password` | `{ currentPassword, newPassword }` | `204`; encerra as outras sessões (US2-3). Quando `mustChangePassword`, é a única rota (além de `me`/`logout`) liberada. |
@@ -101,7 +107,9 @@ caixa ("Comunicação" = "COMUNICAÇÃO").
 
 Não há `POST/PATCH/DELETE` (FR-031). Todas exigem `audit.events: view` (delegável pela matriz; o
 Administrador sempre). Retenção: job diário `audit.retention` apaga eventos com mais de 365 dias
-(única rotina com o `DELETE` liberado) e registra `audit.retention`.
+(única rotina com o `DELETE` liberado) e registra `audit.retention` a cada execução, também com
+0 removidos (`summary: { removidos, dias }`). O filtro exige `from` anterior a `to` comparando os
+instantes (não o texto), então fusos diferentes funcionam.
 
 ## Site público (sem sessão)
 
@@ -127,11 +135,11 @@ Administrador sempre). Retenção: job diário `audit.retention` apaga eventos c
 | POST | `/backups` | inicia backup manual → `202 { id }`; `409 conflict/busy` se outro em andamento |
 | GET | `/backups/:id` | status |
 | GET | `/backups/:id/download` | stream do arquivo `.nxbk` |
-| DELETE | `/backups/:id` | |
+| DELETE | `/backups/:id` | `204`; `409 conflict/busy` enquanto um backup ou uma restauração estiver em andamento (mesma trava) |
 | PUT | `/backups/schedule` | `{ enabled, time, retentionDays, version }` → `{ schedule, version }` |
 | PUT | `/backups/password` | `{ currentPassword, newPassword }` — ambos obrigatórios; nova senha com no mínimo 12 caracteres; gera um novo par de chaves e recifra o cofre do keyring (FR-042b, backup-format.md); senha atual errada → `400 validation/bad_backup_password` + auditoria |
 | PUT | `/backups/upload` | Corpo bruto `application/octet-stream` (o arquivo `.nxbk`), gravado em stream em `data/tmp/` com contador de bytes (acima de `NEXHUB_UPLOAD_MAX_BYTES` → `413`, arquivo parcial removido); valida magic e header e move para `data/backups/` com nome gerado pelo servidor (`kind=uploaded`) → `201 { id, signature }`. Sem multipart. |
-| POST | `/backups/:id/restore` | `{ confirm: "RESTAURAR", backupPassword, acceptUnverified? }` (`acceptUnverified` obrigatório quando o backup não é verificado → senão `422 unprocessable/unverified_backup`, backup-format.md); header e senha verificados **antes** de responder, sem manutenção nem backup de segurança → `202`; senha errada → `400 validation/bad_backup_password` (+ auditoria); 5 senhas erradas em 15 min → `429 locked` por 15 min; arquivo inválido → `422 unprocessable/invalid_backup`; versão mais nova → `422 unprocessable/newer_version` |
+| POST | `/backups/:id/restore` | `{ confirm: "RESTAURAR", backupPassword, acceptUnverified? }` (`acceptUnverified` obrigatório quando o backup não é verificado → senão `422 unprocessable/unverified_backup`, backup-format.md); header, senha, extração e verificação completas (blocos, manifesto, assinatura) feitas **antes** de responder, sem manutenção nem backup de segurança → `202`; senha errada → `400 validation/bad_backup_password` (+ auditoria); a 5ª senha errada em 15 min abre um bloqueio fixo de 15 min → `429 locked` com `retryAfterSeconds` (contador compartilhado com `PUT /backups/password`); arquivo inválido → `422 unprocessable/invalid_backup` (+ auditoria `error`); versão mais nova → `422 unprocessable/newer_version` |
 
 ## Cabeçalhos de segurança (FR-051) em todas as respostas
 

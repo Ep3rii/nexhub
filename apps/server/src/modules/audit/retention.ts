@@ -18,17 +18,16 @@ export function auditJobs(ctx: CoreContext): JobDefinition[] {
       dailyAt: "03:30",
       run() {
         const removed = purgeOldEvents(ctx);
-        if (removed > 0) {
-          ctx.logger.info("retenção da auditoria aplicada", { removidos: removed });
-          ctx.audit.record({
-            userId: null,
-            username: "sistema",
-            action: "audit.retention",
-            resource: "audit.events",
-            outcome: "success",
-            summary: { removidos: removed, dias: AUDIT_RETENTION_DAYS },
-          });
-        }
+        // registrado sempre, também com 0 removidos: mostra que a rotina rodou (contracts/api.md)
+        ctx.logger.info("retenção da auditoria aplicada", { removidos: removed });
+        ctx.audit.record({
+          userId: null,
+          username: "sistema",
+          action: "audit.retention",
+          resource: "audit.events",
+          outcome: "success",
+          summary: { removidos: removed, dias: AUDIT_RETENTION_DAYS },
+        });
       },
     },
   ];

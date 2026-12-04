@@ -6,13 +6,13 @@ Validado por esquema no boot; valor inválido → a aplicação não sobe e regi
 
 | Variável | Obrigatória | Padrão | Descrição |
 |---|---|---|---|
-| `NEXHUB_DATA_DIR` | sim | `./data` | Diretório de dados (FR-006): `db/`, `uploads/`, `backups/`, `logs/`, `tmp/` |
+| `NEXHUB_DATA_DIR` | não | `./data` | Diretório de dados (FR-006): `db/`, `uploads/`, `backups/`, `logs/`, `tmp/` |
 | `NEXHUB_HOST` | não | `0.0.0.0` | Interface de escuta |
 | `NEXHUB_PORT` | não | `8020` | Porta |
 | `NEXHUB_TRANSPORT` | sim | — | `http` \| `https` \| `proxy` (FR-050) |
-| `NEXHUB_TLS_PFX` / `NEXHUB_TLS_PFX_PASSPHRASE` | se https e PFX | `data/tls/server.pfx` | O instalador **copia** o certificado informado para `NEXHUB_DATA_DIR/tls/` com leitura restrita à conta do serviço |
-| `NEXHUB_TLS_CERT` / `NEXHUB_TLS_KEY` | se https e PEM | `data/tls/server.crt` / `server.key` | Idem (cópia em `data/tls/`) |
-| `NEXHUB_HTTP_REDIRECT_PORT` | não | vazio | Se definido em `https`, escuta HTTP nessa porta só para redirecionar |
+| `NEXHUB_TLS_PFX` / `NEXHUB_TLS_PFX_PASSPHRASE` | se https e PFX | — (sem padrão no servidor) | Gravadas pelo instalador: ele **copia** o certificado informado para `NEXHUB_DATA_DIR/tls/server.pfx`, com leitura restrita à conta do serviço, e aponta a variável para a cópia. Fora do instalador (ex.: Docker), informe o caminho |
+| `NEXHUB_TLS_CERT` / `NEXHUB_TLS_KEY` | se https e PEM | — (sem padrão no servidor) | Idem, com as cópias em `NEXHUB_DATA_DIR/tls/server.crt` e `server.key`. Em `https`, é obrigatório informar o PFX **ou** o par certificado/chave |
+| `NEXHUB_HTTP_REDIRECT_PORT` | não | vazio | Se definido em `https`, escuta HTTP nessa porta só para redirecionar (opção `--http-redirect-port` do instalador); fora de `https` é recusado |
 | `NEXHUB_TRUSTED_PROXIES` | se proxy | — | Lista CIDR dos proxies cujo `X-Forwarded-For/Proto` é aceito |
 | `NEXHUB_PUBLIC_ORIGIN` | sim | perguntado pelo instalador (sugestão `<esquema>://<nome do host>:<porta>`) | Origem usada pelo navegador (`https://intranet.org.local`); base da verificação de `Origin` (CSRF), do cookie `__Host-`/`Secure` e do HSTS |
 | `NEXHUB_BACKUP_SIGNING_SEED` | sim | gerado | 32 bytes base64url; semente da chave Ed25519 que assina os backups (backup-format.md). Fica fora do banco e dos backups; guarde uma cópia do `.env` em local seguro |

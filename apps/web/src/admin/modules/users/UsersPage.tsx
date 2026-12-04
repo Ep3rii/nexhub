@@ -132,6 +132,7 @@ export default function UsersPage() {
         rows={users.data?.items ?? []}
         rowKey={(u) => u.id}
         busy={users.busy}
+        failed={Boolean(users.problem)}
         emptyMessage={
           q || status !== ALL || roleId !== ALL
             ? "Nenhum usuário encontrado com esses filtros."

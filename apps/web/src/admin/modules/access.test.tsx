@@ -336,4 +336,116 @@ describe("áreas", () => {
     expect(el.querySelector("#area-name")).toBeNull();
     expect(el.querySelector('button[aria-label="Excluir RH"]')).toBeNull();
   });
+
+  it("renomear com conflito recarrega a lista e o próximo envio usa a versão nova (revisão T118 e)", async () => {
+    const sent: unknown[] = [];
+    fakeFetch({
+      "GET /auth/me": () => json(200, me()),
+      "GET /areas": [
+        () => json(200, { items: catalog.areas }),
+        () =>
+          json(200, {
+            items: [{ ...catalog.areas[0], name: "Recursos Humanos", version: 2 }, catalog.areas[1]],
+          }),
+      ],
+      "PATCH /areas/1": [
+        (init) => {
+          sent.push(body(init));
+          return json(409, err("conflict", { reason: "version_mismatch" }));
+        },
+        (init) => {
+          sent.push(body(init));
+          return json(200, { ...catalog.areas[0], name: "Gente", version: 3 });
+        },
+      ],
+    });
+    const el = await render("/admin/areas");
+    await until(() => text(el).includes("RH"));
+    act(() => el.querySelector<HTMLButtonElement>('button[aria-label="Renomear RH"]')?.click());
+    await until(() => document.body.querySelector("#rename-area") !== null);
+    type(document.body.querySelector("#rename-area") as HTMLInputElement, "Gente");
+    const salvar = () => byText('[role="dialog"] button', "Salvar");
+    act(() => salvar()?.click());
+    await until(() => text(el).includes("Recursos Humanos"));
+    expect(text(document.body)).toContain("Outra pessoa alterou este item");
+    expect((document.body.querySelector("#rename-area") as HTMLInputElement).value).toBe("Gente");
+
+    act(() => salvar()?.click());
+    await until(() => sent.length === 2);
+    expect(sent).toEqual([
+      { name: "Gente", version: 1 },
+      { name: "Gente", version: 2 },
+    ]);
+  });
+
+  it("o resumo de erros leva ao campo de nova área; Desativar fica bloqueado durante o envio (revisão T118 d)", async () => {
+    let answer: (r: Response) => void = () => {};
+    fakeFetch({
+      "GET /auth/me": () => json(200, me()),
+      "GET /areas": () => json(200, { items: catalog.areas }),
+    });
+    const original = globalThis.fetch;
+    globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) =>
+      init?.method === "PATCH"
+        ? new Promise<Response>((r) => {
+            answer = r;
+          })
+        : original(input, init)) as typeof fetch;
+    const el = await render("/admin/areas");
+    await until(() => text(el).includes("RH"));
+    act(() => (el.querySelector("form") as HTMLFormElement).requestSubmit());
+    await until(() => text(el).includes("Nome: Informe o nome da área."));
+    act(() => el.querySelector<HTMLAnchorElement>('[role="alert"] a')?.click());
+    expect(document.activeElement?.id).toBe("area-name");
+
+    act(() => el.querySelector<HTMLButtonElement>('button[aria-label="Desativar RH"]')?.click());
+    await until(
+      () =>
+        el.querySelector<HTMLButtonElement>('button[aria-label="Desativar Comunicação"]')?.disabled === true,
+    );
+    await act(async () => answer(json(200, { ...catalog.areas[0], active: false, version: 2 })));
+    await until(
+      () =>
+        el.querySelector<HTMLButtonElement>('button[aria-label="Desativar Comunicação"]')?.disabled === false,
+    );
+  });
+});
+
+describe("própria conta (revisão T118 i)", () => {
+  it("editar o próprio nome recarrega a sessão e atualiza o cabeçalho", async () => {
+    fakeFetch({
+      "GET /auth/me": [
+        () => json(200, me()),
+        () => json(200, me({ user: { ...me().user, displayName: "Ana Nova" } })),
+      ],
+      "GET /users/1": () =>
+        json(
+          200,
+          user({
+            id: 1,
+            username: "admin",
+            displayName: "Ana Admin",
+            role: { id: 1, name: "Administrador", isSystem: true },
+          }),
+        ),
+      "GET /users/role-options": () => json(200, roleOptions),
+      "PATCH /users/1": () =>
+        json(
+          200,
+          user({
+            id: 1,
+            username: "admin",
+            displayName: "Ana Nova",
+            version: 2,
+            role: { id: 1, name: "Administrador", isSystem: true },
+          }),
+        ),
+    });
+    const el = await render("/admin/usuarios/1");
+    await until(() => el.querySelector("#displayName") !== null);
+    type(el.querySelector("#displayName") as HTMLInputElement, "Ana Nova");
+    act(() => (el.querySelector("form") as HTMLFormElement).requestSubmit());
+    await until(() => (el.querySelector("header")?.textContent ?? "").includes("Ana Nova"));
+    expect(el.querySelector("header")?.textContent).toContain("Ana Nova");
+  });
 });

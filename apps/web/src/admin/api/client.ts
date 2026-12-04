@@ -85,6 +85,31 @@ export interface ApiClientOptions {
   onMustChangePassword?: (err: ApiError) => void;
   /** 503 `maintenance` → aviso global de manutenção. */
   onMaintenance?: (err: ApiError) => void;
+  /** Resposta de sucesso (ex.: para tirar o aviso de manutenção). */
+  onSuccess?: () => void;
+}
+
+/** Arquivo baixado pela API: conteúdo, nome sugerido pelo servidor e cabeçalhos da resposta. */
+export interface DownloadedFile {
+  blob: Blob;
+  fileName: string | undefined;
+  headers: Headers;
+}
+
+/** Nome do arquivo em `Content-Disposition` (`filename*=UTF-8''…` tem prioridade). */
+export function fileNameFromDisposition(header: string | null): string | undefined {
+  if (!header) return undefined;
+  const star = /filename\*\s*=\s*(?:UTF-8|utf-8)''([^;]+)/.exec(header);
+  if (star?.[1]) {
+    try {
+      return decodeURIComponent(star[1].trim());
+    } catch {
+      // codificação inválida: tenta o nome simples
+    }
+  }
+  const plain = /filename\s*=\s*("([^"]*)"|[^;]+)/.exec(header);
+  const name = (plain?.[2] ?? plain?.[1])?.trim();
+  return name || undefined;
 }
 
 export interface RequestOptions {
@@ -151,14 +176,15 @@ export function createApiClient(opts: ApiClientOptions = {}) {
     }
   }
 
-  async function request<T>(
+  /** Envia a requisição e devolve a resposta de sucesso; erros viram `ApiError`. */
+  async function send(
     method: string,
     path: string,
-    schema: Schema<T> | null,
     body: unknown,
-    o: RequestOptions = {},
-  ): Promise<T> {
-    const headers: Record<string, string> = { Accept: "application/json" };
+    o: RequestOptions,
+    accept = "application/json",
+  ): Promise<Response> {
+    const headers: Record<string, string> = { Accept: accept };
     const raw = body instanceof Blob;
     if (body !== undefined) headers["Content-Type"] = raw ? "application/octet-stream" : "application/json";
     if (!SAFE.has(method) && csrfToken) headers["X-CSRF-Token"] = csrfToken;
@@ -181,6 +207,18 @@ export function createApiClient(opts: ApiClientOptions = {}) {
       notify(err);
       throw err;
     }
+    opts.onSuccess?.();
+    return res;
+  }
+
+  async function request<T>(
+    method: string,
+    path: string,
+    schema: Schema<T> | null,
+    body: unknown,
+    o: RequestOptions = {},
+  ): Promise<T> {
+    const res = await send(method, path, body, o);
     if (res.status === 204 || schema === null) return undefined as T;
     let json: unknown;
     try {
@@ -217,6 +255,25 @@ export function createApiClient(opts: ApiClientOptions = {}) {
     /** Envia um arquivo como corpo bruto (`PUT`, `application/octet-stream`). */
     upload: <T>(path: string, file: Blob, schema: Schema<T>, o?: RequestOptions) =>
       request("PUT", path, schema, file, o),
+    /**
+     * Baixa um arquivo (`GET`) para a memória. Diferente de um link `download`, um erro da API
+     * vira `ApiError` em vez de ser salvo como arquivo.
+     */
+    download: async (path: string, o: RequestOptions = {}): Promise<DownloadedFile> => {
+      const res = await send("GET", path, undefined, o, "*/*");
+      let blob: Blob;
+      try {
+        blob = await res.blob();
+      } catch (cause) {
+        if ((cause as Error)?.name === "AbortError") throw cause;
+        throw new ApiError({ status: 0, code: "network", message: FALLBACK.network });
+      }
+      return {
+        blob,
+        fileName: fileNameFromDisposition(res.headers.get("content-disposition")),
+        headers: res.headers,
+      };
+    },
   };
 }
 

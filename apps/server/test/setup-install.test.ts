@@ -210,3 +210,71 @@ describe("setup.mjs install --non-interactive", () => {
     expect(after.NEXHUB_BACKUP_SIGNING_SEED).toBe(before.NEXHUB_BACKUP_SIGNING_SEED);
   });
 });
+
+describe("setup.mjs install --update-tls numa instalação http (T119)", () => {
+  it("passa para https: grava transporte, certificado, origem https e redirecionamento", async () => {
+    const root = tmp();
+    const port = await freePort();
+    const first = runSetup(root, nonInteractiveArgs(port), PASSWORD_ENV);
+    expect(first.status, first.output).toBe(0);
+    const before = parseEnv(readFileSync(join(root, ".env"), "utf8"));
+
+    const run = runSetup(
+      root,
+      [
+        "install",
+        "--update-tls",
+        "--non-interactive",
+        "--skip-service",
+        `--tls-pfx=${join(TLS_FIXTURES, "server.pfx")}`,
+        "--http-redirect-port=8081",
+      ],
+      { NEXHUB_SETUP_TLS_PASSPHRASE: "teste-pfx" },
+    );
+    expect(run.status, run.output).toBe(0);
+    expect(run.output).not.toContain("teste-pfx");
+    const after = parseEnv(readFileSync(join(root, ".env"), "utf8"));
+    expect(after.NEXHUB_TRANSPORT).toBe("https");
+    expect(after.NEXHUB_TLS_PFX).toBe("./data/tls/server.pfx");
+    expect(after.NEXHUB_TLS_PFX_PASSPHRASE).toBe("teste-pfx");
+    expect(after.NEXHUB_HTTP_REDIRECT_PORT).toBe("8081");
+    // http://intranet.test:8020 → https na porta do servidor
+    expect(after.NEXHUB_PUBLIC_ORIGIN).toBe(`https://intranet.test:${port}`);
+    expect(after.NEXHUB_SESSION_SECRET).toBe(before.NEXHUB_SESSION_SECRET);
+    expect(after.NEXHUB_BACKUP_SIGNING_SEED).toBe(before.NEXHUB_BACKUP_SIGNING_SEED);
+  });
+
+  it("aceita --public-origin https explícita e recusa certificado inválido sem gravar", async () => {
+    const root = tmp();
+    const first = runSetup(root, nonInteractiveArgs(await freePort()), PASSWORD_ENV);
+    expect(first.status, first.output).toBe(0);
+    const original = readFileSync(join(root, ".env"), "utf8");
+
+    const bad = runSetup(root, [
+      "install",
+      "--update-tls",
+      "--non-interactive",
+      "--skip-service",
+      `--tls-cert=${join(TLS_FIXTURES, "expired.crt")}`,
+      `--tls-key=${join(TLS_FIXTURES, "expired.key")}`,
+    ]);
+    expect(bad.status).toBe(1);
+    expect(readFileSync(join(root, ".env"), "utf8")).toBe(original);
+
+    const ok = runSetup(root, [
+      "install",
+      "--update-tls",
+      "--non-interactive",
+      "--skip-service",
+      `--tls-cert=${join(TLS_FIXTURES, "server.crt")}`,
+      `--tls-key=${join(TLS_FIXTURES, "server.key")}`,
+      "--public-origin=https://nexhub.test",
+    ]);
+    expect(ok.status, ok.output).toBe(0);
+    const env = parseEnv(readFileSync(join(root, ".env"), "utf8"));
+    expect(env.NEXHUB_TRANSPORT).toBe("https");
+    expect(env.NEXHUB_PUBLIC_ORIGIN).toBe("https://nexhub.test");
+    expect(env.NEXHUB_TLS_CERT).toBe("./data/tls/server.crt");
+    expect(env.NEXHUB_HTTP_REDIRECT_PORT).toBeUndefined();
+  });
+});

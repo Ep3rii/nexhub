@@ -39,12 +39,17 @@ node setup.mjs reset-admin-password --user=admin   # senha temporária; troca ob
 Modo não interativo (senhas só por variável de ambiente, nunca por argumento):
 
 ```bash
-NEXHUB_SETUP_ADMIN_PASSWORD=... NEXHUB_SETUP_BACKUP_PASSWORD=... NEXHUB_SETUP_TLS_PASSPHRASE=...   node setup.mjs install --non-interactive --site-name="Intranet" --port=443   --transport=https --tls-pfx=/caminho/cert.pfx --public-origin=https://intranet.org.local   --admin-user=admin --admin-name="Administrador"
+NEXHUB_SETUP_ADMIN_PASSWORD=... NEXHUB_SETUP_BACKUP_PASSWORD=... NEXHUB_SETUP_TLS_PASSPHRASE=...   node setup.mjs install --non-interactive --site-name="Nexhub" --port=443   --transport=https --tls-pfx=/caminho/cert.pfx --http-redirect-port=80 --public-origin=https://intranet.org.local   --admin-user=admin --admin-name="Administrador"
 ```
 
 - Reexecutar o `install` não altera `.env`, segredos, dados nem o administrador; só aplica
   migrações e reconfigura o serviço.
-- Trocar o certificado: `node setup.mjs install --update-tls --tls-pfx=novo.pfx`.
+- Trocar o certificado: `node setup.mjs install --update-tls --tls-pfx=novo.pfx`; o serviço é
+  reiniciado para carregar o certificado. Numa instalação `http`, o mesmo comando passa para
+  `https`: a origem pública `http://` vira `https://` na porta do servidor (ou use
+  `--public-origin=https://...`).
+- `--http-redirect-port=80` (opcional, só em `https`) escuta HTTP na porta 80 só para redirecionar
+  para HTTPS. `--port` tem padrão `8020` e `--data-dir`, `./data`.
 - Se o bootstrap falhar na primeira instalação, o `.env` e o `data/` recém-criados são removidos.
 - `--skip-service` (testes e contêiner) não cria conta nem serviço e dá as permissões restritas
   ao próprio usuário que rodou o comando.
@@ -69,7 +74,7 @@ NEXHUB_SETUP_ADMIN_PASSWORD=... NEXHUB_SETUP_BACKUP_PASSWORD=... NEXHUB_SETUP_TL
 | 14 | Auditoria (US5, SC-008) | Após os cenários acima, filtrar por usuário e exportar CSV | Todos os eventos presentes, com resultado correto |
 | 15 | Isolamento do painel (FR-061) | `npm run test -- bundle` | Nenhum chunk público referencia código de `src/admin` |
 | 16 | Acessibilidade (SC-009) | `npm run test:a11y` (axe nas telas desta fase) | Zero violações WCAG 2.2 AA |
-| 17 | Docker (opcional) | `deploy/docker/README.md`: `compose.env`, `docker compose -f deploy/docker/compose.yaml run --rm -T intranet --bootstrap < bootstrap.json`, depois `up -d` | Mesmo comportamento do cenário 1 com volume `/data`; healthcheck `healthy` |
+| 17 | Docker (opcional) | `deploy/docker/README.md`: `compose.env`, `docker compose -f deploy/docker/compose.yaml run --rm -T nexhub --bootstrap < bootstrap.json`, depois `up -d` | Mesmo comportamento do cenário 1 com volume `/data`; healthcheck `healthy` |
 | 18 | PWA do site público (Constituição VII) | Abrir `#/` no Chrome/Edge → "Instalar app"; abrir o app instalado; DevTools → Application → Cache Storage | App instala e abre o site; o cache contém só o shell público, sem `/api/*` nem arquivos do painel |
 | 19 | Atrás de proxy (FR-050) | `--transport=proxy` com `NEXHUB_PUBLIC_ORIGIN=https://intranet.local` e `NEXHUB_TRUSTED_PROXIES` do proxy; acessar pelo proxy com TLS | Login funciona; cookie `__Host-nexhub_session` com `Secure`; HSTS presente; `X-Forwarded-For` enviado diretamente ao servidor, sem passar pelo proxy, é ignorado |
 | 20 | Queda durante a restauração (FR-044) | Iniciar uma restauração e encerrar o processo à força (`taskkill /F` ou `kill -9`) no meio; subir o serviço de novo | O boot conclui ou desfaz a troca; site e painel funcionam; banco e uploads do mesmo momento |

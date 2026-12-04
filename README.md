@@ -20,7 +20,7 @@ WordPress legado.
 | Área                           | Pronto                                                                                                                                                      |
 | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Instalação (US1)               | Assistente `setup.mjs` e modo não interativo; serviço do Windows (WinSW, LocalService) ou systemd; HTTPS nativo (PFX/PEM); `doctor`; imagem Docker opcional |
-| Acesso ao painel (US2)         | Login com bloqueio por conta e IP; troca de senha obrigatória e voluntária; faixas de IP para o painel; parâmetros de segurança; recuperação local          |
+| Acesso ao painel (US2)         | Login com bloqueio por conta; troca de senha obrigatória e voluntária; faixas de IP para o painel; parâmetros de segurança; recuperação local               |
 | Usuários, perfis e áreas (US3) | Contas com senha temporária; perfis com matriz recurso × ação (Nenhum/Próprios/Todos) e restrição por área; delegação limitada ao que quem edita já tem     |
 | Backup (US4)                   | Backup cifrado automático e manual, download, envio, restauração com backup de segurança e recuperação após queda; alerta de backup atrasado                |
 | Auditoria (US5)                | Consulta somente leitura com filtros, detalhes e exportação em CSV; retenção de 365 dias; delegável pela matriz                                             |
@@ -63,7 +63,7 @@ Depois, ele registra o serviço com início automático e reinício em caso de f
 | Comando                                                          | Para quê                                                                     |
 | ---------------------------------------------------------------- | ---------------------------------------------------------------------------- |
 | `node setup.mjs`                                                 | Instala ou, se já instalado, só atualiza o banco e o serviço (idempotente)   |
-| `node setup.mjs install --update-tls --tls-pfx=...`              | Troca o certificado                                                          |
+| `node setup.mjs install --update-tls --tls-pfx=...`              | Troca o certificado ou passa uma instalação HTTP para HTTPS                  |
 | `node setup.mjs service install\|uninstall\|start\|stop\|status` | Controla o serviço (`uninstall` preserva os dados)                           |
 | `node setup.mjs doctor`                                          | Diagnóstico de Node, porta, certificado, permissões, disco e serviço         |
 | `node setup.mjs reset-ip-ranges`                                 | Recuperação: volta as faixas de acesso ao painel às redes privadas           |

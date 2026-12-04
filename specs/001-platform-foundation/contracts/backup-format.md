@@ -54,10 +54,10 @@ de 32 B derivada por scrypt (`maxmem` 256 MiB, sob o semáforo de 1 hash por vez
 ## Estrutura
 
 ```text
-[ magic "MIBK" (4 B) ][ format version u16 = 1 ]
+[ magic "NXBK" (4 B) ][ format version u16 = 1 ]
 [ header length u32 ][ header JSON (UTF-8, não cifrado) ][ keyCheck (32 B) ]
 [ chunk 1 ] ... [ chunk N ]
-[ assinatura: "MISG" (4 B) ][ chave pública Ed25519 (32 B) ][ assinatura Ed25519 (64 B) ]
+[ assinatura: "NXSG" (4 B) ][ chave pública Ed25519 (32 B) ][ assinatura Ed25519 (64 B) ]
 ```
 
 ### Assinatura de procedência
@@ -71,7 +71,7 @@ que um arquivo forjado seja restaurado sem aviso, todo backup gerado pela instal
   instalador; fica **fora** do banco e, portanto, fora de qualquer backup). Assina sem senha,
   então backups automáticos continuam sem intervenção.
 - Assinatura = Ed25519 sobre `"nxbk-sig/v1" ‖ SHA-256(todos os bytes do arquivo antes do trecho
-  "MISG")`, calculado em stream durante a gravação.
+  "NXSG")`, calculado em stream durante a gravação.
 - Um arquivo é **verificado** quando a assinatura é válida e a chave pública do trecho é a desta
   instalação. Caso contrário (backup de outra instalação, `.env` perdido ou trocado, assinatura
   ausente ou inválida) ele é **não verificado**: pode ser restaurado, mas só com confirmação
@@ -157,16 +157,20 @@ internamente sem tentar adquirir a trava de novo. Nada muda no sistema até a se
 serem verificados; o banco restaurado é **preparado por completo antes da troca**, e a troca dos
 diretórios é o único ponto sem volta.
 
-1. **Verificação síncrona** (antes de responder `202`, com o site no ar): passos 1–4 da
+1. **Verificação síncrona** (antes de responder, com o site no ar): passos 1–4 da
    validação; se `backup_runs.signature` não for `valid`, exige `acceptUnverified: true`
    (senão `422 unverified_backup`). Senha errada → `400 bad_backup_password` auditado, sem manutenção nem backup de
-   segurança. Após 5 senhas erradas em 15 minutos, novas tentativas de restauração são recusadas
-   com `429 locked` por 15 minutos (contador em memória, por instalação).
-2. Responde `202`; extrai e verifica (passos 5–6) em `data/tmp/restore-<id>/` com o site no ar,
-   recalculando a assinatura; se o resultado não for `valid` e não houver `acceptUnverified`,
-   aborta aqui.
-   Todo caminho declarado em `backup.paths` que não vier no arquivo é criado vazio no staging,
-   para que **todos** os caminhos sejam trocados juntos. Falha → staging apagado, nada alterado.
+   segurança. A 5ª senha errada em 15 minutos abre um bloqueio **fixo** de 15 minutos: novas
+   tentativas de restauração (e de troca da senha de backup) recebem `429 locked` com
+   `retryAfterSeconds` (contador em memória, por instalação).
+2. Ainda antes de responder, extrai e verifica (passos 5–6) em `data/tmp/restore-<id>/` com o
+   site no ar, recalculando a assinatura; se o resultado não for `valid` e não houver
+   `acceptUnverified`, recusa. Todo caminho declarado em `backup.paths` que não vier no arquivo é
+   criado vazio no staging, para que **todos** os caminhos sejam trocados juntos. Falha → staging
+   apagado, nada alterado, `422 unprocessable` (`invalid_backup` ou `unverified_backup`) e
+   `backup.restore` com `outcome=error`. Só então responde `202`; os passos seguintes rodam em
+   segundo plano, depois que a resposta sai (espera curta antes de entrar em manutenção, para
+   não cancelar o próprio `202`).
 3. Modo manutenção; cancela os downloads, pausa os jobs e aguarda as requisições em andamento
    terminarem (máx. 30 s). Se alguma não terminar, a restauração é **abortada** (sai da
    manutenção, nada é trocado, `backup.restore` com `outcome=error`): uma escrita tardia no banco

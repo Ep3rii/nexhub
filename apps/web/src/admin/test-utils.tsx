@@ -1,7 +1,7 @@
 import type { MeResponse } from "@nexhub/shared";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, vi } from "vitest";
+import { afterEach, onTestFinished, vi } from "vitest";
 import AdminApp from "./index.tsx";
 
 /** Utilitários dos testes do painel: `fetch` simulado por rota e montagem da casca. */
@@ -116,3 +116,39 @@ export async function submitLogin(el: HTMLElement, username: string, password: s
 export const text = (el: HTMLElement) => el.textContent ?? "";
 export const menuLabels = (el: HTMLElement) =>
   [...el.querySelectorAll('nav[aria-label="Menu do painel"] a')].map((a) => a.textContent);
+
+/** Captura os downloads feitos por `saveFile` e `saveUrl` (o jsdom não tem `URL.createObjectURL`). */
+export function captureDownloads() {
+  const saved: { name: string; blob?: Blob; href?: string }[] = [];
+  const blobs = new Map<string, Blob>();
+  let n = 0;
+  const urlStatic = URL as unknown as {
+    createObjectURL?: (b: Blob) => string;
+    revokeObjectURL?: (u: string) => void;
+  };
+  const original = { create: urlStatic.createObjectURL, revoke: urlStatic.revokeObjectURL };
+  urlStatic.createObjectURL = (b: Blob) => {
+    const href = `blob:teste/${++n}`;
+    blobs.set(href, b);
+    return href;
+  };
+  urlStatic.revokeObjectURL = (u: string) => {
+    blobs.delete(u);
+  };
+  const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+    this: HTMLAnchorElement,
+  ) {
+    const blob = blobs.get(this.href);
+    if (blob) saved.push({ name: this.download, blob });
+    else if (this.download) saved.push({ name: this.download, href: this.getAttribute("href") ?? "" });
+  });
+  onTestFinished(() => {
+    click.mockRestore();
+    urlStatic.createObjectURL = original.create;
+    urlStatic.revokeObjectURL = original.revoke;
+  });
+  return saved;
+}
+
+export const buttonByText = (label: string, scope: ParentNode = document.body) =>
+  [...scope.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.trim() === label);

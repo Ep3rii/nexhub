@@ -117,8 +117,15 @@ export function backupRoutes(r: Router, ctx: CoreContext, s: BackupService): voi
     if (row.status === "running") {
       throw new AppError("conflict", { reason: "busy", message: "Este backup ainda está em andamento." });
     }
-    if (row.file_name) rmSync(s.runner.filePath(row.file_name), { force: true });
-    s.repo.remove(row.id);
+    // sob a trava: um backup ou uma restauração em andamento pode estar lendo este arquivo
+    const token = s.lock.tryAcquire();
+    if (!token) throw busy();
+    try {
+      if (row.file_name) rmSync(s.runner.filePath(row.file_name), { force: true });
+      s.repo.remove(row.id);
+    } finally {
+      s.lock.release(token);
+    }
     audit(c, "backup.delete", "success", { arquivo: row.file_name, tipo: row.kind }, row.id);
     return c.body(null, 204);
   });

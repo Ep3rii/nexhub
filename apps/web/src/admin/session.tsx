@@ -1,6 +1,6 @@
 import { type Action, loginResponseSchema, type MeResponse, meResponseSchema } from "@nexhub/shared";
 import { createContext, type ReactNode, use, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { type ApiClient, createApiClient } from "./api/client.ts";
+import { type ApiClient, ApiError, createApiClient, describeError } from "./api/client.ts";
 
 /**
  * Sessão do painel (T069): carrega `/auth/me`, guarda o token CSRF no cliente, volta para o
@@ -9,13 +9,21 @@ import { type ApiClient, createApiClient } from "./api/client.ts";
 
 export type SessionState =
   | { status: "loading" }
-  | { status: "anonymous"; expired: boolean }
+  | {
+      status: "anonymous";
+      expired: boolean;
+      /** A carga inicial falhou por outro motivo que não falta de sessão (rede, manutenção, IP). */
+      problem?: ReturnType<typeof describeError> | undefined;
+    }
   | { status: "ready"; me: MeResponse };
 
 export interface SessionValue {
   state: SessionState;
   api: ApiClient;
+  /** A última resposta da API foi `503 maintenance` (some na próxima resposta de sucesso). */
+  maintenance: boolean;
   login(username: string, password: string): Promise<void>;
+  /** Encerra a sessão; se o servidor não confirmar, a sessão continua e o erro sobe para a tela. */
   logout(): Promise<void>;
   /** Recarrega `/auth/me` (após trocar a senha ou mudar permissões). */
   refresh(): Promise<void>;
@@ -48,6 +56,9 @@ export function SessionProvider({
   const [state, setState] = useState<SessionState>({ status: "loading" });
   const stateRef = useRef(state);
   stateRef.current = state;
+  const [maintenance, setMaintenance] = useState(false);
+  const maintenanceRef = useRef(maintenance);
+  maintenanceRef.current = maintenance;
 
   const api = useMemo(
     () =>
@@ -65,6 +76,12 @@ export function SessionProvider({
             setState({ status: "ready", me: { ...current.me, mustChangePassword: true } });
           }
         },
+        onMaintenance: () => {
+          if (!maintenanceRef.current) setMaintenance(true);
+        },
+        onSuccess: () => {
+          if (maintenanceRef.current) setMaintenance(false);
+        },
       }),
     [fetch],
   );
@@ -75,8 +92,16 @@ export function SessionProvider({
       api.setCsrfToken(me.csrfToken);
       setState({ status: "ready", me });
     } catch (err) {
-      // 401 já levou ao login pelo `onUnauthenticated`; outros erros sobem para a tela
-      if (stateRef.current.status === "loading") setState({ status: "anonymous", expired: false });
+      // 401 já levou ao login pelo `onUnauthenticated`; na carga inicial, outros erros (rede,
+      // manutenção, IP fora das faixas) aparecem na tela de login; depois disso sobem para a tela
+      if (stateRef.current.status === "loading") {
+        const noSession = err instanceof ApiError && err.code === "unauthenticated";
+        setState({
+          status: "anonymous",
+          expired: false,
+          problem: noSession ? undefined : describeError(err),
+        });
+      }
       throw err;
     }
   }, [api]);
@@ -97,10 +122,13 @@ export function SessionProvider({
   const logout = useCallback(async () => {
     try {
       await api.post("/auth/logout", undefined, null);
-    } finally {
-      api.setCsrfToken(null);
-      setState({ status: "anonymous", expired: false });
+    } catch (err) {
+      // sessão já encerrada no servidor (401) dá no mesmo; outros erros (rede, manutenção)
+      // mantêm a sessão na tela para a pessoa tentar de novo
+      if (!(err instanceof ApiError && err.code === "unauthenticated")) throw err;
     }
+    api.setCsrfToken(null);
+    setState({ status: "anonymous", expired: false });
   }, [api]);
 
   const can = useCallback(
@@ -113,8 +141,8 @@ export function SessionProvider({
   );
 
   const value = useMemo(
-    () => ({ state, api, login, logout, refresh, can }),
-    [state, api, login, logout, refresh, can],
+    () => ({ state, api, maintenance, login, logout, refresh, can }),
+    [state, api, maintenance, login, logout, refresh, can],
   );
   return <SessionContext value={value}>{children}</SessionContext>;
 }

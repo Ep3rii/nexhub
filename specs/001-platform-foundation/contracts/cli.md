@@ -7,12 +7,13 @@ Windows e Linux. Saída em pt-BR; código de saída `0` = sucesso, `1` = erro de
 | Comando | Descrição |
 |---|---|
 | `install` | Assistente interativo (padrão quando sem comando). Idempotente (FR-005). |
-| `install --non-interactive --site-name=... --port=... --transport=http\|https\|proxy [--tls-pfx=... \| --tls-cert=... --tls-key=...] [--trusted-proxies=...] --public-origin=... --data-dir=... --admin-user=... --admin-name=...` | Senhas lidas de `NEXHUB_SETUP_ADMIN_PASSWORD` e `NEXHUB_SETUP_BACKUP_PASSWORD` (nunca por argumento, para não ficar no histórico). |
-| `install --update-tls --tls-pfx=... \| --tls-cert=... --tls-key=...` | Copia o novo certificado para `data/tls/`, valida e reinicia o serviço. |
+| `install --non-interactive --site-name=... [--port=8020] --transport=http\|https\|proxy [--tls-pfx=... \| --tls-cert=... --tls-key=...] [--http-redirect-port=...] [--trusted-proxies=...] --public-origin=... [--data-dir=./data] --admin-user=... --admin-name=...` | Senhas lidas de `NEXHUB_SETUP_ADMIN_PASSWORD`, `NEXHUB_SETUP_BACKUP_PASSWORD` e, se o `.pfx` tiver senha, `NEXHUB_SETUP_TLS_PASSPHRASE` (nunca por argumento, para não ficar no histórico). `--port` tem padrão `8020` e `--data-dir`, `./data`. `--http-redirect-port` só vale em `https`: escuta HTTP nessa porta só para redirecionar para HTTPS. |
+| `install --update-tls --tls-pfx=... \| --tls-cert=... --tls-key=... [--public-origin=https://...] [--http-redirect-port=...]` | Valida o novo certificado no servidor, copia para `data/tls/` e **reinicia** o serviço (`restart` do WinSW no Windows, `systemctl restart` no Linux), porque o servidor só lê o certificado ao subir. Numa instalação `http`, passa para `https`: grava `NEXHUB_TRANSPORT=https` e troca a origem pública `http://` por `https://` na porta do servidor (ou usa `--public-origin`). Não vale em `proxy`, onde o certificado fica no proxy. Senha do `.pfx` em `NEXHUB_SETUP_TLS_PASSPHRASE`. |
 | `service install` / `service uninstall` | Registra/remove o serviço (WinSW no Windows, unit systemd no Linux). `uninstall` preserva `data/` (FR-008). |
 | `service start\|stop\|status` | Atalhos para o gerenciador do SO. |
-| `reset-ip-ranges` | Restaura `access.ipRanges` para o padrão (FR-010b). Exige execução local com acesso ao `.env`. |
-| `reset-admin-password --user=...` | Gera senha temporária para um administrador (recuperação local). Registrado na auditoria. |
+| `reset-ip-ranges` | Restaura `access.ipRanges` para o padrão (FR-010b). Exige execução local, como administrador/root (código `2` sem privilégio, salvo com `--skip-service`). |
+| `reset-admin-password --user=...` | Gera senha temporária para um administrador (recuperação local). Registrado na auditoria. Exige privilégio como o `reset-ip-ranges`. |
+| `--skip-service` (qualquer comando) | Não cria a conta nem registra/reinicia o serviço e dispensa o privilégio de administrador/root. Para contêiner e testes. |
 | `doctor` | Verifica Node, porta, certificado (validade e leitura pela conta do serviço), dono e permissões de tudo em `data/`, espaço em disco, serviço. |
 
 Comandos que abrem o banco (`reset-*`, `install` em reexecução) são executados pelo próprio

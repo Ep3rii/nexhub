@@ -45,24 +45,31 @@ export function Loading() {
 /**
  * Envio de formulário (T114): ocupado, erros por campo e problema geral num lugar só. `run(fn)`
  * devolve o resultado, ou `undefined` se falhou; edição concorrente (`version_mismatch`) mostra a
- * mensagem padrão e chama `onConflict` (ex.: recarregar os dados).
+ * mensagem padrão e chama `onConflict` (ex.: recarregar os dados). Erros por campo vindos da API
+ * guardam o código de referência em `reference`, para o resumo de erros (`FormErrors`) mostrar.
  */
 export function useSubmit(opts: { onConflict?: () => void } = {}) {
-  const [fields, setFields] = useState<Record<string, string> | undefined>();
+  const [state, setState] = useState<{ fields: Record<string, string> | undefined; reference?: string }>({
+    fields: undefined,
+  });
   const [problem, setProblem] = useState<Problem | null>(null);
   const [busy, setBusy] = useState(false);
   const onConflict = useRef(opts.onConflict);
   onConflict.current = opts.onConflict;
 
+  /** Erros por campo da validação local (sem código de referência). */
+  const setFields = useCallback((fields: Record<string, string> | undefined) => setState({ fields }), []);
+
   const run = useCallback(async <T,>(fn: () => Promise<T>): Promise<T | undefined> => {
     setBusy(true);
-    setFields(undefined);
+    setState({ fields: undefined });
     setProblem(null);
     try {
       return await fn();
     } catch (err) {
-      if (err instanceof ApiError && err.fields) setFields(err.fields);
-      else setProblem(describeError(err));
+      if (err instanceof ApiError && err.fields) {
+        setState({ fields: err.fields, ...(err.ref ? { reference: err.ref } : {}) });
+      } else setProblem(describeError(err));
       if (err instanceof ApiError && err.reason === "version_mismatch") onConflict.current?.();
       return undefined;
     } finally {
@@ -70,7 +77,15 @@ export function useSubmit(opts: { onConflict?: () => void } = {}) {
     }
   }, []);
 
-  return { fields, setFields, problem, setProblem, busy, run };
+  return {
+    fields: state.fields,
+    reference: state.reference,
+    setFields,
+    problem,
+    setProblem,
+    busy,
+    run,
+  };
 }
 
 export function useLoad<T>(load: () => Promise<T>) {

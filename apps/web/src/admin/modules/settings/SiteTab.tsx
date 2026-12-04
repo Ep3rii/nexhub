@@ -19,7 +19,7 @@ export function SiteTab({
   const { api } = useSession();
   const toast = useToast();
   const [value, setValue] = useState(name);
-  const { fields, setFields, problem, busy, run } = useSubmit({ onConflict });
+  const { fields, reference, setFields, problem, busy, run } = useSubmit({ onConflict });
   const error = fields?.name;
 
   async function save(e: FormEvent) {
@@ -40,7 +40,12 @@ export function SiteTab({
 
   return (
     <form onSubmit={save} noValidate className="flex max-w-2xl flex-col gap-4">
-      <FormErrors errors={error ? { name: error } : undefined} labels={{ name: "Nome do site" }} />
+      <FormErrors
+        errors={error ? { name: error } : undefined}
+        labels={{ name: "Nome do site" }}
+        fieldIds={{ name: "site-name" }}
+        reference={reference}
+      />
       <ProblemAlert problem={problem} />
       <TextField
         id="site-name"

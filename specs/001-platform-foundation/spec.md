@@ -70,7 +70,7 @@ tentar senha errada repetidamente e confirmar o bloqueio.
 
 1. **Given** um usuário ativo, **When** informa credenciais corretas em `#/admin`, **Then** entra
    no painel e vê apenas os itens de menu que suas permissões permitem.
-2. **Given** 5 tentativas erradas para a mesma conta ou do mesmo endereço em 15 minutos,
+2. **Given** 5 tentativas erradas para a mesma conta em 15 minutos,
    **When** ocorre nova tentativa, **Then** o login é recusado por 15 minutos com mensagem
    genérica, sem revelar se o usuário existe.
 3. **Given** um usuário logado, **When** troca a senha informando a senha atual, **Then** a nova
@@ -336,8 +336,8 @@ contém link nem código do painel.
   Administrador.
 - **FR-029**: O sistema MUST vir com dois perfis personalizados de exemplo editáveis, "Editor"
   e "Autor". Cada módulo de conteúdo futuro declara os alcances padrão desses perfis (diretriz:
-  Editor com Todos em todas as ações e áreas; Autor com ver Todos, criar, editar e excluir
-  Próprios, publicar Nenhum), aplicados conforme FR-024. Nesta fase, sem recursos de conteúdo,
+  Editor com Todos em todas as ações e áreas; Autor com ver Todos, criar Todos, editar e excluir
+  Próprios, publicar Nenhum; `create` só tem Nenhum/Todos), aplicados conforme FR-024. Nesta fase, sem recursos de conteúdo,
   eles só podem ver os próprios dados de conta e trocar a própria senha.
 
 **Auditoria**

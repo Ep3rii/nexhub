@@ -113,7 +113,7 @@ export function buildApp(core: Core, opts: BuildAppOptions = {}): Hono<AppEnv> {
   );
 
   // 5. sessão + verificação de origem (CSRF parte 1)
-  app.use(`${API_PREFIX}/*`, sessionMiddleware(ctx));
+  app.use(`${API_PREFIX}/*`, sessionMiddleware(ctx, API_PREFIX));
 
   // 6. rotas dos módulos, cada uma com limite de corpo e guarda própria
   const limit = bodyLimit({
@@ -157,6 +157,7 @@ export function buildApp(core: Core, opts: BuildAppOptions = {}): Hono<AppEnv> {
     } else if (appErr.status >= 500 && appErr.code !== "maintenance") {
       log.error("erro interno", { err, path: c.req.path });
     }
+    if (appErr.code === "forbidden" && !appErr.audited) auditRefusal(ctx, c, appErr);
     if (appErr.retryAfterSeconds !== undefined) c.header("Retry-After", String(appErr.retryAfterSeconds));
     if (c.req.path.startsWith("/api/")) c.header("Cache-Control", "no-store");
     return c.json(appErr.toBody(ref), appErr.status as 400);
@@ -168,6 +169,43 @@ export function buildApp(core: Core, opts: BuildAppOptions = {}): Hono<AppEnv> {
   });
 
   return app;
+}
+
+/**
+ * Recusa `403` lançada pelo serviço (escopo, delegação, perfil de sistema, administrador) que
+ * ainda não foi auditada: grava `denied` com a mesma ação que a guarda usaria para a rota
+ * (`<recurso>.<ação>` ou `<módulo>.<método>`). Recusas da guarda e do `authz` já vêm marcadas.
+ */
+function auditRefusal(ctx: Core["ctx"], c: import("hono").Context<AppEnv>, err: AppError): void {
+  const session = c.get("session");
+  if (!session) return;
+  const route = c.get("route");
+  const access = route?.access;
+  const byResource = access && "resource" in access ? access : undefined;
+  let itemId: string | undefined;
+  try {
+    itemId = c.req.param("id") || undefined;
+  } catch {
+    itemId = undefined;
+  }
+  try {
+    ctx.audit.record({
+      userId: session.user.id,
+      username: session.user.username,
+      action: byResource
+        ? `${byResource.resource}.${byResource.action}`
+        : route
+          ? `${route.module}.${route.method.toLowerCase()}`
+          : "access.denied",
+      resource: byResource?.resource ?? route?.path ?? c.req.path,
+      outcome: "denied",
+      ip: c.get("ip"),
+      summary: { motivo: err.message, ...(err.reason ? { reason: err.reason } : {}) },
+      ...(itemId ? { itemId } : {}),
+    });
+  } catch (auditErr) {
+    (c.get("logger") ?? ctx.logger).error("falha ao auditar recusa", { err: auditErr });
+  }
 }
 
 /** Lê e valida o corpo JSON com um esquema Zod (erros viram `400 validation` com campos). */

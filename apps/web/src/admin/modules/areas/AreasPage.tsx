@@ -27,7 +27,7 @@ export default function AreasPage() {
   const areas = useLoad(useCallback(() => api.get("/areas", areaListSchema), [api]));
   const [name, setName] = useState("");
   const [pending, setPending] = useState<Pending>(null);
-  const { fields, setFields, problem, busy, run } = useSubmit({ onConflict: areas.reload });
+  const { fields, reference, setFields, problem, busy, run } = useSubmit({ onConflict: areas.reload });
 
   async function create(e: FormEvent) {
     e.preventDefault();
@@ -89,6 +89,7 @@ export default function AreasPage() {
               </Button>
               <Button
                 variant="secondary"
+                disabled={busy}
                 onClick={() => toggle(a)}
                 aria-label={`${a.active ? "Desativar" : "Reativar"} ${a.name}`}
               >
@@ -135,7 +136,12 @@ export default function AreasPage() {
           </Button>
         </form>
       ) : null}
-      <FormErrors errors={pending ? undefined : fields} labels={{ name: "Nome" }} />
+      <FormErrors
+        errors={pending ? undefined : fields}
+        labels={{ name: "Nome" }}
+        fieldIds={{ name: "area-name" }}
+        reference={reference}
+      />
       <ProblemAlert problem={problem ?? areas.problem} />
       <Table
         caption="Áreas cadastradas"
@@ -143,12 +149,15 @@ export default function AreasPage() {
         rows={areas.data?.items ?? []}
         rowKey={(a) => a.id}
         busy={areas.busy}
+        failed={Boolean(areas.problem)}
         emptyMessage="Nenhuma área cadastrada."
       />
 
       {pending?.kind === "rename" ? (
         <RenameDialog
-          area={pending.area}
+          // depois de um conflito a lista recarrega: o diálogo passa a usar a versão atual da área
+          area={areas.data?.items.find((a) => a.id === pending.area.id) ?? pending.area}
+          onConflict={areas.reload}
           onClose={() => setPending(null)}
           onDone={async () => {
             setPending(null);
@@ -170,10 +179,21 @@ export default function AreasPage() {
   );
 }
 
-function RenameDialog({ area, onClose, onDone }: { area: AreaDto; onClose: () => void; onDone: () => void }) {
+function RenameDialog({
+  area,
+  onClose,
+  onDone,
+  onConflict,
+}: {
+  area: AreaDto;
+  onClose: () => void;
+  onDone: () => void;
+  /** Outra pessoa alterou a área: recarrega a lista (o nome digitado continua no campo). */
+  onConflict: () => void;
+}) {
   const { api } = useSession();
   const [name, setName] = useState(area.name);
-  const { fields, setFields, problem, busy, run } = useSubmit();
+  const { fields, reference, setFields, problem, busy, run } = useSubmit({ onConflict });
 
   async function submit(e?: FormEvent) {
     e?.preventDefault();
@@ -204,7 +224,13 @@ function RenameDialog({ area, onClose, onDone }: { area: AreaDto; onClose: () =>
         </>
       }
     >
-      <form onSubmit={submit} noValidate>
+      <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+        <FormErrors
+          errors={fields}
+          labels={{ name: "Nome" }}
+          fieldIds={{ name: "rename-area" }}
+          reference={reference}
+        />
         <ProblemAlert problem={problem} />
         <TextField
           id="rename-area"

@@ -28,6 +28,8 @@ export interface TableProps<T> {
   emptyMessage?: string;
   pagination?: Pagination;
   busy?: boolean;
+  /** A carga falhou (o erro aparece fora da tabela): sem linhas, não afirma que a lista está vazia. */
+  failed?: boolean;
 }
 
 export function pageCount(total: number, pageSize: number): number {
@@ -43,6 +45,7 @@ export function Table<T>({
   emptyMessage = "Nenhum registro encontrado.",
   pagination,
   busy = false,
+  failed = false,
 }: TableProps<T>) {
   const pages = pagination ? pageCount(pagination.total, pagination.pageSize) : 1;
   return (
@@ -63,7 +66,7 @@ export function Table<T>({
             {rows.length === 0 ? (
               <tr>
                 <td colSpan={columns.length} className="px-3 py-6 text-center text-ink-700">
-                  {emptyMessage}
+                  {busy ? "Carregando…" : failed ? "Não foi possível carregar a lista." : emptyMessage}
                 </td>
               </tr>
             ) : (

@@ -51,27 +51,28 @@ export function authRoutes(router: Router, ctx: CoreContext, passwords: AuthPass
     async (c) => {
       const body = await readJson(c, loginRequestSchema);
       const ip = c.get("ip");
-      const typed = body.username.trim().slice(0, 64);
       // só por conta (decisão de 2026-12-04): sem bloqueio por endereço de origem
       const keys = [userKey(body.username)];
-      const audit = (outcome: "success" | "denied", userId: number | null, reason?: string) =>
+      const user = access().findForLogin(body.username);
+      // o nome digitado só vai para a auditoria quando a conta existe (com a grafia cadastrada):
+      // senão pode ser uma senha digitada no campo errado
+      const audit = (reason: string) =>
         ctx.audit.record({
-          userId,
-          username: typed || "(vazio)",
+          userId: null,
+          username: user?.username ?? "anônimo",
           action: "auth.login",
-          outcome,
+          outcome: "denied",
           ip,
-          ...(reason ? { summary: { reason } } : {}),
+          summary: { reason },
         });
 
       // bloqueado: recusa sem calcular hash e sem registrar nova tentativa (FR-013)
       const locked = throttle.lockedFor(keys);
       if (locked !== null) {
-        audit("denied", null, "locked");
+        audit("locked");
         throw lockedError(locked);
       }
 
-      const user = access().findForLogin(body.username);
       let ok = false;
       let needsRehash = false;
       if (user && user.status === "active") {
@@ -84,13 +85,13 @@ export function authRoutes(router: Router, ctx: CoreContext, passwords: AuthPass
       // ganha palpites extras) e nada é registrado (o bloqueio não se prolonga)
       const lockedNow = throttle.lockedFor(keys);
       if (lockedNow !== null) {
-        audit("denied", null, "locked");
+        audit("locked");
         throw lockedError(lockedNow);
       }
       const authUser = ok && user ? access().getAuthUser(user.id) : null;
       if (!user || !authUser) {
         throttle.recordFailure(keys);
-        audit("denied", null, "invalid_credentials");
+        audit("invalid_credentials");
         throw new AppError("unauthenticated", { message: GENERIC_LOGIN_FAILURE });
       }
 

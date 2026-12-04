@@ -1,7 +1,19 @@
 import type { BackupListResponse, BackupRun } from "@nexhub/shared";
 import { act } from "react";
-import { describe, expect, it } from "vitest";
-import { err, fakeFetch, json, me, menuLabels, render, text, type, until } from "../test-utils.tsx";
+import { describe, expect, it, vi } from "vitest";
+import {
+  captureDownloads,
+  err,
+  fakeFetch,
+  flush,
+  json,
+  me,
+  menuLabels,
+  render,
+  text,
+  type,
+  until,
+} from "../test-utils.tsx";
 
 /** Tela de backups (T095) contra a API simulada. */
 
@@ -66,7 +78,7 @@ describe("backups", () => {
     expect(text(el)).toContain("Enviado");
     expect(text(el)).toContain("3,0 MB");
     expect(text(el)).toContain("Verificado");
-    expect(el.querySelector('a[href="/api/v1/backups/1/download"]')).not.toBeNull();
+    expect(el.querySelector('button[aria-label^="Baixar backup"]')).not.toBeNull();
   });
 
   it("quem não é administrador não vê o item nem abre a tela", async () => {
@@ -144,6 +156,8 @@ describe("backups", () => {
     act(() => inDialog("Restaurar")?.click());
     await until(() => text(dialog() as HTMLElement).includes("Senha de backup incorreta."));
     expect((document.body.querySelector("#restore-password") as HTMLInputElement).value).toBe("");
+    // o código de referência aparece junto do resumo de erros por campo (revisão T118 h)
+    expect(text(dialog() as HTMLElement)).toContain("Código de referência: ref-1");
 
     type(document.body.querySelector("#restore-password") as HTMLInputElement, "a-senha-certa-123");
     act(() => inDialog("Restaurar")?.click());
@@ -195,5 +209,209 @@ describe("backups", () => {
       newPassword: "senha-nova-do-backup",
     });
     expect(text(el)).toContain("Sem a senha de backup nenhum backup pode ser restaurado");
+  });
+
+  it("o resumo de erros leva o foco a cada campo, inclusive à caixa de aceite (revisão T118 d)", async () => {
+    fakeFetch({
+      "GET /auth/me": () => json(200, me()),
+      "GET /backups": () => json(200, list()),
+    });
+    const el = await render("/admin/backups");
+    await until(() => el.querySelector('button[aria-label^="Restaurar backup"]') !== null);
+    act(() => el.querySelectorAll<HTMLButtonElement>('button[aria-label^="Restaurar backup"]')[1]?.click());
+    await until(() => dialog() !== null);
+    act(() => inDialog("Restaurar")?.click());
+    await until(() => text(dialog() as HTMLElement).includes("Digite RESTAURAR"));
+
+    const links = [...(dialog() as HTMLElement).querySelectorAll<HTMLAnchorElement>('[role="alert"] a')];
+    const target = (label: string) => links.find((a) => a.textContent?.startsWith(label));
+    act(() => target("Confirmação")?.click());
+    expect(document.activeElement?.id).toBe("restore-confirm");
+    act(() => target("Senha de backup")?.click());
+    expect(document.activeElement?.id).toBe("restore-password");
+    act(() => target("Backup não verificado")?.click());
+    expect(document.activeElement?.id).toBe("restore-accept");
+    // a caixa mostra o próprio erro, ligado por aria-describedby
+    const box = document.body.querySelector("#restore-accept") as HTMLElement;
+    expect(box.getAttribute("aria-invalid")).toBe("true");
+    expect(document.getElementById(box.getAttribute("aria-describedby") ?? "")?.textContent).toContain(
+      "Confirme que quer restaurar",
+    );
+
+    // senha de backup e agendamento (com o diálogo fechado)
+    act(() => inDialog("Cancelar")?.click());
+    await until(() => dialog() === null);
+    type(el.querySelector("#backup-new") as HTMLInputElement, "curta");
+    act(() => button("Trocar senha de backup")?.click());
+    await until(() => text(el).includes("Senha atual: Informe"));
+    const pwLink = [...el.querySelectorAll<HTMLAnchorElement>('[role="alert"] a')].find((a) =>
+      a.textContent?.startsWith("Senha nova"),
+    );
+    act(() => pwLink?.click());
+    expect(document.activeElement?.id).toBe("backup-new");
+
+    type(el.querySelector("#schedule-retention") as HTMLInputElement, "0");
+    act(() => button("Salvar agendamento")?.click());
+    await until(() => text(el).includes("Guardar por: Informe"));
+    const schedLink = [...el.querySelectorAll<HTMLAnchorElement>('[role="alert"] a')].find((a) =>
+      a.textContent?.startsWith("Guardar por"),
+    );
+    act(() => schedLink?.click());
+    expect(document.activeElement?.id).toBe("schedule-retention");
+  });
+
+  it("baixar confere o backup antes e usa o link direto (sem carregar na memória); se a API recusar, mostra o erro (revisão T118 j)", async () => {
+    const saved = captureDownloads();
+    fakeFetch({
+      "GET /auth/me": () => json(200, me()),
+      "GET /backups": () => json(200, list()),
+      "GET /backups/1": [
+        () => json(200, list().items[0]),
+        () => json(404, err("not_found", { message: "Arquivo do backup não encontrado.", ref: "ref-dl" })),
+      ],
+    });
+    const el = await render("/admin/backups");
+    await until(() => el.querySelector('button[aria-label^="Baixar backup"]') !== null);
+    const baixar = () => el.querySelector<HTMLButtonElement>('button[aria-label^="Baixar backup"]');
+
+    act(() => baixar()?.click());
+    await until(() => saved.length > 0);
+    expect(saved[0]?.href).toBe("/api/v1/backups/1/download");
+    expect(saved[0]?.blob).toBeUndefined();
+
+    act(() => baixar()?.click());
+    await until(() => text(el).includes("Arquivo do backup não encontrado."));
+    expect(text(el)).toContain("ref-dl");
+    expect(saved).toHaveLength(1);
+  });
+
+  it("excluir desativa o botão de confirmação enquanto a exclusão está em andamento", async () => {
+    let answer: (r: Response) => void = () => {};
+    fakeFetch({
+      "GET /auth/me": () => json(200, me()),
+      "GET /backups": () => json(200, list()),
+      "DELETE /backups/1": () => json(409, err("conflict", { reason: "busy" })),
+    });
+    const original = globalThis.fetch;
+    globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) =>
+      init?.method === "DELETE"
+        ? new Promise<Response>((r) => {
+            answer = r;
+          })
+        : original(input, init)) as typeof fetch;
+    const el = await render("/admin/backups");
+    await until(() => el.querySelector('button[aria-label^="Excluir backup"]') !== null);
+    act(() => el.querySelector<HTMLButtonElement>('button[aria-label^="Excluir backup"]')?.click());
+    await until(() => dialog() !== null);
+    act(() => inDialog("Excluir")?.click());
+    await flush();
+    expect(inDialog("Excluir")?.disabled).toBe(true);
+    await act(async () => answer(json(409, err("conflict", { reason: "busy" }))));
+    await until(() => text(el).includes("Já há um backup ou uma restauração em andamento"));
+    expect(dialog()).toBeNull();
+  });
+
+  it("agendamento: depois de um conflito, o formulário volta com os valores atuais e avisa (revisão T118 c)", async () => {
+    fakeFetch({
+      "GET /auth/me": () => json(200, me()),
+      "GET /backups": [
+        () => json(200, list()),
+        () =>
+          json(
+            200,
+            list({ schedule: { enabled: true, time: "05:00", retentionDays: 7 }, scheduleVersion: 4 }),
+          ),
+      ],
+      "PUT /backups/schedule": () => json(409, err("conflict", { reason: "version_mismatch" })),
+    });
+    const el = await render("/admin/backups");
+    await until(() => el.querySelector("#schedule-time") !== null);
+    type(el.querySelector("#schedule-time") as HTMLInputElement, "03:30");
+    act(() => button("Salvar agendamento")?.click());
+    await until(() => (el.querySelector("#schedule-time") as HTMLInputElement).value === "05:00");
+    expect((el.querySelector("#schedule-retention") as HTMLInputElement).value).toBe("7");
+    expect(text(el)).toContain("Outra pessoa alterou o agendamento");
+  });
+
+  it("restauração interrompida pelo servidor sai de 'em andamento' e avisa com o código (revisão T118 a)", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    try {
+      fakeFetch({
+        "GET /auth/me": () => json(200, me()),
+        "GET /backups": [
+          () => json(200, list()),
+          () => json(200, list({ running: true })),
+          () => json(503, err("maintenance", { message: "Sistema em manutenção." })),
+          () => json(200, list({ running: false })),
+        ],
+        "POST /backups/1/restore": () => json(202, { restoreId: "rest-42" }),
+      });
+      const el = await render("/admin/backups");
+      await until(() => el.querySelector('button[aria-label^="Restaurar backup"]') !== null);
+      act(() => el.querySelector<HTMLButtonElement>('button[aria-label^="Restaurar backup"]')?.click());
+      await until(() => dialog() !== null);
+      type(document.body.querySelector("#restore-confirm") as HTMLInputElement, "RESTAURAR");
+      type(document.body.querySelector("#restore-password") as HTMLInputElement, "a-senha-certa-123");
+      act(() => inDialog("Restaurar")?.click());
+      await until(() => text(el).includes("Restauração em andamento"));
+
+      for (let i = 0; i < 3; i++) {
+        act(() => vi.advanceTimersByTime(2000));
+        await flush();
+      }
+      // o 503 do meio não conta nem aparece como erro: o aviso global de manutenção explica
+      await until(() => text(el).includes("A restauração não foi concluída"));
+      expect(text(el)).not.toContain("Restauração em andamento");
+      expect(text(el)).toContain("rest-42");
+      expect(text(el)).toContain("Auditoria");
+      expect(el.querySelector<HTMLButtonElement>('button[aria-label^="Restaurar backup"]')?.disabled).toBe(
+        false,
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("restaurar: fica ocupado enquanto o servidor confere o arquivo e mostra a recusa 422 (revisão T118)", async () => {
+    let answer: (r: Response) => void = () => {};
+    fakeFetch({
+      "GET /auth/me": () => json(200, me()),
+      "GET /backups": () => json(200, list()),
+    });
+    const original = globalThis.fetch;
+    globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) =>
+      String(input).endsWith("/restore")
+        ? new Promise<Response>((r) => {
+            answer = r;
+          })
+        : original(input, init)) as typeof fetch;
+    const el = await render("/admin/backups");
+    await until(() => el.querySelector('button[aria-label^="Restaurar backup"]') !== null);
+    act(() => el.querySelector<HTMLButtonElement>('button[aria-label^="Restaurar backup"]')?.click());
+    await until(() => dialog() !== null);
+    type(document.body.querySelector("#restore-confirm") as HTMLInputElement, "RESTAURAR");
+    type(document.body.querySelector("#restore-password") as HTMLInputElement, "a-senha-certa-123");
+    act(() => inDialog("Restaurar")?.click());
+    await flush();
+    expect(inDialog("Restaurar")?.disabled).toBe(true);
+    expect(inDialog("Cancelar")?.disabled).toBe(true);
+    expect(text(dialog() as HTMLElement)).toContain("Conferindo o arquivo");
+
+    await act(async () =>
+      answer(
+        json(
+          422,
+          err("unprocessable", {
+            reason: "invalid_backup",
+            message: "O arquivo não é um backup válido.",
+            ref: "ref-422",
+          }),
+        ),
+      ),
+    );
+    await until(() => text(dialog() as HTMLElement).includes("O arquivo não é um backup válido."));
+    expect(text(dialog() as HTMLElement)).toContain("ref-422");
+    expect(inDialog("Restaurar")?.disabled).toBe(false);
+    expect(text(el)).not.toContain("Restauração em andamento");
   });
 });

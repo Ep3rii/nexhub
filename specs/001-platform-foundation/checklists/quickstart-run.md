@@ -1,17 +1,24 @@
 # Roteiro de validação manual da especificação 001 (T115)
 
-Roteiro passo a passo para validar a versão `0.1.0-alpha.2` em máquinas virtuais limpas. Cada
-cenário segue o [quickstart](../quickstart.md).
+Roteiro passo a passo para validar a próxima pré-release, `0.1.0-alpha.3`, em máquinas virtuais
+limpas. A `0.1.0-alpha.2` ainda tem o nome antigo e não serve: gere e publique a `0.1.0-alpha.3`
+antes de começar. Cada cenário segue o [quickstart](../quickstart.md).
 
 - **Como registrar:** marque cada caixa e anote o resultado na coluna "Anotações". Em caso de
   falha, anote o que apareceu na tela, o **código de referência** (se houver) e o arquivo de log
   do dia em `data/logs/`.
 - **O que já está automatizado** (roda a cada push no CI, sem precisar de VM): os cenários 9
-  (parte automática), 13, 15 e 16, além de versões automatizadas dos cenários 6, 7, 8, 11, 12, 14
-  e 18. Mesmo assim, este roteiro repete os principais no ambiente real.
+  (parte automática), 15 e 16, além de versões automatizadas dos cenários 6, 7, 8, 11, 12, 14
+  e 18. O cenário 13 **não** roda no CI: rode `npm run bench:backup` à mão (ver a tabela). Mesmo
+  assim, este roteiro repete os principais no ambiente real.
 
 ## Preparação
 
+- [ ] **FR-070 (independência do legado):** no código-fonte da versão,
+  `git grep -n -i -E "\bmi_|mibk|misg|modelo" -- . ":!*.md"` não encontra nomes, prefixos nem
+  estruturas do sistema legado nem a sigla antiga. Os documentos (`*.md`) ficam de fora porque
+  explicam a substituição e o histórico; o único acerto esperado é o teste que garante que um
+  backup com a assinatura antiga (`MIBK`) é recusado.
 - [ ] Uma VM **Windows Server 2019 ou mais novo**, limpa, com o **Node.js 26 LTS** instalado
       "para todos os usuários".
 - [ ] Uma VM **Debian 12 ou Ubuntu 24.04**, limpa, com o Node.js 26 (pacote oficial

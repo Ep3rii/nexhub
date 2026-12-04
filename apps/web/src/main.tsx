@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { initCspNonce } from "./csp.ts";
 import { PublicApp } from "./public/index.tsx";
 import { isAdminPath, useHashPath } from "./router/index.ts";
+import { ErrorBoundary } from "./ui/ErrorBoundary.tsx";
 import "./styles/index.css";
 
 // O painel é um chunk separado, baixado só quando a rota é #/admin* (FR-061).
@@ -20,9 +21,11 @@ export function App() {
   const path = useHashPath();
   if (isAdminPath(path)) {
     return (
-      <Suspense fallback={<Loading />}>
-        <AdminApp path={path} />
-      </Suspense>
+      <ErrorBoundary>
+        <Suspense fallback={<Loading />}>
+          <AdminApp path={path} />
+        </Suspense>
+      </ErrorBoundary>
     );
   }
   return <PublicApp path={path} />;

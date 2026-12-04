@@ -3,6 +3,7 @@ import { navigate } from "../../router/index.ts";
 import { Alert, Button, FormErrors, PasswordField, useToast } from "../../ui/index.ts";
 import { ApiError, describeError } from "../api/client.ts";
 import { useMe, useSession } from "../session.tsx";
+import { useLogout } from "./useLogout.ts";
 
 /**
  * Troca de senha (T068): obrigatória no primeiro acesso ou após senha temporária, e voluntária
@@ -12,7 +13,8 @@ import { useMe, useSession } from "../session.tsx";
 const LABELS = { currentPassword: "Senha atual", newPassword: "Nova senha", confirm: "Confirmação" };
 
 export function ChangePasswordPage({ mandatory }: { mandatory: boolean }) {
-  const { api, refresh, logout } = useSession();
+  const { api, refresh } = useSession();
+  const { logout, busy: leaving } = useLogout();
   const me = useMe();
   const toast = useToast();
   const [currentPassword, setCurrent] = useState("");
@@ -20,6 +22,7 @@ export function ChangePasswordPage({ mandatory }: { mandatory: boolean }) {
   const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
   const [fields, setFields] = useState<Record<string, string> | undefined>();
+  const [fieldsRef, setFieldsRef] = useState<string | undefined>();
   const [error, setError] = useState<{ message: string; reference?: string | undefined } | null>(null);
 
   const min = me.passwordPolicy.minLength;
@@ -30,6 +33,7 @@ export function ChangePasswordPage({ mandatory }: { mandatory: boolean }) {
   async function submit(e: FormEvent) {
     e.preventDefault();
     setError(null);
+    setFieldsRef(undefined);
     const local: Record<string, string> = {};
     if (!currentPassword) local.currentPassword = "Informe a senha atual.";
     if (!longEnough) local.newPassword = `A senha deve ter no mínimo ${min} caracteres.`;
@@ -50,8 +54,10 @@ export function ChangePasswordPage({ mandatory }: { mandatory: boolean }) {
       });
       navigate("/admin", { replace: true });
     } catch (err) {
-      if (err instanceof ApiError && err.fields) setFields(err.fields);
-      else setError(describeError(err));
+      if (err instanceof ApiError && err.fields) {
+        setFields(err.fields);
+        setFieldsRef(err.ref);
+      } else setError(describeError(err));
     } finally {
       setBusy(false);
     }
@@ -65,7 +71,7 @@ export function ChangePasswordPage({ mandatory }: { mandatory: boolean }) {
       {mandatory ? (
         <Alert variant="warning">Antes de continuar, troque a senha recebida por uma só sua.</Alert>
       ) : null}
-      <FormErrors errors={fields} labels={LABELS} />
+      <FormErrors errors={fields} labels={LABELS} reference={fieldsRef} />
       {error ? (
         <Alert variant="error" reference={error.reference}>
           {error.message}
@@ -108,7 +114,7 @@ export function ChangePasswordPage({ mandatory }: { mandatory: boolean }) {
             Salvar nova senha
           </Button>
           {mandatory ? (
-            <Button variant="ghost" onClick={() => logout()}>
+            <Button variant="ghost" loading={leaving} onClick={() => logout()}>
               Sair
             </Button>
           ) : (

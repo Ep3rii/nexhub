@@ -46,7 +46,7 @@ test("ações aparecem na auditoria filtrada e no CSV exportado", async ({ page 
   await page.getByRole("button", { name: "Filtrar" }).click();
   const [download] = await Promise.all([
     page.waitForEvent("download"),
-    page.getByRole("link", { name: "Exportar CSV" }).click(),
+    page.getByRole("button", { name: "Exportar CSV" }).click(),
   ]);
   expect(download.suggestedFilename()).toMatch(/^auditoria-\d{4}-\d{2}-\d{2}\.csv$/);
   const csv = readFileSync((await download.path()) as string);

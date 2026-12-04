@@ -2,11 +2,11 @@
 #
 # 1. Copie deploy/docker/compose.env.example para deploy/docker/compose.env e preencha.
 # 2. Primeira vez (cria banco, administrador e chave de backup; senhas só pela entrada padrão):
-#      docker compose -f deploy/docker/compose.yaml run --rm -T intranet --bootstrap < bootstrap.json
+#      docker compose -f deploy/docker/compose.yaml run --rm -T nexhub --bootstrap < bootstrap.json
 #    e apague o bootstrap.json em seguida. Formato em deploy/docker/README.md.
 # 3. docker compose -f deploy/docker/compose.yaml up -d
 services:
-  intranet:
+  nexhub:
     build:
       context: ../..
       dockerfile: deploy/docker/Dockerfile
@@ -15,7 +15,7 @@ services:
     ports:
       - "8020:8020"
     volumes:
-      - intranet-data:/data
+      - nexhub-data:/data
     restart: unless-stopped
     read_only: true
     tmpfs:
@@ -27,4 +27,4 @@ services:
     stop_grace_period: 15s
 
 volumes:
-  intranet-data:
+  nexhub-data:

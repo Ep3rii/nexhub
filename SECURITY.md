@@ -26,7 +26,7 @@ versão, citada no [CHANGELOG](CHANGELOG.md), seção "Segurança".
 ## O que já está no projeto
 
 - Senhas com scrypt e política de tamanho mínimo e senhas comuns.
-- Bloqueio por conta e por IP.
+- Bloqueio por conta após tentativas erradas (não por IP, para que uma rede com NAT não bloqueie todos).
 - Painel restrito a faixas de IP.
 - Cookies `HttpOnly` e `SameSite=Strict`, token CSRF, CSP com nonce e cabeçalhos de segurança.
 - HTTPS nativo.

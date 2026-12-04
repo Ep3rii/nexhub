@@ -101,6 +101,7 @@ function RoleEditor({
   const [description, setDescription] = useState(role.description);
   const [matrix, setMatrix] = useState<Matrix>(() => toMatrix(role));
   const [fields, setFields] = useState<Record<string, string> | undefined>();
+  const [fieldsRef, setFieldsRef] = useState<string | undefined>();
   const [problem, setProblem] = useState<Problem | null>(null);
   const [conflict, setConflict] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -125,6 +126,7 @@ function RoleEditor({
     e.preventDefault();
     if (!name.trim()) {
       setFields({ name: "Informe o nome." });
+      setFieldsRef(undefined);
       return;
     }
     const permissions = Object.entries(matrix)
@@ -141,6 +143,7 @@ function RoleEditor({
       });
     setBusy(true);
     setFields(undefined);
+    setFieldsRef(undefined);
     setProblem(null);
     try {
       const saved = await api.put(
@@ -156,8 +159,10 @@ function RoleEditor({
       onSaved(saved);
     } catch (err) {
       if (err instanceof ApiError && err.reason === "version_mismatch") setConflict(true);
-      else if (err instanceof ApiError && err.fields) setFields(err.fields);
-      else setProblem(describeError(err));
+      else if (err instanceof ApiError && err.fields) {
+        setFields(err.fields);
+        setFieldsRef(err.ref);
+      } else setProblem(describeError(err));
     } finally {
       setBusy(false);
     }
@@ -231,6 +236,8 @@ function RoleEditor({
           <FormErrors
             errors={fields}
             labels={{ name: "Nome", description: "Descrição", permissions: "Permissões" }}
+            fieldIds={{ name: "role-name", description: "role-description", permissions: "role-permissions" }}
+            reference={fieldsRef}
           />
           <div className="flex max-w-2xl flex-col gap-4">
             <TextField
@@ -253,7 +260,7 @@ function RoleEditor({
             />
           </div>
 
-          <div className="overflow-x-auto">
+          <div id="role-permissions" tabIndex={-1} className="overflow-x-auto outline-none">
             <table className="min-w-full border-collapse text-sm">
               <caption className="mb-2 text-left text-base font-semibold text-ink-900">
                 Permissões: Próprios = só o que a pessoa criou; Todos = de qualquer pessoa.

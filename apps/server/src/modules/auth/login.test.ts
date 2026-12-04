@@ -101,6 +101,22 @@ describe("POST /auth/login", () => {
     expect(auditRows(t, "auth.login").some((r) => r.summary?.includes("locked"))).toBe(true);
   });
 
+  it("a auditoria só guarda o nome digitado quando a conta existe; senão `anônimo`", async () => {
+    const t = await createTestApp();
+    await t.createUser({ username: "joao" });
+    // uma senha digitada no campo do usuário não pode ir parar na auditoria
+    expect((await login(t, "Senha-Secreta-123", "x-qualquer-coisa")).status).toBe(401);
+    expect((await login(t, "JOAO", "senha-errada-123")).status).toBe(401);
+    for (let i = 0; i < 5; i++) await login(t, "Senha-Secreta-123", `x-${i}-qualquer`);
+    expect((await login(t, "Senha-Secreta-123", "x")).status).toBe(429);
+    const rows = auditRows(t, "auth.login");
+    expect(rows.map((r) => r.username)).not.toContain("Senha-Secreta-123");
+    expect(rows[0]).toMatchObject({ username: "anônimo", outcome: "denied" });
+    expect(rows[1]).toMatchObject({ username: "joao", outcome: "denied" });
+    expect(rows.at(-1)).toMatchObject({ username: "anônimo", outcome: "denied" });
+    expect(rows.at(-1)?.summary).toContain("locked");
+  });
+
   it("o bloqueio por conta vale para nomes inexistentes (não revela se a conta existe)", async () => {
     const t = await createTestApp();
     for (let i = 0; i < 5; i++) await login(t, "fantasma", `x-${i}-senha-qualquer`);

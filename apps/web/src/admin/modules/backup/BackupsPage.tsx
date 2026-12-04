@@ -4,6 +4,7 @@ import {
   type BackupListResponse,
   type BackupRun,
   backupListResponseSchema,
+  backupRunSchema,
   backupScheduleResponseSchema,
   backupStartResponseSchema,
   backupUploadResponseSchema,
@@ -34,6 +35,7 @@ import {
   useToast,
 } from "../../../ui/index.ts";
 import { API_BASE, describeError } from "../../api/client.ts";
+import { saveUrl } from "../../api/save-file.ts";
 import { useSession } from "../../session.tsx";
 import { formatDateTime, PageHeader, type Problem, ProblemAlert, useLoad, useSubmit } from "../common.tsx";
 
@@ -59,6 +61,13 @@ const LOST_PASSWORD_WARNING =
 
 type Pending = { kind: "restore"; run: BackupRun } | { kind: "delete"; run: BackupRun } | null;
 
+/** Restauração aceita (202) e acompanhada pela lista; `polls` conta as respostas desde então. */
+interface Restoring {
+  restoreId: string;
+  sawRunning: boolean;
+  polls: number;
+}
+
 export default function BackupsPage() {
   const { api } = useSession();
   const toast = useToast();
@@ -67,18 +76,48 @@ export default function BackupsPage() {
   const [starting, setStarting] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [pending, setPending] = useState<Pending>(null);
-  const [restoring, setRestoring] = useState(false);
+  const [restoring, setRestoring] = useState<Restoring | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [downloading, setDownloading] = useState<number | null>(null);
+  const [scheduleConflict, setScheduleConflict] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const { reload } = list;
 
   // enquanto houver backup ou restauração em andamento, consulta o servidor: no fim de uma
   // restauração as sessões caem e o painel volta sozinho para o login
   const running = list.data?.running ?? false;
+  const isRestoring = restoring !== null;
   useEffect(() => {
-    if (!running && !restoring) return;
+    if (!running && !isRestoring) return;
     const timer = setInterval(() => reload(), 2000);
     return () => clearInterval(timer);
-  }, [running, restoring, reload]);
+  }, [running, isRestoring, reload]);
+
+  // Restauração que terminou sem derrubar a sessão (nenhum 401) foi interrompida pelo servidor:
+  // sai de "em andamento" e avisa. Conta só depois de ver a restauração rodando, ou de algumas
+  // respostas seguidas sem nada rodando (ela pode ter falhado antes da primeira consulta). Cada
+  // resposta da lista conta uma vez; respostas de erro (ex.: 503 durante a restauração) não contam.
+  const data = list.data;
+  const counted = useRef<BackupListResponse | null>(null);
+  useEffect(() => {
+    if (!data || !restoring || counted.current === data) return;
+    counted.current = data;
+    if (data.running) {
+      if (!restoring.sawRunning) setRestoring({ ...restoring, sawRunning: true });
+      return;
+    }
+    const polls = restoring.polls + 1;
+    if (!restoring.sawRunning && polls < 3) {
+      setRestoring({ ...restoring, polls });
+      return;
+    }
+    setRestoring(null);
+    setProblem({
+      message:
+        "A restauração não foi concluída e o sistema continua como estava. Veja o motivo na Auditoria (ação de restauração) e tente de novo.",
+      reference: restoring.restoreId,
+    });
+  }, [data, restoring]);
 
   async function startBackup() {
     setStarting(true);
@@ -122,6 +161,7 @@ export default function BackupsPage() {
 
   async function remove(run: BackupRun) {
     setProblem(null);
+    setDeleting(true);
     try {
       await api.delete(`/backups/${run.id}`);
       toast({ title: "Backup excluído", variant: "success" });
@@ -129,7 +169,24 @@ export default function BackupsPage() {
     } catch (err) {
       setProblem(describeError(err));
     } finally {
+      setDeleting(false);
       setPending(null);
+    }
+  }
+
+  // Confere antes com GET /backups/:id (sessão, faixa de IP, backup existente): um erro vira aviso
+  // na tela, em vez de um arquivo .nxbk com o JSON do erro. O arquivo em si vem pelo link direto,
+  // em stream para o disco, sem carregar na memória da página.
+  async function download(run: BackupRun) {
+    setProblem(null);
+    setDownloading(run.id);
+    try {
+      await api.get(`/backups/${run.id}`, backupRunSchema);
+      saveUrl(`${API_BASE}/backups/${run.id}/download`, run.fileName ?? `backup-${run.id}.nxbk`);
+    } catch (err) {
+      setProblem(describeError(err));
+    } finally {
+      setDownloading(null);
     }
   }
 
@@ -173,18 +230,18 @@ export default function BackupsPage() {
       render: (r) =>
         r.status === "completed" ? (
           <div className="flex flex-wrap gap-2">
-            <a
-              href={`${API_BASE}/backups/${r.id}/download`}
-              download
-              className="inline-flex min-h-10 items-center gap-1 rounded-md border border-ink-400 px-3 text-sm text-ink-900 hover:bg-ink-100"
+            <Button
+              variant="secondary"
+              loading={downloading === r.id}
+              onClick={() => download(r)}
               aria-label={`Baixar backup de ${formatDateTime(r.startedAt)}`}
             >
               <Download aria-hidden="true" className="size-4" />
               Baixar
-            </a>
+            </Button>
             <Button
               variant="secondary"
-              disabled={running}
+              disabled={running || restoring !== null}
               onClick={() => setPending({ kind: "restore", run: r })}
               aria-label={`Restaurar backup de ${formatDateTime(r.startedAt)}`}
             >
@@ -215,7 +272,7 @@ export default function BackupsPage() {
   return (
     <section className="flex flex-col gap-6">
       <PageHeader title="Backups">
-        <Button onClick={startBackup} loading={starting} disabled={running || restoring}>
+        <Button onClick={startBackup} loading={starting} disabled={running || restoring !== null}>
           <DatabaseBackup aria-hidden="true" className="size-4" />
           Gerar backup agora
         </Button>
@@ -244,7 +301,8 @@ export default function BackupsPage() {
           precisam entrar de novo.
         </Alert>
       ) : null}
-      <ProblemAlert problem={problem ?? list.problem} />
+      {/* durante a restauração a API responde "em manutenção": o aviso acima já explica */}
+      <ProblemAlert problem={problem ?? (restoring ? null : list.problem)} />
 
       <Table
         caption="Backups disponíveis"
@@ -252,10 +310,26 @@ export default function BackupsPage() {
         rows={list.data?.items ?? []}
         rowKey={(r) => r.id}
         busy={list.busy && !list.data}
+        failed={Boolean(list.problem) && !list.data}
         emptyMessage="Nenhum backup ainda."
       />
 
-      {list.data ? <ScheduleForm data={list.data} onSaved={reload} /> : null}
+      {list.data ? (
+        <ScheduleForm
+          // remonta com os valores atuais quando a versão muda (ex.: depois de um conflito)
+          key={list.data.scheduleVersion}
+          data={list.data}
+          conflict={scheduleConflict}
+          onSaved={() => {
+            setScheduleConflict(false);
+            reload();
+          }}
+          onConflict={() => {
+            setScheduleConflict(true);
+            reload();
+          }}
+        />
+      ) : null}
       <BackupPasswordForm />
 
       {pending?.kind === "delete" ? (
@@ -263,6 +337,7 @@ export default function BackupsPage() {
           title="Excluir este backup?"
           description={`O arquivo de ${formatDateTime(pending.run.startedAt)} é apagado do servidor de vez. Baixe uma cópia antes, se precisar dele.`}
           confirmLabel="Excluir"
+          busy={deleting}
           onConfirm={() => remove(pending.run)}
           onClose={() => setPending(null)}
         />
@@ -271,9 +346,12 @@ export default function BackupsPage() {
         <RestoreDialog
           run={pending.run}
           onClose={() => setPending(null)}
-          onStarted={() => {
+          onStarted={(restoreId) => {
             setPending(null);
-            setRestoring(true);
+            setProblem(null);
+            // a lista atual é de antes da restauração: não conta como resposta
+            counted.current = list.data;
+            setRestoring({ restoreId, sawRunning: false, polls: 0 });
           }}
         />
       ) : null}
@@ -302,14 +380,14 @@ function RestoreDialog({
 }: {
   run: BackupRun;
   onClose: () => void;
-  onStarted: () => void;
+  onStarted: (restoreId: string) => void;
 }) {
   const { api } = useSession();
   const [confirm, setConfirm] = useState("");
   const [password, setPassword] = useState("");
   const [accept, setAccept] = useState(false);
   const unverified = run.signature !== "valid";
-  const { fields, setFields, problem, busy, run: send } = useSubmit();
+  const { fields, reference, setFields, problem, busy, run: send } = useSubmit();
 
   async function submit(e?: FormEvent) {
     e?.preventDefault();
@@ -329,7 +407,7 @@ function RestoreDialog({
         restoreStartResponseSchema,
       ),
     );
-    if (started) onStarted();
+    if (started) onStarted(started.restoreId);
     else setPassword("");
   }
 
@@ -337,12 +415,15 @@ function RestoreDialog({
     <Dialog
       open
       role="alertdialog"
-      onClose={onClose}
+      // o servidor confere o arquivo antes de aceitar (pode demorar): não fecha no meio
+      onClose={() => {
+        if (!busy) onClose();
+      }}
       title={`Restaurar o backup de ${formatDateTime(run.startedAt)}?`}
       description="Tudo volta a como estava nesse momento: usuários, perfis, configurações e arquivos. Antes, o sistema gera um backup de segurança do estado atual. O site fica em manutenção durante a restauração e todos precisam entrar de novo."
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="secondary" disabled={busy} onClick={onClose}>
             Cancelar
           </Button>
           <Button variant="danger" loading={busy} onClick={() => submit()}>
@@ -359,8 +440,19 @@ function RestoreDialog({
             backupPassword: "Senha de backup",
             acceptUnverified: "Backup não verificado",
           }}
+          fieldIds={{
+            confirm: "restore-confirm",
+            backupPassword: "restore-password",
+            acceptUnverified: "restore-accept",
+          }}
+          reference={reference}
         />
         <ProblemAlert problem={problem} />
+        {busy ? (
+          <p role="status" className="text-sm text-ink-700">
+            Conferindo o arquivo e a senha de backup… Isso pode levar alguns instantes.
+          </p>
+        ) : null}
         {unverified ? (
           <Alert variant="warning" title="Backup não verificado">
             Este arquivo não foi gerado por esta instalação (veio de outro servidor, ou a chave de assinatura
@@ -389,6 +481,7 @@ function RestoreDialog({
             id="restore-accept"
             label="Entendo que este backup não foi gerado por esta instalação e quero restaurá-lo mesmo assim"
             checked={accept}
+            error={fields?.acceptUnverified}
             onCheckedChange={setAccept}
           />
         ) : null}
@@ -397,13 +490,24 @@ function RestoreDialog({
   );
 }
 
-function ScheduleForm({ data, onSaved }: { data: BackupListResponse; onSaved: () => void }) {
+function ScheduleForm({
+  data,
+  conflict,
+  onSaved,
+  onConflict,
+}: {
+  data: BackupListResponse;
+  /** O último envio deu conflito de versão: o formulário já voltou com os valores atuais. */
+  conflict: boolean;
+  onSaved: () => void;
+  onConflict: () => void;
+}) {
   const { api } = useSession();
   const toast = useToast();
   const [enabled, setEnabled] = useState(data.schedule.enabled);
   const [time, setTime] = useState(data.schedule.time);
   const [retention, setRetention] = useState(String(data.schedule.retentionDays));
-  const { fields, setFields, problem, busy, run } = useSubmit({ onConflict: onSaved });
+  const { fields, reference, setFields, problem, busy, run } = useSubmit({ onConflict });
 
   async function save(e: FormEvent) {
     e.preventDefault();
@@ -434,7 +538,22 @@ function ScheduleForm({ data, onSaved }: { data: BackupListResponse; onSaved: ()
         Backup automático
       </h2>
       <form onSubmit={save} noValidate className="flex flex-col gap-4">
-        <FormErrors errors={fields} labels={{ time: "Horário", retentionDays: "Guardar por" }} />
+        {conflict && !problem ? (
+          <Alert variant="warning">
+            Outra pessoa alterou o agendamento enquanto você editava. Os campos abaixo mostram os valores
+            atuais: refaça suas alterações e salve de novo.
+          </Alert>
+        ) : null}
+        <FormErrors
+          errors={fields}
+          labels={{ enabled: "Gerar todos os dias", time: "Horário", retentionDays: "Guardar por" }}
+          fieldIds={{
+            enabled: "schedule-enabled",
+            time: "schedule-time",
+            retentionDays: "schedule-retention",
+          }}
+          reference={reference}
+        />
         <ProblemAlert problem={problem} />
         <Checkbox
           id="schedule-enabled"
@@ -481,7 +600,7 @@ function BackupPasswordForm() {
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [confirm, setConfirm] = useState("");
-  const { fields, setFields, problem, busy, run } = useSubmit();
+  const { fields, reference, setFields, problem, busy, run } = useSubmit();
 
   async function save(e: FormEvent) {
     e.preventDefault();
@@ -533,6 +652,12 @@ function BackupPasswordForm() {
             newPassword: "Senha nova",
             confirmPassword: "Confirmação",
           }}
+          fieldIds={{
+            currentPassword: "backup-current",
+            newPassword: "backup-new",
+            confirmPassword: "backup-confirm",
+          }}
+          reference={reference}
         />
         <ProblemAlert problem={problem} />
         <PasswordField

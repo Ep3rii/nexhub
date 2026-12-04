@@ -241,6 +241,8 @@ export interface AppVariables {
   ip: string;
   session: SessionInfo | null;
   logger: Logger;
+  /** Rota casada (definida pela guarda), para o tratador de erros auditar recusas do serviço. */
+  route?: RouteDefinition;
 }
 
 export interface AppEnv {

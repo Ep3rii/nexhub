@@ -14,7 +14,14 @@ function formatWait(seconds: number): string {
   return m > 0 ? `${m} min ${String(s).padStart(2, "0")} s` : `${s} s`;
 }
 
-export function LoginPage({ expired }: { expired: boolean }) {
+export function LoginPage({
+  expired,
+  problem,
+}: {
+  expired: boolean;
+  /** Falha da carga inicial (rede, manutenção, IP fora das faixas permitidas). */
+  problem?: { message: string; reference?: string | undefined } | undefined;
+}) {
   const { login } = useSession();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -86,6 +93,11 @@ export function LoginPage({ expired }: { expired: boolean }) {
           Entrar no painel
         </h1>
         {expired && !error ? <Alert variant="info">Sua sessão terminou. Entre novamente.</Alert> : null}
+        {problem && !error ? (
+          <Alert variant="error" reference={problem.reference}>
+            {problem.message}
+          </Alert>
+        ) : null}
         {error ? (
           <div ref={errorRef} tabIndex={-1}>
             <Alert variant="error" reference={error.reference}>

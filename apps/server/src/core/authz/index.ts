@@ -58,7 +58,7 @@ export function createAuthz(ctx: CoreContext): Authz {
         outcome: "denied",
         ...(ip ? { ip } : {}),
       });
-      throw new AppError("forbidden");
+      throw new AppError("forbidden", { audited: true });
     }
   }
 

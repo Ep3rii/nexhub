@@ -29,7 +29,7 @@ describe("backup keyring", () => {
   it("cifra com a chave pública e decifra com a senha (ida e volta)", async () => {
     const kr = await generateKeyring(OLD);
     const enc = deriveForEncrypt(currentKey(kr).publicKey);
-    const preamble = Buffer.from("MIBK-header");
+    const preamble = Buffer.from("NXBK-header");
     const check = keyCheck(enc.checkKey, preamble);
 
     const privates = await openVault(kr, OLD);
@@ -37,7 +37,7 @@ describe("backup keyring", () => {
     const dec = deriveForDecrypt(priv, enc.ephemeralPublicKey, enc.hkdfSalt);
     expect(dec.fileKey.equals(enc.fileKey)).toBe(true);
     expect(keyCheckMatches(dec.checkKey, preamble, check)).toBe(true);
-    expect(keyCheckMatches(dec.checkKey, Buffer.from("MIBK-hEader"), check)).toBe(false);
+    expect(keyCheckMatches(dec.checkKey, Buffer.from("NXBK-hEader"), check)).toBe(false);
 
     const viaExport = await unwrapExport(currentKey(kr).exportWrap, OLD);
     expect(

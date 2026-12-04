@@ -1,10 +1,11 @@
 import { type AuditEventDto, type AuditOutcome, auditFacetsSchema, auditPageSchema } from "@nexhub/shared";
 import { Download, Search } from "lucide-react";
 import { type FormEvent, useCallback, useMemo, useState } from "react";
-import { Button, type Column, Dialog, Select, Table, TextField } from "../../../ui/index.ts";
-import { API_BASE } from "../../api/client.ts";
+import { Alert, Button, type Column, Dialog, Select, Table, TextField, useToast } from "../../../ui/index.ts";
+import { describeError } from "../../api/client.ts";
+import { saveFile } from "../../api/save-file.ts";
 import { useSession } from "../../session.tsx";
-import { formatDateTime, PageHeader, ProblemAlert, useLoad } from "../common.tsx";
+import { formatDateTime, PageHeader, type Problem, ProblemAlert, useLoad } from "../common.tsx";
 import { actionLabel, resourceLabel } from "./labels.ts";
 
 /**
@@ -14,6 +15,8 @@ import { actionLabel, resourceLabel } from "./labels.ts";
  */
 
 const PAGE_SIZE = 25;
+/** Limite de linhas da exportação (contracts/api.md: `X-Truncated: true` quando cortado). */
+const EXPORT_LIMIT = "100 mil";
 const ALL = "todos";
 const OUTCOME_LABEL: Record<AuditOutcome, string> = { success: "Sucesso", denied: "Recusado", error: "Erro" };
 const OUTCOME_CLASS: Record<AuditOutcome, string> = {
@@ -54,7 +57,11 @@ function toQuery(f: Filters): Record<string, string> {
 
 export default function AuditPage() {
   const { api } = useSession();
+  const toast = useToast();
   const [draft, setDraft] = useState<Filters>(EMPTY);
+  const [exporting, setExporting] = useState(false);
+  const [exportProblem, setExportProblem] = useState<Problem | null>(null);
+  const [truncated, setTruncated] = useState<string | null>(null);
   const [applied, setApplied] = useState<Filters>(EMPTY);
   const [dateError, setDateError] = useState<string | undefined>();
   const [page, setPage] = useState(1);
@@ -81,7 +88,32 @@ export default function AuditPage() {
   }
 
   const set = (k: keyof Filters) => (v: string) => setDraft((d) => ({ ...d, [k]: v }));
-  const exportHref = `${API_BASE}/audit/export.csv${Object.keys(query).length ? `?${new URLSearchParams(query)}` : ""}`;
+
+  // via fetch: um erro da API vira aviso (em vez de um .csv com o JSON do erro) e o corte em
+  // 100 mil linhas (`X-Truncated`) é avisado
+  async function exportCsv() {
+    setExporting(true);
+    setExportProblem(null);
+    setTruncated(null);
+    try {
+      const file = await api.download("/audit/export.csv", { query });
+      saveFile(file.blob, file.fileName ?? "auditoria.csv");
+      if (file.headers.get("x-truncated") === "true") {
+        const total = Number(file.headers.get("x-total-rows"));
+        setTruncated(
+          `A exportação foi cortada nas primeiras ${EXPORT_LIMIT} linhas${
+            Number.isFinite(total) && total > 0 ? ` de ${total.toLocaleString("pt-BR")}` : ""
+          }. Use filtros (por exemplo, um período menor) e exporte em partes para ter todos os eventos.`,
+        );
+      } else {
+        toast({ title: "Exportação concluída", variant: "success" });
+      }
+    } catch (err) {
+      setExportProblem(describeError(err));
+    } finally {
+      setExporting(false);
+    }
+  }
 
   const columns: Column<AuditEventDto>[] = [
     { key: "at", header: "Data e hora", rowHeader: true, render: (e) => formatDateTime(e.at) },
@@ -114,14 +146,10 @@ export default function AuditPage() {
   return (
     <section className="flex flex-col gap-4">
       <PageHeader title="Auditoria">
-        <a
-          href={exportHref}
-          download
-          className="inline-flex min-h-10 items-center gap-2 rounded-md border border-ink-400 bg-white px-4 text-sm font-medium text-ink-900 hover:bg-ink-100"
-        >
+        <Button variant="secondary" loading={exporting} onClick={exportCsv}>
           <Download aria-hidden="true" className="size-4" />
           Exportar CSV
-        </a>
+        </Button>
       </PageHeader>
       <p className="max-w-3xl text-ink-700">
         Registro somente leitura de todas as ações administrativas e de acesso, guardado por 365 dias. A
@@ -202,13 +230,19 @@ export default function AuditPage() {
         </form>
       </search>
 
-      <ProblemAlert problem={events.problem ?? facets.problem} />
+      {truncated ? (
+        <Alert variant="warning" title="Exportação incompleta">
+          {truncated}
+        </Alert>
+      ) : null}
+      <ProblemAlert problem={exportProblem ?? events.problem ?? facets.problem} />
       <Table
         caption="Eventos de auditoria"
         columns={columns}
         rows={events.data?.items ?? []}
         rowKey={(e) => e.id}
         busy={events.busy}
+        failed={Boolean(events.problem)}
         emptyMessage={
           Object.keys(query).length ? "Nenhum evento com esses filtros." : "Nenhum evento registrado."
         }

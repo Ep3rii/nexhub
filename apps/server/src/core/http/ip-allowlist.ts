@@ -24,7 +24,7 @@ export function ipAllowlistMiddleware(
         outcome: "denied",
         ip,
       });
-      throw new AppError("forbidden");
+      throw new AppError("forbidden", { audited: true });
     }
     await next();
   };

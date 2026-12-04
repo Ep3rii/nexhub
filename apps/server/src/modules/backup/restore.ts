@@ -31,6 +31,8 @@ const WINDOW_MS = 15 * 60 * 1000;
 const MAX_FAILURES = 5;
 const DRAIN_MS = 30_000;
 const RETRY_MS = 10_000;
+/** Espera máxima para o `202` da restauração sair antes da manutenção. */
+const RESPONSE_FLUSH_MS = 2_000;
 
 export interface RestoreActor {
   userId: number;
@@ -69,17 +71,32 @@ export function createRestorer(
   opts: { hooks?: RestoreTestHooks },
 ) {
   const failures: number[] = [];
+  /** Fim do bloqueio fixo aberto pela 5ª falha (não se prolonga com novas tentativas). */
+  let lockedUntil = 0;
   const hooks = opts.hooks ?? {};
   const rename = hooks.rename ?? renameSync;
   const { dirs } = runner;
 
   function rateCheck(): void {
-    const cutoff = ctx.clock().getTime() - WINDOW_MS;
-    while (failures.length && (failures[0] as number) < cutoff) failures.shift();
-    if (failures.length >= MAX_FAILURES) {
+    const now = ctx.clock().getTime();
+    if (now < lockedUntil) {
+      const seconds = Math.ceil((lockedUntil - now) / 1000);
+      const minutes = Math.ceil(seconds / 60);
       throw new AppError("locked", {
-        message: "Muitas senhas de backup erradas. Tente novamente em 15 minutos.",
+        message: `Muitas senhas de backup erradas. Tente novamente em ${minutes} minuto${minutes === 1 ? "" : "s"}.`,
+        retryAfterSeconds: seconds,
       });
+    }
+  }
+
+  /** Conta uma senha errada; a 5ª em 15 minutos abre um bloqueio fixo de 15 minutos. */
+  function recordFailure(): void {
+    const now = ctx.clock().getTime();
+    while (failures.length && (failures[0] as number) <= now - WINDOW_MS) failures.shift();
+    failures.push(now);
+    if (failures.length >= MAX_FAILURES) {
+      lockedUntil = now + WINDOW_MS;
+      failures.length = 0;
     }
   }
 
@@ -116,22 +133,19 @@ export function createRestorer(
     }
   }
 
-  /** Passos 2–8, em segundo plano, com a trava já adquirida. */
-  async function run(
-    restoreId: string,
+  /**
+   * Passo 2, antes do `202` e com o site no ar: extrai e verifica o arquivo no staging,
+   * recalculando a assinatura. Falha → staging apagado, auditada, e o erro (`422`) volta a quem
+   * pediu; nada no sistema mudou.
+   */
+  async function extractAndVerify(
     opened: OpenedBackup,
     keys: FileKeys,
     req: RestoreRequest,
     actor: RestoreActor,
-    token: symbol,
-    fileName: string,
+    staging: string,
+    base: Record<string, string>,
   ): Promise<void> {
-    const paths = [...ctx.platform.backupPaths()];
-    const staging = join(dirs.tmp, `restore-${restoreId}`);
-    const previous = join(dirs.data, `.previous-${restoreId}`);
-    const base = { backup: fileName, restauracao: restoreId };
-
-    // 2. extrai e verifica com o site no ar
     try {
       // o banco é obrigatório: um backup sem ele restauraria uma instalação vazia, sem nenhum admin
       if (!opened.header.paths.includes("db")) throw invalidBackup();
@@ -139,16 +153,35 @@ export function createRestorer(
       if (!existsSync(join(staging, "db", "app.sqlite"))) throw invalidBackup();
       const signature = await signatureStatus(opened, runner.signingKey.publicRaw);
       if (signature !== "valid" && !req.acceptUnverified) throw unverified();
-      for (const p of paths) mkdirSync(join(staging, p), { recursive: true });
+      for (const p of ctx.platform.backupPaths()) mkdirSync(join(staging, p), { recursive: true });
     } catch (err) {
       rmSync(staging, { recursive: true, force: true });
-      ctx.logger.error("restauração abortada na extração", { ...base, error: String(err) });
+      ctx.logger.error("restauração recusada na extração", { ...base, error: String(err) });
       audit(actor, "error", { ...base, etapa: "extração", erro: (err as Error).message });
-      return;
+      throw err;
     }
+  }
+
+  /** Passos 3–8, em segundo plano, com a trava já adquirida e o staging pronto. */
+  async function run(
+    restoreId: string,
+    opened: OpenedBackup,
+    actor: RestoreActor,
+    token: symbol,
+    staging: string,
+    base: Record<string, string>,
+  ): Promise<void> {
+    const paths = [...ctx.platform.backupPaths()];
+    const previous = join(dirs.data, `.previous-${restoreId}`);
+
+    // o `202` desta própria requisição ainda não saiu: a manutenção cancelaria a resposta. Espera
+    // o handler devolver e, por pouco tempo, o corpo terminar de ser enviado
+    const drainMs = hooks.drainMs ?? DRAIN_MS;
+    await new Promise((r) => setImmediate(r));
+    await ctx.maintenance.waitIdle(Math.min(drainMs, RESPONSE_FLUSH_MS));
 
     // 3. manutenção: sem novas requisições, jobs pausados, downloads e exportações cancelados
-    const quiet = await ctx.platform.quiesce(`restauração ${restoreId}`, hooks.drainMs ?? DRAIN_MS);
+    const quiet = await ctx.platform.quiesce(`restauração ${restoreId}`, drainMs);
     const leave = quiet.release;
     // requisições que não terminam no prazo poderiam gravar no banco atual depois da cópia dos
     // ganchos e se perder na troca: a restauração é abortada em vez de seguir por cima delas
@@ -278,16 +311,17 @@ export function createRestorer(
   return {
     /**
      * Limite de senhas de backup erradas (restauração e troca de senha compartilham o contador):
-     * 5 em 15 minutos → `429` por 15 minutos.
+     * 5 em 15 minutos → `429` (com `retryAfterSeconds`) por 15 minutos fixos a partir da 5ª.
      */
     passwordAttempts: {
       check: rateCheck,
-      fail: () => failures.push(ctx.clock().getTime()),
+      fail: recordFailure,
     },
 
     /**
-     * Passo 1, antes do `202`: header, versões, assinatura e senha. Senha errada → `400`
-     * auditado (sem manutenção nem backup de segurança); 5 erradas em 15 min → `429`.
+     * Passos 1–2, antes do `202`: header, versões, assinatura e senha; depois extração e
+     * verificação completas no staging. Senha errada → `400` auditado (sem manutenção nem backup
+     * de segurança); 5 erradas em 15 min → `429`; arquivo inválido → `422 invalid_backup`.
      */
     async start(
       id: number,
@@ -319,15 +353,16 @@ export function createRestorer(
           keys = await unlockBackup(opened, keyring, req.backupPassword);
         } catch (err) {
           if (err instanceof AppError && err.reason === "bad_backup_password") {
-            failures.push(ctx.clock().getTime());
+            recordFailure();
             audit(actor, "denied", { backup: fileName, motivo: "senha de backup incorreta" });
           }
           throw err;
         }
         const restoreId = `${ctx.clock().getTime().toString(36)}${randomBytes(4).toString("hex")}`;
-        const done = run(restoreId, opened, keys, req, actor, token, fileName).finally(() =>
-          lock.release(token),
-        );
+        const staging = join(dirs.tmp, `restore-${restoreId}`);
+        const base = { backup: fileName, restauracao: restoreId };
+        await extractAndVerify(opened, keys, req, actor, staging, base);
+        const done = run(restoreId, opened, actor, token, staging, base).finally(() => lock.release(token));
         done.catch((err) => {
           if (!(err instanceof SimulatedCrash))
             ctx.logger.error("restauração falhou", { error: String(err) });

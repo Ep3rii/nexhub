@@ -37,7 +37,7 @@ type Confirm = "disable" | "enable" | "reset" | "delete" | null;
 export default function UserFormPage({ params }: { params: Params }) {
   const isNew = params.id === undefined;
   const id = Number(params.id);
-  const { api, can } = useSession();
+  const { api, can, refresh } = useSession();
   const [temporary, setTemporary] = useState<string | null>(null);
   const me = useMe();
   const toast = useToast();
@@ -75,6 +75,8 @@ export default function UserFormPage({ params }: { params: Params }) {
           toast({ title: created ? "Usuário criado" : "Alterações salvas", variant: "success" });
           if (created) navigate(`/admin/usuarios/${u.id}`, { replace: true });
           else user.setData(u);
+          // a própria conta: nome e perfil no cabeçalho e o menu (permissões) vêm da sessão
+          if (u.id === me.user.id) refresh().catch(() => {});
         }}
         onReload={user.reload}
         onTemporary={setTemporary}
@@ -150,6 +152,7 @@ function UserForm({
   const [roleId, setRoleId] = useState(user ? String(user.role.id) : "");
   const [password, setPassword] = useState("");
   const [fields, setFields] = useState<Record<string, string> | undefined>();
+  const [fieldsRef, setFieldsRef] = useState<string | undefined>();
   const [problem, setProblem] = useState<Problem | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState<Confirm>(null);
@@ -160,8 +163,10 @@ function UserForm({
   const self = user?.id === me.user.id;
 
   function fail(err: unknown) {
-    if (err instanceof ApiError && err.fields) setFields(err.fields);
-    else setProblem(describeError(err));
+    if (err instanceof ApiError && err.fields) {
+      setFields(err.fields);
+      setFieldsRef(err.ref);
+    } else setProblem(describeError(err));
     if (err instanceof ApiError && err.reason === "version_mismatch") onReload();
   }
 
@@ -174,6 +179,7 @@ function UserForm({
     if (!displayName.trim()) problems.displayName = "Informe o nome.";
     if (!roleId) problems.roleId = "Escolha um perfil.";
     if (!user && !password) problems.password = "Informe a senha inicial.";
+    setFieldsRef(undefined);
     if (Object.keys(problems).length > 0) {
       setFields(problems);
       return;
@@ -290,7 +296,7 @@ function UserForm({
       <ProblemAlert problem={problem} />
 
       <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-        <FormErrors errors={fields} labels={LABELS} />
+        <FormErrors errors={fields} labels={LABELS} reference={fieldsRef} />
         {!user ? (
           <TextField
             id="username"

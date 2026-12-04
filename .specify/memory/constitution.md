@@ -1,9 +1,13 @@
 <!--
 Sync Impact Report
-- Version: 1.0.1 → 1.0.2 (PATCH, esclarecimento)
-- Princípio II: snapshot de backup aceita `VACUUM INTO` ou a API online `backup()` do SQLite;
-  nome da variável de proxy alinhado a `NEXHUB_TRUSTED_PROXIES`.
-- Templates: sem impacto. Código: nenhum ainda.
+- Version: 1.0.2 → 1.0.3 (PATCH, renomeação; nenhum princípio muda)
+- O produto passa a se chamar Nexhub (antes "Modelo Intranet"): título da constituição e
+  variáveis de ambiente com o prefixo `NEXHUB_` (ex.: `NEXHUB_TRUSTED_PROXIES` no princípio II).
+  Essas trocas entraram com o rename de 2026-12-04 e ficam registradas aqui.
+- Histórico: 1.0.1 → 1.0.2 (PATCH) — snapshot de backup aceita `VACUUM INTO` ou a API online
+  `backup()` do SQLite.
+- Templates: sem impacto. Código: implementado na especificação 001 (fundação da plataforma);
+  o rename já está aplicado ao código, à CLI (`setup.mjs`) e ao Docker.
 -->
 # Nexhub Constitution
 
@@ -129,4 +133,4 @@ segurança é o requisito explícito do produto.
   princípio ou seção novos; PATCH para esclarecimentos.
 - Toda revisão de código MUST verificar conformidade com os princípios I a VII.
 
-**Version**: 1.0.2 | **Ratified**: 2026-12-02 | **Last Amended**: 2026-12-02
+**Version**: 1.0.3 | **Ratified**: 2026-12-02 | **Last Amended**: 2026-12-04

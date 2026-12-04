@@ -1,11 +1,12 @@
-import { LogOut, ShieldAlert } from "lucide-react";
+import { LogOut, ShieldAlert, Wrench } from "lucide-react";
 import { lazy, type ReactNode, Suspense, useEffect, useRef } from "react";
 import { navigate, resolveRoute } from "../../router/index.ts";
-import { Alert, BrandLogo, Button, cn } from "../../ui/index.ts";
+import { Alert, BrandLogo, Button, cn, ErrorBoundary } from "../../ui/index.ts";
 import { type AdminScreen, MODULE_SCREENS, type Requirement } from "../modules/index.ts";
 import { useSession } from "../session.tsx";
 import { ChangePasswordPage } from "./ChangePasswordPage.tsx";
 import { LoginPage } from "./LoginPage.tsx";
+import { useLogout } from "./useLogout.ts";
 
 /**
  * Casca do painel (T069): login, troca de senha obrigatória, layout com menu filtrado por
@@ -54,6 +55,18 @@ function InsecureBanner() {
   );
 }
 
+/** Aviso global enquanto a API responde `503 maintenance` (ex.: durante uma restauração). */
+export function MaintenanceBanner() {
+  const { maintenance } = useSession();
+  if (!maintenance) return null;
+  return (
+    <div role="status" className="flex items-center gap-2 bg-brand-100 px-4 py-2 text-sm text-brand-950">
+      <Wrench aria-hidden="true" className="size-4 shrink-0" />O sistema está em manutenção (por exemplo,
+      restaurando um backup). Algumas ações podem falhar: aguarde alguns instantes e tente de novo.
+    </div>
+  );
+}
+
 function Loading() {
   return (
     <p role="status" className="p-8 text-ink-700">
@@ -63,7 +76,8 @@ function Loading() {
 }
 
 export function AdminShell({ path }: { path: string }) {
-  const { state, logout, can } = useSession();
+  const { state, can } = useSession();
+  const { logout, busy: leaving } = useLogout();
   const mainRef = useRef<HTMLElement>(null);
 
   const allowed = (r: Requirement) =>
@@ -123,7 +137,8 @@ export function AdminShell({ path }: { path: string }) {
     return (
       <>
         <InsecureBanner />
-        <LoginPage expired={state.expired} />
+        <MaintenanceBanner />
+        <LoginPage expired={state.expired} problem={state.problem} />
       </>
     );
   }
@@ -148,9 +163,12 @@ export function AdminShell({ path }: { path: string }) {
   } else {
     const { Component } = screen;
     content = (
-      <Suspense fallback={<Loading />}>
-        <Component params={match?.params ?? {}} />
-      </Suspense>
+      // a chave zera o aviso de falha ao trocar de tela
+      <ErrorBoundary key={screen.path}>
+        <Suspense fallback={<Loading />}>
+          <Component params={match?.params ?? {}} />
+        </Suspense>
+      </ErrorBoundary>
     );
   }
 
@@ -165,6 +183,7 @@ export function AdminShell({ path }: { path: string }) {
         Pular para o conteúdo
       </button>
       <InsecureBanner />
+      <MaintenanceBanner />
       <header className="flex items-center justify-between gap-4 border-b border-ink-300 bg-white px-6 py-3">
         <span className="flex items-center gap-3">
           <BrandLogo className="h-7" />
@@ -179,7 +198,7 @@ export function AdminShell({ path }: { path: string }) {
               Trocar senha
             </a>
           ) : null}
-          <Button variant="ghost" onClick={() => logout()}>
+          <Button variant="ghost" loading={leaving} onClick={() => logout()}>
             <LogOut aria-hidden="true" className="size-4" />
             Sair
           </Button>

@@ -212,11 +212,19 @@ describe(".nxbk", () => {
     expect(await reasonOf(restoreTo(target, PASSWORD, rotated))).toBe("bad_backup_password");
   });
 
+  it("bytes mágicos NXBK no início e NXSG no trecho de assinatura (T117)", async () => {
+    const { target } = await sampleBackup();
+    const bytes = readFileSync(target);
+    expect(bytes.subarray(0, 4).toString("latin1")).toBe("NXBK");
+    expect(bytes.subarray(bytes.length - 100, bytes.length - 96).toString("latin1")).toBe("NXSG");
+  });
+
   it("preâmbulo: magic, versão, header acima de 64 KiB e JSON fora do esquema → invalid_backup", async () => {
     const { target } = await sampleBackup();
     const bytes = readFileSync(target);
     const cases: [string, (b: Buffer) => void][] = [
       ["magic", (b) => b.write("XXXX", 0)],
+      ["magic antigo", (b) => b.write("MIBK", 0)],
       ["versão", (b) => b.writeUInt16BE(2, 4)],
       ["header grande", (b) => b.writeUInt32BE(MAX_HEADER_LENGTH + 1, 6)],
       ["app", (b) => b.write("outro!", b.indexOf("nexhub"))],
@@ -245,7 +253,7 @@ describe(".nxbk", () => {
     const { target } = await sampleBackup();
     const bytes = readFileSync(target);
     const variants: [string, (b: Buffer) => void][] = [
-      ["sem MISG", (b) => b.write("XXXX", b.length - 100)],
+      ["sem NXSG", (b) => b.write("XXXX", b.length - 100)],
       ["assinatura adulterada", (b) => b.writeUInt8((b[b.length - 1] ?? 0) ^ 1, b.length - 1)],
       ["outra chave pública", (b) => otherSigning.publicRaw.copy(b, b.length - 96)],
     ];

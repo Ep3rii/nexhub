@@ -39,8 +39,8 @@ import { AppError } from "../../core/http/errors.ts";
 /**
  * Formato `.nxbk` (T089), conforme specs/001-platform-foundation/contracts/backup-format.md:
  *
- *   [ "MIBK" ][ versão u16 ][ tamanho do header u32 ][ header JSON ][ keyCheck 32 B ]
- *   [ blocos STREAM ][ "MISG" ][ chave pública Ed25519 32 B ][ assinatura 64 B ]
+ *   [ "NXBK" ][ versão u16 ][ tamanho do header u32 ][ header JSON ][ keyCheck 32 B ]
+ *   [ blocos STREAM ][ "NXSG" ][ chave pública Ed25519 32 B ][ assinatura 64 B ]
  *
  * O conteúdo em claro é um tar (gzip) cuja **primeira** entrada é `manifest.json`, com tamanho e
  * SHA-256 de cada arquivo, seguida dos diretórios de `paths`. Com o manifesto primeiro, a extração
@@ -51,9 +51,9 @@ import { AppError } from "../../core/http/errors.ts";
  * então só arquivos regulares e diretórios entram e cada caminho do arquivo vem de nós.
  */
 
-export const MAGIC = Buffer.from("MIBK");
+export const MAGIC = Buffer.from("NXBK");
 export const FORMAT_VERSION = 1;
-export const SIG_MAGIC = Buffer.from("MISG");
+export const SIG_MAGIC = Buffer.from("NXSG");
 export const TRAILER_LENGTH = 4 + 32 + 64;
 export const MAX_HEADER_LENGTH = 64 * 1024;
 const PREFIX_LENGTH = 4 + 2 + 4;

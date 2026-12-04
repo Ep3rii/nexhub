@@ -316,6 +316,41 @@ describe("backup e restauração", () => {
     await idle(svc);
   });
 
+  it("o bloqueio da senha de backup é fixo: 15 min a partir da 5ª falha, com retryAfterSeconds", async () => {
+    const { t, admin, svc } = await setup();
+    const id = await backupNow(t, admin, svc);
+    const wrong = (i: number) => restore(t, admin, id, { backupPassword: `errada-${i}-xxxxxxxx` });
+    for (let i = 0; i < 4; i++) expect((await wrong(i)).status).toBe(400);
+    t.clock.advance(10 * 60_000);
+    expect((await wrong(4)).status).toBe(400); // 5ª falha: abre o bloqueio aqui
+    // as 4 primeiras já saíram da janela de 15 min, mas o bloqueio conta da 5ª
+    t.clock.advance(6 * 60_000);
+    const locked = await restore(t, admin, id);
+    expect(locked.status).toBe(429);
+    const body = await json(locked);
+    expect(body.error.retryAfterSeconds).toBe(9 * 60);
+    expect(locked.headers.get("retry-after")).toBe(String(9 * 60));
+    t.clock.advance(9 * 60_000);
+    expect((await restore(t, admin, id)).status).toBe(202);
+    await idle(svc);
+  });
+
+  it("DELETE /backups/:id respeita a trava de backup e restauração (409 busy)", async () => {
+    const { t, admin, svc } = await setup();
+    const id = await backupNow(t, admin, svc);
+    const token = svc.lock.tryAcquire();
+    expect(token).not.toBeNull();
+    try {
+      const res = await t.request("DELETE", `/backups/${id}`, { session: admin });
+      expect(res.status).toBe(409);
+      expect((await json(res)).error.reason).toBe("busy");
+      expect(rows(t).map((r) => r.id)).toContain(id);
+    } finally {
+      svc.lock.release(token as symbol);
+    }
+    expect((await t.request("DELETE", `/backups/${id}`, { session: admin })).status).toBe(204);
+  });
+
   it("após trocar a senha de backup, um backup antigo restaura com a senha nova", async () => {
     const ring = await generateKeyring(PASSWORD);
     const { t, admin, svc } = await setup({ ring });
@@ -574,10 +609,39 @@ describe("revisão de segurança (T097)", () => {
       finishedAt: t.clock.now().toISOString(),
       createdBy: null,
     });
-    expect((await restore(t, admin, id)).status).toBe(202);
-    await idle(svc);
+    // recusado antes do `202` (T116 h): a extração e a verificação acontecem na requisição
+    const res = await restore(t, admin, id);
+    expect(res.status).toBe(422);
+    expect((await json(res)).error.reason).toBe("invalid_backup");
+    expect(svc.lock.busy).toBe(false);
     expect(userExists(t, "chefe")).toBe(true);
     expect(readFileSync(uploadFile(t), "utf8")).toBe("atual");
+    expect(audits(t, "backup.restore").at(-1)).toMatchObject({ outcome: "error" });
+  });
+
+  it("corpo adulterado → 422 invalid_backup antes do 202, sem manutenção, safety nem sobras", async () => {
+    const { t, admin, svc } = await setup();
+    await t.createUser({ username: "maria" });
+    const id = await backupNow(t, admin, svc);
+    const path = svc.runner.filePath(svc.repo.get(id)?.file_name as string);
+    const bytes = readFileSync(path);
+    const bodyStart = 10 + bytes.readUInt32BE(6) + 32;
+    // um byte no meio dos blocos: header, senha e keyCheck continuam certos; só a extração percebe
+    const at = bodyStart + Math.floor((bytes.length - 100 - bodyStart) / 2);
+    bytes[at] = (bytes[at] as number) ^ 0xff;
+    writeFileSync(path, bytes);
+    await divergeAfterBackup(t, admin);
+
+    const res = await restore(t, admin, id);
+    expect(res.status).toBe(422);
+    expect((await json(res)).error.reason).toBe("invalid_backup");
+    expect(svc.lock.busy).toBe(false);
+    expect(t.ctx.maintenance.active).toBe(false);
+    expect(rows(t).map((r) => r.kind)).toEqual(["manual"]); // nem backup de segurança
+    expect(userExists(t, "maria")).toBe(false); // nada foi restaurado
+    const tmp = svc.runner.dirs.tmp;
+    const leftovers = existsSync(tmp) ? readdirSync(tmp).filter((n) => n.startsWith("restore-")) : [];
+    expect(leftovers).toEqual([]);
     expect(audits(t, "backup.restore").at(-1)).toMatchObject({ outcome: "error" });
   });
 

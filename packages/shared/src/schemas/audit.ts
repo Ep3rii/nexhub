@@ -24,7 +24,8 @@ export const auditFilterSchema = z
     resource: z.preprocess(blankToUndefined, z.string().trim().max(120).optional()),
     outcome: z.preprocess(blankToUndefined, auditOutcomeSchema.optional()),
   })
-  .refine((f) => !f.from || !f.to || f.from < f.to, {
+  // compara instantes: com fusos diferentes, a ordem do texto não é a ordem do tempo
+  .refine((f) => !f.from || !f.to || Date.parse(f.from) < Date.parse(f.to), {
     message: "O fim do período deve ser depois do início.",
     path: ["to"],
   });
