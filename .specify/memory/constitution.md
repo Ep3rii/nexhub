@@ -6,9 +6,8 @@ Sync Impact Report
   medidos sob a CSP real: o Puck exigia contornos internos para respeitar a CSP e não tinha
   arrastar pelo teclado).
 - Histórico: 1.0.2 → 1.0.3 (PATCH, renomeação; nenhum princípio muda)
-- O produto passa a se chamar Nexhub (antes "Modelo Intranet"): título da constituição e
-  variáveis de ambiente com o prefixo `NEXHUB_` (ex.: `NEXHUB_TRUSTED_PROXIES` no princípio II).
-  Essas trocas entraram com o rename de 2026-12-04 e ficam registradas aqui.
+- Título da constituição e variáveis de ambiente com o prefixo `NEXHUB_` (ex.:
+  `NEXHUB_TRUSTED_PROXIES` no princípio II).
 - Histórico: 1.0.1 → 1.0.2 (PATCH) — snapshot de backup aceita `VACUUM INTO` ou a API online
   `backup()` do SQLite.
 - Templates: sem impacto. Código: implementado na especificação 001 (fundação da plataforma);

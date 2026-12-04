@@ -1,8 +1,7 @@
 # Roteiro de validação manual da especificação 001 (T115)
 
-Roteiro passo a passo para validar a próxima pré-release, `0.1.0-alpha.3`, em máquinas virtuais
-limpas. A `0.1.0-alpha.2` ainda tem o nome antigo e não serve: gere e publique a `0.1.0-alpha.3`
-antes de começar. Cada cenário segue o [quickstart](../quickstart.md).
+Roteiro passo a passo para validar a pré-release `0.1.0-alpha.3` (ou mais nova) em máquinas
+virtuais limpas. Cada cenário segue o [quickstart](../quickstart.md).
 
 - **Como registrar:** marque cada caixa e anote o resultado na coluna "Anotações". Em caso de
   falha, anote o que apareceu na tela, o **código de referência** (se houver) e o arquivo de log
@@ -15,10 +14,10 @@ antes de começar. Cada cenário segue o [quickstart](../quickstart.md).
 ## Preparação
 
 - [ ] **FR-070 (independência do legado):** no código-fonte da versão,
-  `git grep -n -i -E "\bmi_|mibk|misg|modelo" -- . ":!*.md"` não encontra nomes, prefixos nem
-  estruturas do sistema legado nem a sigla antiga. Os documentos (`*.md`) ficam de fora porque
-  explicam a substituição e o histórico; o único acerto esperado é o teste que garante que um
-  backup com a assinatura antiga (`MIBK`) é recusado.
+  `git grep -n -i -E "intranet|\bmi_|mibk|misg|semad" -- . ":!design/marca" ":!specs/001-platform-foundation/checklists/quickstart-run.md"`
+  não encontra nenhum
+  nome, prefixo ou estrutura do sistema legado nem do nome provisório do projeto (o pacote de
+  marca fica de fora: o slogan oficial cita a categoria do produto).
 - [ ] Uma VM **Windows Server 2019 ou mais novo**, limpa, com o **Node.js 26 LTS** instalado
       "para todos os usuários".
 - [ ] Uma VM **Debian 12 ou Ubuntu 24.04**, limpa, com o Node.js 26 (pacote oficial

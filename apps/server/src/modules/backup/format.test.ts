@@ -226,7 +226,6 @@ describe(".nxbk", () => {
     const bytes = readFileSync(target);
     const cases: [string, (b: Buffer) => void][] = [
       ["magic", (b) => b.write("XXXX", 0)],
-      ["magic antigo", (b) => b.write("MIBK", 0)],
       ["versão", (b) => b.writeUInt16BE(2, 4)],
       ["header grande", (b) => b.writeUInt32BE(MAX_HEADER_LENGTH + 1, 6)],
       ["app", (b) => b.write("outro!", b.indexOf("nexhub"))],

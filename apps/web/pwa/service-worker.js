@@ -24,9 +24,7 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
       for (const key of await caches.keys()) {
-        // "mi-shell-": prefixo das versões anteriores à troca de nome; apaga o cache órfão.
-        if ((key.startsWith("nexhub-shell-") || key.startsWith("mi-shell-")) && key !== CACHE)
-          await caches.delete(key);
+        if (key.startsWith("nexhub-shell-") && key !== CACHE) await caches.delete(key);
       }
       await self.clients.claim();
     })(),
