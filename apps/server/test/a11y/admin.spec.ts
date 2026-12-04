@@ -190,7 +190,7 @@ test("teclado: menu, diálogo com foco preso e foco devolvido ao fechar", async 
     .getByRole("link", { name: "Áreas" });
   for (let i = 0; i < 20; i++) {
     await page.keyboard.press("Tab");
-    if (await areasLink.evaluate((el) => el === document.activeElement)) break;
+    if (await areasLink.evaluate((el) => el === el.ownerDocument.activeElement)) break;
   }
   await expect(areasLink).toBeFocused();
   await page.keyboard.press("Enter");
@@ -207,9 +207,10 @@ test("teclado: menu, diálogo com foco preso e foco devolvido ao fechar", async 
   // o foco fica preso no diálogo
   for (let i = 0; i < 6; i++) {
     await page.keyboard.press("Tab");
-    const where = await dialog.evaluate((d) =>
-      d.contains(document.activeElement) ? "dentro" : document.activeElement?.outerHTML.slice(0, 600),
-    );
+    const where = await dialog.evaluate((d) => {
+      const active = d.ownerDocument.activeElement;
+      return d.contains(active) ? "dentro" : active?.outerHTML.slice(0, 600);
+    });
     expect(where, `Tab ${i}`).toBe("dentro");
   }
   // Esc fecha e o foco volta ao botão que abriu
