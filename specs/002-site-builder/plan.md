@@ -32,7 +32,7 @@ A **camada de liberdade** (FR-010 a FR-010e) dá a cada nó estilos por tokens d
 servidor; opções por tamanho de tela (ocultar, empilhar, ordem) com prévia em três larguras;
 seções salvas, modelos de página e tema global.
 
-A abordagem técnica cumpre a constituição **sem exceção**:
+A abordagem técnica cumpre a constituição **com duas exceções justificadas na Complexity Tracking (isenção do token CSRF no login do site; bloco Diretório na pasta neutra)**:
 
 1. **CSP**: a política global não muda e não ganha exceção por rota. O `StyleInjector` do
    dnd-kit recebe o nonce da resposta pela opção nativa; o canvas usa um único `<style nonce>`
@@ -68,10 +68,14 @@ não abre o painel e não aceita contas de Administrador (R15).
   | `@dnd-kit/react`, `@dnd-kit/dom`, `@dnd-kit/collision` | 0.5.3 | Arrastar e soltar com mouse e teclado, anúncios acessíveis e `StyleInjector` com nonce | DnD nativo do HTML5 (sem teclado nem anúncios; comportamento diferente entre navegadores) | Ativo (versão a cada ~2 semanas, série 0.x) / MIT |
   | `prosemirror-model` 1.25.13, `prosemirror-state` 1.4.4, `prosemirror-view` 1.44.1, `prosemirror-transform` 1.12.8, `prosemirror-commands` 1.7.2, `prosemirror-keymap` 1.2.3, `prosemirror-history` 1.5.3, `prosemirror-schema-list` 1.6.1 | exatas | Campo de texto formatado (WYSIWYG) que grava a AST própria (R6) | `contenteditable` próprio (seleção, IME, colar e desfazer caros e frágeis) | Ativo, série 1.x estável / MIT |
 
-  Transitivas: `@dnd-kit/abstract`, `@dnd-kit/geometry` e `@dnd-kit/state` 0.5.3 (fixadas por
-  `overrides` na raiz), `@preact/signals-core` 1.14.5 (MIT), `tslib` 2.9.1 (0BSD),
-  `orderedmap` 2.1.1, `rope-sequence` 1.3.4 e `w3c-keyname` 2.2.8 (MIT). Nenhuma com binário
-  nativo.
+  Transitivas (Constituição VI; nenhuma com binário nativo):
+
+  | Pacote | Versão | O que resolve / por que entra | Alternativa nativa considerada | Manutenção / licença |
+  |---|---|---|---|---|
+  | `@dnd-kit/abstract`, `@dnd-kit/geometry`, `@dnd-kit/state` | 0.5.3, fixadas por `overrides` na raiz | Núcleo, geometria e estado do `@dnd-kit/dom`; fixadas para a série 0.x não mudar sem revisão | Nenhuma: são partes internas do dnd-kit escolhido acima | Ativo, mesmo repositório e ritmo do `@dnd-kit/*` / MIT |
+  | `@preact/signals-core` | 1.14.5 | Reatividade interna do `@dnd-kit/state` | Nenhuma: dependência fixa do dnd-kit; o projeto não a usa direto | Ativo (equipe do Preact) / MIT |
+  | `tslib` | 2.9.1 | Funções auxiliares do TypeScript compilado do dnd-kit | Nenhuma: gerada pelo compilador do pacote | Ativo (Microsoft) / 0BSD |
+  | `orderedmap`, `rope-sequence`, `w3c-keyname` | 2.1.1, 1.3.4, 2.2.8 | Estruturas e nomes de teclas internos do ProseMirror | Nenhuma: partes do ProseMirror escolhido acima | Mesmo mantenedor do ProseMirror, estáveis / MIT |
 - **Saem do plano**: `@puckeditor/core`, `@puckeditor/cli` (e o `overrides` dele), `@tiptap/*`,
   `happy-dom`, o carimbador de nonce e o plugin de build `puck-a11y`.
 - **Sem dependência nova no servidor**. O parser e o saneador de imagens (R11), o leitor de CSV
@@ -114,16 +118,17 @@ Firefox nos roteiros do editor no CI, Safari só no roteiro manual).
 
 **Performance Goals**:
 
-- **SC-005**: página pública completa em < 2 s na rede interna (medida no e2e com cache limpo e
-  rede emulada pelo CDP do Chromium: 10 Mbit/s e 20 ms de RTT; "completa" = evento `load` mais
-  500 ms sem requisição pendente); primeira visita a `#/` ≤ 500 KiB
+- **SC-005**: páginas de referência (inicial da semente em `#/` e página de referência "todos os
+  blocos") completas em < 2 s (medida no e2e com cache limpo e rede emulada pelo CDP do
+  Chromium: 10 Mbit/s e 20 ms de RTT; "completa" = evento `load` com as imagens do conteúdo
+  (`/media/site/*`) fora da medida, bloqueadas no e2e, mais 500 ms sem requisição pendente); primeira visita a `#/` ≤ 500 KiB
   sem as imagens de conteúdo, **medida no e2e** (soma de HTML, JS, CSS, fontes, JSON e folhas
   transferidos com cache limpo). Orçamentos verificados no `bundle.test.ts`: JS + CSS gzip do
   casco público ≤ **150 KB**, **sem** as fontes (hoje ≈ 78 KB; protótipo do renderizador:
   +0,4 KB; folga ≈ 72 KB); fontes `woff2` ≤ 60 KB (Inter hoje ≈ 48 KB, o que dá os ≈ 126 KB
   citados antes). O Zod não entra no casco público (R4, R8).
-- **Folhas geradas**: tema ≤ 4 KiB; folha de nós típica < 5 KB (medido: 1,8 KB para 300 blocos
-  estilizados), limite duro 128 KiB; geração < 5 ms para 200 nós (medido: 0,29 ms para 300).
+- **Folhas geradas**: tema ≤ 4 KiB; folha de nós de uma página comum estimada em < 5 KB (estimativa
+  informativa, não verificada: medido 1,8 KB para 300 blocos estilizados), limite duro 128 KiB; geração < 5 ms para 200 nós (medido: 0,29 ms para 300).
   Três folhas pequenas por página, com cache imutável.
 - **Construtor**: chunks somados ≤ **250 KB** gzip (estimativa ≈ 170–190 KB: dnd-kit e editor
   do protótipo 39,7 KB medidos; ProseMirror ≈ 66 KB medidos; código do editor ≈ 60–80 KB);
@@ -132,8 +137,8 @@ Firefox nos roteiros do editor no CI, Safari só no roteiro manual).
 - **Salvamento automático**: `PUT …/draft` < 300 ms (p95) para documentos até 256 KiB, a cada
   30 s no máximo por pessoa e documento.
 - **Publicar o tema**: verificação de contraste no **pior caso da escala** (2 × 200 páginas,
-  4 globais, 100 modelos, 500 seções compartilhadas e 500 pessoais, que são os tetos impostos
-  pelo serviço ≈ 1.500 documentos; medida
+  que é o dimensionamento e não um teto do serviço, mais 4 globais e os tetos de 100 modelos,
+  500 seções compartilhadas e 500 pessoais ≈ 1.500 documentos; medida
   com documentos de 200 nós, 10 % deles perto de 1 MiB) < 5 s, **fora** da transação de
   escrita; a reconferência dentro da transação (só os documentos que mudaram) < 50 ms, para não
   travar os salvamentos automáticos (R24).
@@ -176,13 +181,13 @@ Firefox nos roteiros do editor no CI, Safari só no roteiro manual).
 
 | Princípio | Verificação | Status |
 |---|---|---|
-| I. Segurança por padrão | Toda rota nova declara acesso e tem fixture na varredura de autorização. Zod em toda entrada; o documento é validado recursivamente ao gravar **e** ao servir (FR-011, FR-047). Sem HTML gravado: texto é AST e links têm tipo, então o "HTML sanitizado" é atendido por construção (R6, R8). Estilo só por tokens e hex validados; o gerador descarta valor desconhecido e tem fuzz (R4). **CSP global inalterada, sem `'unsafe-inline'` e sem exceção por rota**: o dnd-kit usa o nonce nativo e o canvas um `<style nonce>` (R3). Uploads verificados pelos bytes, SVG proibido, metadados removidos (R11); o CSV do diretório também tem os bytes iniciais conferidos (só texto: sem NUL, sem controles fora de TAB/CR/LF e sem assinaturas binárias conhecidas; csv-diretorio.md, "Formato"). Imagens e folhas com cabeçalhos próprios, inclusive CSP com `frame-ancestors 'none'`, `nosniff` e `Referrer-Policy: same-origin`; as de páginas restritas, rascunhos e histórico só com sessão e `no-store` (R4, R12). Endpoints públicos mínimos (R15, R17). Login do site com limite de tentativas e bloqueio; `Origin` obrigatório; isento só do token CSRF no `login`, como o `/auth/login` da 001 (justificado na tabela de complexidade); `logout` e `password` exigem o token; Administrador recusado no site (FR-037b) | ✅ |
+| I. Segurança por padrão | Toda rota nova declara acesso e tem fixture na varredura de autorização. Zod em toda entrada; o documento é validado recursivamente ao gravar **e** ao servir (FR-011, FR-047). Sem HTML gravado: texto é AST e links têm tipo, então o "HTML sanitizado" é atendido por construção (R6, R8). Estilo só por tokens e hex validados; o gerador descarta valor desconhecido e tem fuzz (R4). **CSP global inalterada, sem `'unsafe-inline'` e sem exceção por rota**: o dnd-kit usa o nonce nativo e o canvas um `<style nonce>` (R3). Uploads verificados pelos bytes, SVG proibido, metadados removidos (R11); o CSV do diretório também tem os bytes iniciais conferidos (só texto: sem NUL, sem controles fora de TAB/CR/LF e sem assinaturas binárias conhecidas; csv-diretorio.md, "Formato"). Imagens e folhas com cabeçalhos próprios, inclusive CSP com `frame-ancestors 'none'`, `nosniff` e `Referrer-Policy: same-origin`; as de páginas restritas, rascunhos e histórico só com sessão e `no-store` (R4, R12). Endpoints públicos mínimos (R15, R17). Login do site com limite de tentativas e bloqueio; `Origin` obrigatório; isento só do token CSRF no `login`, como o `/auth/login` da 001 (justificado na tabela de complexidade); `logout` e `password` exigem o token; Administrador recusado no site (FR-037b) | ✅ com exceção justificada |
 | II. Instalação mínima e portável | Nenhuma dependência nativa nem nova no servidor; dnd-kit e ProseMirror são JS puro e só entram no build do web. Dados em `data/` (`uploads/site`). Backup e restauração cobrem tudo; folhas regeneradas de forma determinística | ✅ |
-| III. Arquitetura modular | Dois módulos verticais (`site` e `directory`), tabelas com prefixo, sem FK entre módulos. Validador do bloco Diretório registrado pelo `directory` no `site`. **Exceção registrada**: o widget público do Diretório (`apps/web/src/site/blocks/Directory.tsx`) e o esquema do nó (`packages/shared/src/site/nodes/directory.ts`) ficam nas pastas neutras do `site`, e não numa pasta do `directory`, porque os três registros de tipos são **fechados** (o servidor recusa o que não está no `nodeRegistry`) e o casco público precisa de um único ponto de divisão de bundle (`siteBlocks` com `lazy()`); o `directory` continua dono dos dados, das rotas, da projeção pública e do validador (Complexity Tracking). Extensões do núcleo genéricas: `publicFiles` (variantes `dir` e `generated`), `bodyLimitBytes`, `sessionChannels`; provedores de demanda de login no `SessionService`. Formato, gerador e contraste no `shared`, fonte única para servidor e cliente. Migrações versionadas e idempotentes, inclusive a semente | ✅ |
+| III. Arquitetura modular | Dois módulos verticais (`site` e `directory`), tabelas com prefixo, sem FK entre módulos. Validador do bloco Diretório registrado pelo `directory` no `site`. **Exceção registrada**: o widget público do Diretório (`apps/web/src/site/blocks/Directory.tsx`) e o esquema do nó (`packages/shared/src/site/nodes/directory.ts`) ficam nas pastas neutras do `site`, e não numa pasta do `directory`, porque os três registros de tipos são **fechados** (o servidor recusa o que não está no `nodeRegistry`) e o casco público precisa de um único ponto de divisão de bundle (`siteBlocks` com `lazy()`); o `directory` continua dono dos dados, das rotas, da projeção pública e do validador (Complexity Tracking). Extensões do núcleo genéricas: `publicFiles` (variantes `dir` e `generated`), `bodyLimitBytes`, `sessionChannels`; provedores de demanda de login no `SessionService`. Formato, gerador e contraste no `shared`, fonte única para servidor e cliente. Migrações versionadas e idempotentes, inclusive a semente | ✅ com exceção justificada |
 | IV. Construção visual por componentes | Site montado pelo construtor do painel; nada institucional fixo no código (SC-003). Cada bloco é um componente React tipado, com esquema Zod e versão; **o mesmo componente e o mesmo `renderDoc` aparecem no editor e no site**. JSON validado no servidor contra o registro fechado. Rascunho, publicação e histórico com restauração. O site não carrega o editor (teste do bundle). O texto da constituição citava o Puck (Princípio IV e Restrições Técnicas): a D1 o substitui pelo editor próprio, e a emenda 1.1.0 foi feita em 2026-12-04 (P16, gate 1) | ✅ |
 | V. Qualidade verificável | TS strict; Vitest nos serviços e no modelo do editor; teste de autorização de toda rota, inclusive dos mounts `/media/site` e `/site-css` fora de `/api`; Biome com `noRestrictedImports` para `src/site/**`, `editor/dnd/` e `editor/richtext/`; e2e e axe; logs sem conteúdo de página nem dados pessoais (os avisos novos de descarte trazem só tipo do documento, id da versão, caminho do nó e código do motivo, R5; testado em T037, T040 e T096) | ✅ |
 | VI. Simplicidade e independência | Nada do legado. Dependências novas justificadas na tabela acima, com versões exatas; a superfície cai de ≈ 141 pacotes (Puck) para 19 no construtor (8 do arrastar e 11 do texto). Sem biblioteca de estado, sem FTS, sem miniaturas no servidor, sem histórico de seções salvas e modelos (YAGNI). O editor próprio é a maior peça nova e está justificado na tabela de complexidade | ✅ |
-| VII. Acessível e pt-BR | WCAG 2.2 AA no site e no construtor, **com o canvas** na porta do axe; Estrutura em árvore ARIA com comandos de teclado e arrasto por teclado no canvas; anúncios em pt-BR montados do nosso modelo; `prefers-reduced-motion`; contraste bloqueante (R9, R10, R24). Site responsivo com menu "disclosure", tabela com rolagem própria. Continua instalável como PWA | ✅ |
+| VII. Acessível e pt-BR | WCAG 2.2 AA no site e no construtor, **com o canvas** na porta do axe; Estrutura em árvore ARIA com comandos de teclado, arrasto por teclado no canvas e menu "Ações" por clique como alternativa por ponteiro simples ao arrasto (WCAG 2.5.7, FR-043); anúncios em pt-BR montados do nosso modelo; `prefers-reduced-motion`; contraste bloqueante (R9, R10, R24). Site responsivo com menu "disclosure", tabela com rolagem própria. Continua instalável como PWA | ✅ |
 
 **Gates para começar a implementação**:
 
@@ -196,8 +201,10 @@ Firefox nos roteiros do editor no CI, Safari só no roteiro manual).
    decorrente da P10 aprovada, é registrada na spec 001.
 4. **Primeira tarefa da implementação** (`/speckit-tasks`): `NEXHUB_IMAGE_MAX_BYTES` entra em `contracts/config.md` da 001; `publicFiles` (variantes `dir`
    com `lookup(name, session)` e `generated` com `produce(name, session)`), `bodyLimitBytes`,
-   `sessionChannels` e `registerPublicLoginDemand`/`publicLoginAvailable` entram em
-   `contracts/module-contract.md` da 001 e em `docs/arquitetura.md`.
+   `sessionChannels`, `registerPublicLoginDemand`/`publicLoginAvailable` e as extensões do
+   `AccessService` (`areaExists(id)`, `listActiveAreas()` com id e nome, e `displayNames(ids)`,
+   inclusive de usuários desativados; Princípio III: `site` e `directory` não leem as tabelas de
+   `access`/`auth`) entram em `contracts/module-contract.md` da 001 e em `docs/arquitetura.md`.
 5. **Feito (2026-12-04).** As referências ao Puck fora desta pasta são atualizadas junto com a P16: `README.md:213`
    (linha da fase 002); a constituição (`.specify/memory/constitution.md`, Princípio IV e
    Restrições Técnicas, pela própria emenda do gate 1); e notas de "superado pela D1 da 002" em
@@ -213,7 +220,10 @@ FR-030, FR-031, FR-035, FR-037b (P10), FR-037c, FR-042, FR-045, FR-046, FR-047, 
 SC-009 (spec.md, "Session 2026-12-04 (análise)"). A segunda análise emendou a US1 (cenários 8 e
 9), a US2-3, a FR-010b, FR-010c, FR-010e (nota de rastreio), FR-012, FR-013, FR-015, FR-016,
 FR-017a, FR-027a, FR-028, FR-030, FR-037, FR-037c, FR-042, FR-043, FR-044, FR-045, SC-001,
-SC-004 e SC-005 (spec.md, "Session 2026-12-04 (análise 2)").
+SC-004 e SC-005 (spec.md, "Session 2026-12-04 (análise 2)"). A terceira análise emendou a US4
+(narrativa), a US5-1, a FR-007, FR-010, FR-014, FR-017a, FR-018, FR-021, FR-024a (nova), FR-028,
+FR-031, FR-034, FR-037, FR-042, FR-043, SC-002 e SC-005 (spec.md, "Session 2026-12-04
+(análise 3)").
 
 ## Entrega em duas etapas e esforço (D3)
 
@@ -223,11 +233,14 @@ canvas) e roteiro manual com NVDA.
 
 **Liberação** (decisão da segunda análise de 2026-12-04, que substitui a da primeira): a US1 traz
 o mínimo da US5 e da US6, para que tudo o que entra na `main` cumpra a constituição em todo
-momento: a lista de versões publicadas de uma página e a restauração como rascunho (Princípio
-IV) e os comandos de teclado da Estrutura para mover um nó antes ou depois de um irmão e para
-dentro ou fora de um contêiner (Princípio VII, WCAG 2.5.7). O MVP de `tasks.md` (Setup,
-Foundational, US1 e US2) pode entrar na `main` pelo merge automático, **sem exceção à
-constituição** e por isso sem linha na tabela de complexidade. A **tag de versão** (`vX.Y.Z`) da
+momento (salvo as duas exceções justificadas citadas abaixo): a lista de versões publicadas de uma página e a restauração como rascunho (Princípio
+IV) e os comandos de teclado da Estrutura e o menu "Ações" mínimo por clique para mover um nó
+antes ou depois de um irmão e para dentro ou fora de um contêiner (Princípio VII; o menu por
+clique é a alternativa por ponteiro simples da WCAG 2.5.7, o teclado a da FR-043), com o axe do
+construtor, os alvos de 24 × 24 px e o `prefers-reduced-motion` do arrasto já na US1 (T063,
+T066 e T079). O MVP de `tasks.md` (Setup,
+Foundational, US1 e US2) pode entrar na `main` pelo merge automático. Ele carrega as **duas exceções justificadas na Complexity Tracking (isenção do token CSRF no login do site; bloco Diretório na pasta neutra)**; a decisão de liberação em si não cria exceção nova e, por isso, não
+ganha linha na tabela de complexidade. A **tag de versão** (`vX.Y.Z`) da
 002 só é criada no fim da fase, depois do aceite das duas etapas (T151 e T165) e do Polish.
 
 | Etapa | Conteúdo do construtor | Esforço (pessoa-dia) |
@@ -244,7 +257,10 @@ constituição** e por isso sem linha na tabela de complexidade. A **tag de vers
   protótipo já mostrou dois defeitos (soltar em coluna vazia e o anúncio final), tratados por
   desenho (R22). Para o planejamento, usar a faixa com **20 % de folga (≈ 44–68 pd)**. Se a etapa
   1 passar de 46 pd, o responsável decide entre seguir com a etapa 2 na 002 ou movê-la para uma
-  spec própria (a alternativa "b" da D3).
+  spec própria (a alternativa "b" da D3). Se a etapa 2 sair da 002, só as telas e as rotas da
+  etapa 2 mudam de spec: as tabelas `site_sections` e `site_templates` e a semente do modelo
+  "Página de serviço" ficam na 002 (já entram na Foundational, T034 e T035), sem mudar
+  data-model.md, a migração nem o quickstart 44 e 45.
 - **Ordem dentro da etapa 1**: formato e gerador primeiro (destravam servidor e site público em
   paralelo); depois canvas e Estrutura; depois propriedades e responsivo. O e2e `editor-csp` e o
   `bundle.test.ts` são a **primeira tarefa** do editor, para confirmar no repositório as medições
@@ -296,7 +312,8 @@ packages/shared/src/
 ├── schemas/
 │   ├── site.ts                      # corpos das rotas do site (páginas, globais, seções, modelos, imagens)
 │   └── directory.ts                 # departamento, sistema, categoria, visibilidade, CSV
-└── i18n/site-messages.ts             # mensagens de sistema do site, puras e sem Zod (o pt-BR.ts da 001 importa o Zod)
+├── i18n/site-messages.ts             # mensagens de sistema do site, puras e sem Zod (o pt-BR.ts da 001 importa o Zod)
+└── i18n/format.ts                    # datas, horas e números pt-BR (Intl), puro e sem Zod; liberado para o casco público (FR-044)
 apps/server/src/
 ├── core/
 │   ├── http/
@@ -309,7 +326,8 @@ apps/server/src/
 └── modules/
     ├── index.ts                     # + createSiteModule(), createDirectoryModule()
     ├── service-contracts.ts         # + SiteService (registerBlockValidator), DirectoryService,
-    │                                #   SessionService.registerPublicLoginDemand/publicLoginAvailable
+    │                                #   SessionService.registerPublicLoginDemand/publicLoginAvailable,
+    │                                #   AccessService.areaExists/listActiveAreas/displayNames
     ├── auth/                        # migrations/002 (channel, chave s:), public-routes.ts,
     │                                #   login-demand.ts (provedores de demanda do login do site)
     ├── audit/routes.ts              # csvLine passa a usar csvField/csvRow do núcleo
@@ -340,6 +358,7 @@ apps/server/test/
 ├── stylesheets.test.ts              # acesso, cabeçalhos exatos, hash, determinismo
 ├── sections-templates.test.ts  block-migrations.test.ts  directory-search.test.ts
 ├── media-access.test.ts  site-refs-migration.test.ts  backup-site.test.ts
+├── site-seed.test.ts  site-perf.test.ts  directory-block-validator.test.ts
 ├── e2e/site.spec.ts site-login.spec.ts directory.spec.ts editor-csp.spec.ts
 │   editor-keyboard.spec.ts editor-dnd.spec.ts autosave.spec.ts freedom.spec.ts
 │   pages.spec.ts nav-layout.spec.ts history.spec.ts reduced-motion.spec.ts
@@ -348,6 +367,8 @@ packages/shared/src/**/*.test.ts       # ao lado do código (include do vitest d
 apps/web/
 ├── test/bundle.test.ts               # publicReachable(), bibliotecas e módulos proibidos (inclusive zod), orçamentos 150 KB, fontes e 250 KB
 ├── test/public-shell-text.test.ts    # SC-003
+├── test/blocks-registry.test.ts      # três registros coerentes (nodeRegistry, siteBlocks, editorBlocks)
+├── test/pt-br-format.test.ts         # formatos pt-BR (FR-044)
 ├── test/pwa.test.ts                 # pré-cache sem /api, /media, /site-css nem chunks do painel (R16)
 ├── test/no-inline-style.test.ts      # AST dos módulos-fonte de src/site, src/public e do editor (e seus moduleIds no build):
 │                                     #   sem style/innerHTML; exceções de terceiros registradas (react-dom, prosemirror-view)
@@ -368,7 +389,8 @@ apps/web/
         │                             #   Tema, Seções salvas, Modelos, Imagens)
         ├── pages/                    # lista, criar (em branco ou por modelo), histórico, revisão
         ├── editor/                   # lazy() — o construtor
-        │   ├── index.tsx             # EditorScreen (page | header | footer | section | template)
+        │   ├── index.tsx             # EditorScreen (alvo `target`: page | header | footer | section | template;
+        │   │                         #   o documento do modelo usa `scope: "page"`)
         │   ├── model/                # reducer, comandos, histórico com agrupamento, seleção, índice
         │   ├── dnd/                  # ADAPTADOR: único lugar que importa @dnd-kit/* (DndRoot,
         │   │                         #   useNodeDrag, useSlotDrop, usePaletteDrag, collision.ts,
@@ -383,6 +405,8 @@ apps/web/
         │   ├── blocks/               # definição de campos por tipo (editorBlocks)
         │   ├── autosave/             # useAutosave, draft-storage (localStorage, R25), indicador
         │   ├── i18n.ts               # textos e anúncios em pt-BR
+        │   ├── perf.test.tsx         # abrir 200 nós < 1 s; comando < 50 ms (p95)
+        │   ├── spike/                # TEMPORÁRIA: protótipo do adaptador (T064), removida em T094
         │   └── editor.css            # estilos do editor (via 'self'), prefers-reduced-motion
         ├── shared/TreeView.tsx       # árvore ARIA usada pela Estrutura e pelo menu
         ├── nav/                      # editor de menu
@@ -394,6 +418,7 @@ apps/web/
     └── admin/modules/directory/      # departamentos, sistemas, categorias, visibilidade, CSV
 docs/arquitetura.md                   # + módulos site/directory, publicFiles, canal de sessão, construtor
 .github/workflows/ci.yml              # instala e guarda em cache Chromium e Firefox
+scripts/bench-theme-publish.mjs       # benchmark da publicação do tema (pior caso da escala)
 apps/server/test/e2e/env.ts           # + projeto firefox (testMatch: editor-csp, editor-keyboard, editor-dnd)
 ```
 
@@ -445,8 +470,7 @@ O release continua sendo um zip com `dist/server.mjs` e `dist/public/`, sem `nod
 
 ## Constitution Check (pós-design)
 
-Reavaliação depois do data-model e dos contratos: **todos os princípios ✅ no mérito, sem
-nenhuma exceção de segurança**. A pendência textual (a constituição citava o Puck)
+Reavaliação depois do data-model e dos contratos: **todos os princípios ✅ no mérito, com duas exceções justificadas na Complexity Tracking (isenção do token CSRF no login do site; bloco Diretório na pasta neutra)**; I e III ficam "✅ com exceção justificada". A pendência textual (a constituição citava o Puck)
 foi resolvida pela emenda 1.1.0 (P16, gate 1, 2026-12-04). O que a implementação precisa garantir para manter o resultado:
 
 1. **I**: o e2e `editor-csp` falha com qualquer violação de CSP e com qualquer `'unsafe-inline'`
@@ -461,8 +485,9 @@ foi resolvida pela emenda 1.1.0 (P16, gate 1, 2026-12-04). O que a implementaç�
    contraste só existem no `shared`.
 3. **IV**: `bundle.test.ts` com o fecho público, as bibliotecas proibidas e os dois orçamentos;
    `blocks-registry.test.ts` com os três registros coerentes; o canvas usa o `renderDoc` do site.
-4. **V**: fixtures de todas as rotas novas na varredura; `audit-coverage` com todas as ações do
-   data-model, inclusive as sessões de salvamento automático.
+4. **V**: fixtures de todas as rotas novas na varredura. Fora dos princípios (a constituição não
+   tem regra de auditoria): `audit-coverage` com todas as ações do data-model, inclusive as
+   sessões de salvamento automático, atende à FR-035, à FR-036 e à SC-008.
 5. **VI**: `check:native` e `npm audit` limpos; versões exatas de `@dnd-kit/*` e `prosemirror-*`
    no lockfile; `@dnd-kit/*` só no adaptador e `prosemirror-*` só em `richtext/` (Biome).
 6. **VII**: axe `wcag22aa` no site e no construtor com o canvas, nas três larguras; roteiros de
@@ -480,8 +505,8 @@ foi resolvida pela emenda 1.1.0 (P16, gate 1, 2026-12-04). O que a implementaç�
 - Troca de tema recusada por contraste em muitos documentos: "Verificar contraste" antes de
   publicar.
 - `keepalive` ao fechar a aba só até 60 KiB (teto do navegador: 64 KiB; decisão P14/R25):
-  acima disso, cópia local no `localStorage` (sobrevive ao fechamento da aba; apagada ao salvar
-  e ao sair da conta) e aviso `beforeunload` (FR-017a, R25).
+  acima disso, cópia local no `localStorage` (sobrevive ao fechamento da aba; apagada quando o salvamento é confirmado,
+  ao sair da conta, ao entrar com outra conta, ao descartar a recuperação e depois de 7 dias) e aviso `beforeunload` (FR-017a, R25).
 - Se a troca para o TipTap 3.35.1 acontecer (T064), a tabela "Primary Dependencies", o
   Constitution Check VI e as listas de T002, T003, T005 e T169 são atualizados antes de seguir.
 - Só o Chromium foi medido nos protótipos; o Firefox entra nos e2e do editor (CSP, teclado e

@@ -42,15 +42,26 @@
 - Q: Onde fica o bloco público Diretório (Constituição III)? → A: Na pasta neutra do site (`apps/web/src/site/blocks/`, registro fechado e divisão de bundle), com o validador no módulo `directory`; a justificativa fica no plano (Constitution Check III e Complexity Tracking).
 - Q: Que cabeçalhos de segurança têm `/site-css/*` e `/media/site/*`? → A: Os próprios, mais `frame-ancestors 'none'` na CSP e `Referrer-Policy: same-origin` nas duas rotas (Constituição I).
 - Q: Como o painel conhece o limite de imagem configurado? → A: `GET /site/images` devolve `maxBytes` (o valor efetivo de `NEXHUB_IMAGE_MAX_BYTES`); o painel usa esse valor na recusa antes do envio e na mensagem.
-- Q: Como verificar a SC-005? → A: No e2e, com cache limpo e rede emulada de 10 Mbit/s e 20 ms de RTT; "por completo" = evento `load` seguido de 500 ms sem requisição pendente.
+- Q: Como verificar a SC-005? → A: No e2e, com cache limpo e rede emulada de 10 Mbit/s e 20 ms de RTT; "por completo" = evento `load` com as imagens do conteúdo (`/media/site/*`) fora da medida, seguido de 500 ms sem requisição pendente (páginas de referência definidas na análise 3).
 - Q: Os limites da FR-012 são exemplos? → A: Não: 200 nós (`Column` não conta), 4 níveis, 1 MiB e 48 filhos por `Grid`, como em contracts/blocks.md.
 
 ### Session 2026-12-04 (análise 2)
 
-- Q: Como o que entra na `main` cumpre os Princípios IV (histórico com restauração) e VII (alternativa de teclado ao arrasto) antes da US5 e da US6? → A: A US1 traz o mínimo das duas: (a) comandos de teclado na Estrutura para mover um nó antes ou depois de um irmão e para dentro ou fora de um contêiner; (b) a lista de versões publicadas de uma página e a restauração de uma delas como rascunho. O resto da US6 (menu "Ações" completo, "Mover para…", arrasto por teclado no canvas, anúncios completos) e da US5 (pré-visualizar uma versão, histórico de menu, cabeçalho e rodapé) continua nas próprias histórias. Assim, tudo o que entra na `main` cumpre a constituição; a tag de versão (`vX.Y.Z`) da 002 só é criada no fim da fase (depois do Polish).
-- Q: A cópia local das alterações não salvas sobrevive ao fechamento da aba? → A: Sim. Ela fica no `localStorage` do painel (research R25), com a chave da pessoa e do documento (`nexhub.draft.<userId>.<kind>.<id|key>`) e o `version` de base guardado no valor; é apagada quando o salvamento correspondente é confirmado e ao sair da conta (privacidade em máquina compartilhada); ao reabrir o documento, o editor oferece a recuperação (FR-017a).
+- Q: Como o que entra na `main` cumpre os Princípios IV (histórico com restauração) e VII (alternativa de teclado ao arrasto) antes da US5 e da US6? → A: A US1 traz o mínimo das duas: (a) comandos de teclado na Estrutura e um menu "Ações" mínimo por clique (alternativa por ponteiro simples, WCAG 2.5.7; análise 3) para mover um nó antes ou depois de um irmão e para dentro ou fora de um contêiner; (b) a lista de versões publicadas de uma página e a restauração de uma delas como rascunho. O resto da US6 (o restante do menu "Ações", "Mover para…", arrasto por teclado no canvas, anúncios completos) e da US5 (pré-visualizar uma versão, histórico de menu, cabeçalho e rodapé) continua nas próprias histórias. Assim, tudo o que entra na `main` cumpre a constituição; a tag de versão (`vX.Y.Z`) da 002 só é criada no fim da fase (depois do Polish).
+- Q: A cópia local das alterações não salvas sobrevive ao fechamento da aba? → A: Sim. Ela fica no `localStorage` do painel (research R25), com a chave da pessoa e do documento (`nexhub.draft.<userId>.<kind>.<id|key>`) e o `version` de base guardado no valor; é apagada quando o salvamento correspondente é confirmado, ao sair da conta, ao entrar com outra conta, quando a pessoa descarta a recuperação e depois de 7 dias (privacidade em máquina compartilhada); ao reabrir o documento, o editor oferece a recuperação (FR-017a).
 - Q: Uma seção pode "nunca empilhar" as colunas com 3 ou 4 colunas? → A: Não. `stackOn: "never"` só vale para layouts de até 2 colunas; com mais, a gravação é recusada com `content_invalid`. Assim, nenhum conteúdo válido exige rolagem horizontal da página na tela estreita (US2-3, FR-010b).
 - Q: Qual o `reason` de uma `Grid` com mais de 48 filhos? → A: `content_limits`, como os outros limites da FR-012.
+
+### Session 2026-12-04 (análise 3)
+
+- Q: Que páginas a SC-005 cobre e as imagens contam nos 2 s? → A: As páginas de referência: a página inicial da semente (`#/`) e a página de referência "todos os blocos" usada nos testes. Os 2 s são medidos sem as imagens do conteúdo: evento `load` com as imagens do conteúdo (`/media/site/*`) fora da medida (bloqueadas no e2e), seguido de 500 ms sem requisição pendente. O orçamento de 500 KiB não muda.
+- Q: Quando a cópia local das alterações não salvas é apagada? → A: Quando o salvamento é confirmado, ao sair da conta, ao entrar com outra conta, quando a pessoa descarta a recuperação e depois de 7 dias (FR-017a, normativo).
+- Q: Que cenários validam o MVP (US1 + US2)? → A: Só os que não dependem da US4 nem da US7; cenários mistos são divididos e as partes da US4 e da US7 ficam marcadas (tasks.md, "MVP First"; quickstart 8, 14 e 49).
+- Q: Se a etapa 2 sair da 002 (regra da T151), o que acontece com as tabelas e a semente? → A: As tabelas `site_sections` e `site_templates` e a semente do modelo "Página de serviço" ficam na 002 (já estão na Foundational); só as telas e as rotas da etapa 2 mudam de spec.
+- Q: O plano cumpre a constituição "sem exceção"? → A: Não: cumpre com duas exceções justificadas na Complexity Tracking (isenção do token CSRF no login do site; bloco Diretório na pasta neutra); os Princípios I e III ficam "✅ com exceção justificada".
+- Q: Como a pré-visualização escolhe o visitante (FR-018)? → A: A pessoa escolhe "visitante sem login" (padrão) ou "visitante com login".
+- Q: Quando o visitante vê um menu, cabeçalho ou rodapé recém-publicado (SC-002, FR-037)? → A: O casco busca `/public/chrome` ao carregar e a cada navegação dentro do site, então a mudança aparece na navegação seguinte, sem recarregar a aba.
+- Q: O que a restauração da versão n copia para o rascunho? → A: Documento, título e "somente com login" (data-model.md `site_page_versions.doc`/`title`/`login_only` → `site_pages.draft_doc`/`draft_title`/`draft_login_only`). Na página inicial, uma versão "somente com login" é recusada com `409 home_login_only`.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -174,7 +185,7 @@ A equipe mantém no painel o cadastro de departamentos (nome, sigla, telefone, r
 local) e de sistemas internos (nome, endereço, categoria, descrição). Em qualquer página, um
 editor insere o bloco "Diretório", que mostra a lista organizada por categoria com uma caixa de
 busca. Um visitante digita "protocolo" ou um número de ramal e encontra o departamento ou o
-sistema na hora.
+sistema enquanto digita (FR-028, SC-004).
 
 **Why this priority**: é o conteúdo mais procurado de um portal interno e o único bloco v1 com dados
 próprios e busca. Pode ser entregue depois das páginas sem bloqueá-las.
@@ -216,7 +227,8 @@ primeira, restaurá-la e publicar; conferir que o público vê o conteúdo da pr
 **Acceptance Scenarios**:
 
 1. **Given** uma página publicada várias vezes, **When** alguém com permissão de editar abre o
-   histórico, **Then** vê as versões publicadas em ordem, cada uma com data, autor e número.
+   histórico, **Then** vê as versões publicadas da mais nova para a mais antiga, cada uma com data, autor e
+   número.
 2. **Given** uma versão anterior, **When** a pessoa a restaura, **Then** o conteúdo dela vira o
    rascunho atual, o que o público vê não muda até nova publicação, e a ação é auditada.
 3. **Given** o menu, o cabeçalho ou o rodapé, **When** a pessoa abre o histórico deles, **Then**
@@ -329,8 +341,8 @@ esperada da pessoa; nos limites, diz também qual limite foi ultrapassado e o va
 
 - **FR-006**: O painel MUST oferecer um construtor visual de arrastar e soltar em que a página é
   montada com blocos de uma lista fechada, mostrando o resultado como o visitante o verá.
-- **FR-007**: A lista de blocos desta fase MUST ser: seção (com 1 a 4 colunas e o modelo
-  "conteúdo + barra lateral"; as colunas são estruturas internas da seção), grade, texto, imagem, botão, tabela, barra de links, logo/nome do
+- **FR-007**: A lista de blocos desta fase MUST ser: seção (com 1 a 4 colunas e a proporção
+  (layout) "conteúdo + barra lateral"; as colunas são estruturas internas da seção), grade, texto, imagem, botão, tabela, barra de links, logo/nome do
   site, rodapé/contatos e diretório (US4). Cada bloco MUST ter campos com validação própria.
 - **FR-008**: O texto MUST aceitar apenas formatação estruturada e limitada (parágrafos,
   títulos de nível 2 a 4, listas, negrito, itálico e links); MUST NOT existir bloco nem campo
@@ -350,7 +362,8 @@ esperada da pessoa; nos limites, diz também qual limite foi ultrapassado e o va
   livres (código de cor), e o sistema MUST bloquear a gravação de combinações de texto e fundo
   com contraste abaixo de 4,5:1 (3:1 para texto grande). "Texto grande" é o texto cujo tamanho
   efetivo na escala do tema é `xl` (24 px) ou maior; negrito não reduz o mínimo (research R24).
-  O painel MUST NOT oferecer campo que aceite código de estilo, HTML ou script livre (FR-008).
+  Ao bloquear, o painel MUST mostrar a razão atual e o mínimo exigido no formato pt-BR (FR-044),
+  indicando o nó afetado. Campos de estilo seguem a FR-008.
 - **FR-010a**: Seções MUST aceitar de 1 a 4 colunas, só nas proporções da lista fechada de
   contracts/blocks.md ("Section", prop `layout`), grade e aninhamento (até o limite da FR-012).
 - **FR-010b**: Cada bloco MUST poder ser ocultado no celular, no tablet ou no computador (nunca
@@ -391,7 +404,9 @@ esperada da pessoa; nos limites, diz também qual limite foi ultrapassado e o va
   conversão MUST ser sem perda: o documento convertido, exibido no site, MUST ser idêntico ao
   original exibido (verificado com um documento de exemplo de cada versão de formato).
 - **FR-014**: Blocos de fases futuras (notícias, aniversariantes, datas, mídia) MUST poder ser
-  acrescentados à lista fechada sem mudar o funcionamento do construtor.
+  acrescentados à lista fechada só com o registro do nó no `nodeRegistry`, em `siteBlocks` e em
+  `editorBlocks`, sem alterar o construtor, o renderizador, o gerador de folhas nem a validação
+  recursiva.
 
 #### Imagens
 
@@ -417,8 +432,9 @@ esperada da pessoa; nos limites, diz também qual limite foi ultrapassado e o va
   MUST ser enviado ao servidor quando possível (troca de tela no painel sempre; ao fechar a aba,
   só quando o envio cabe no limite garantido pelo navegador, 60 KiB); em todos os casos, o
   editor MUST guardar uma cópia local das alterações não salvas num armazenamento do navegador
-  que sobrevive ao fechamento da aba (research R25), apagá-la quando o salvamento é confirmado e
-  ao sair da conta, e oferecer recuperá-la ao reabrir o documento (inclusive depois de fechar a
+  que sobrevive ao fechamento da aba (research R25), apagá-la quando o salvamento é confirmado,
+  ao sair da conta, ao entrar com outra conta, quando a pessoa descarta a recuperação e depois de
+  7 dias, e oferecer recuperá-la ao reabrir o documento (inclusive depois de fechar a
   aba e depois de uma manutenção). Uma **sessão de edição** agrupa os
   salvamentos automáticos de uma pessoa num documento: começa no primeiro salvamento automático
   e termina com 30 min sem salvamento, com 8 h de duração, com um Salvar manual, com publicação,
@@ -427,7 +443,9 @@ esperada da pessoa; nos limites, diz também qual limite foi ultrapassado e o va
   `site_edit_sessions` (P19).
 - **FR-018**: O painel MUST permitir pré-visualizar o rascunho exatamente como o visitante o
   verá, incluindo menu, cabeçalho e rodapé (rascunhos ou publicados, à escolha), sem que a
-  pré-visualização fique acessível ao público.
+  pré-visualização fique acessível ao público. A pessoa MUST escolher ver como "visitante sem
+  login" (padrão) ou "visitante com login" (campos do diretório, itens de menu e links que
+  dependem do login).
 - **FR-019**: Publicar MUST exigir a permissão de publicar do recurso e MUST tornar o rascunho a
   versão publicada de forma atômica (o visitante nunca vê metade de uma alteração).
 - **FR-020**: Despublicar uma página MUST tirá-la do site público sem apagar o conteúdo.
@@ -441,7 +459,8 @@ esperada da pessoa; nos limites, diz também qual limite foi ultrapassado e o va
   (nenhum, em revisão ou devolvida, com o comentário), conforme data-model.md, "Situação da
   página".
 - **FR-021**: O sistema MUST guardar as últimas 50 versões publicadas de cada página e de menu,
-  cabeçalho, rodapé e tema, com data, autor e número de versão, e MUST permitir pré-visualizar e
+  cabeçalho, rodapé e tema, com data, autor e número de versão, listadas da mais nova para a mais
+  antiga, e MUST permitir pré-visualizar e
   restaurar qualquer uma delas como rascunho.
 - **FR-022**: A gravação MUST usar controle de versão: uma gravação baseada em versão
   desatualizada MUST ser recusada com aviso para recarregar.
@@ -452,6 +471,9 @@ esperada da pessoa; nos limites, diz também qual limite foi ultrapassado e o va
   externos e grupos com subitens, em até 2 níveis e até 50 itens, com ordem definida pelo editor.
 - **FR-024**: Itens de menu que apontam para páginas despublicadas ou excluídas MUST ser
   omitidos do site público e sinalizados no painel.
+- **FR-024a**: Antes de excluir ou despublicar uma página, o painel MUST mostrar quantas
+  referências a ela existem (menu, cabeçalho, rodapé e outras páginas, em rascunhos e versões
+  publicadas). No site público, botões e links para páginas indisponíveis MUST NOT ser exibidos.
 - **FR-025**: Cabeçalho e rodapé MUST ser únicos para todo o site e montados com os blocos
   permitidos para eles (logo/nome do site, barra de links, texto, rodapé/contatos).
 - **FR-026**: O cabeçalho MUST usar o nome do site já configurável na fase 001; alterar o nome
@@ -484,7 +506,9 @@ esperada da pessoa; nos limites, diz também qual limite foi ultrapassado e o va
   cada tecla, no navegador, sem nova requisição ao servidor. Escopo da medida de tempo: a função
   de busca (normalização e filtragem sobre os itens já recebidos) MUST responder em menos de
   500 ms por tecla para 2.000 itens, medida em Node no CI; a renderização da lista e o anúncio
-  para leitores de tela ficam fora dessa medida (SC-004).
+  para leitores de tela ficam fora dessa medida (SC-004). A quantidade de resultados MUST ser
+  anunciada numa região de status, e uma busca sem resultado MUST mostrar uma mensagem clara
+  (FR-044).
 - **FR-029**: A busca desta fase MUST cobrir apenas o diretório; busca no conteúdo das páginas e
   em notícias fica para fases futuras.
 - **FR-030**: O perfil Administrador MUST definir, para cada campo do diretório, se ele é exibido a
@@ -498,8 +522,8 @@ esperada da pessoa; nos limites, diz também qual limite foi ultrapassado e o va
 
 - **FR-031**: O sistema MUST registrar na matriz de permissões da fase 001 recursos separados
   para páginas, navegação (menu), layout global (cabeçalho, rodapé, tema, modelos de página e
-  seções salvas compartilhadas) e diretório, com as ações ver, criar, editar, excluir e publicar
-  onde se aplicarem, e um recurso só do Administrador para a visibilidade dos campos do
+  seções salvas compartilhadas) e diretório, com as ações de cada recurso definidas em
+  data-model.md, "Permissões" (fonte normativa), e um recurso só do Administrador para a visibilidade dos campos do
   diretório (FR-030).
 - **FR-032**: Páginas MUST respeitar o alcance Próprios/Todos (quem criou a página é o dono).
   Cada página MAY pertencer a uma área; quando pertence, a restrição por área da
@@ -507,10 +531,11 @@ esperada da pessoa; nos limites, diz também qual limite foi ultrapassado e o va
   páginas dessas áreas). Restringir por área nunca amplia o alcance.
 - **FR-033**: Navegação e layout global MUST ter apenas alcance Nenhum/Todos (não há dono nem
   área).
-- **FR-034**: Os perfis padrão MUST receber permissões iniciais coerentes: Administrador com tudo;
+- **FR-034**: Os perfis padrão MUST receber estas permissões iniciais: Administrador com tudo;
   Editor com ver, criar, editar, publicar e excluir em páginas (Todos), ver, criar, editar e
   excluir no diretório, e ver, editar e publicar em navegação e layout;
-  Autor com ver e criar páginas e editar as próprias, sem publicar.
+  Autor com ver e criar páginas e editar as próprias, sem publicar, e sem nenhuma permissão em
+  navegação, layout e diretório.
 - **FR-035**: Toda criação, alteração, envio para revisão, devolução, publicação, despublicação, restauração de versão e
   exclusão de página, menu, cabeçalho, rodapé, tema, seção salva, modelo de página, item e
   categoria do diretório, visibilidade dos campos do diretório e imagem, e toda exportação do
@@ -526,7 +551,8 @@ esperada da pessoa; nos limites, diz também qual limite foi ultrapassado e o va
 
 - **FR-037**: O site público MUST exibir apenas conteúdo publicado, sem login (exceto páginas
   "somente com login", FR-037a), em `#/` (página
-  inicial) e `#/p/<endereço>`, com cabeçalho, menu e rodapé publicados. Enquanto o conteúdo da
+  inicial) e `#/p/<endereço>`, com cabeçalho, menu e rodapé publicados, buscados de novo ao
+  carregar e a cada navegação dentro do site (`/public/chrome`). Enquanto o conteúdo da
   página carrega, cabeçalho, menu e rodapé MUST já ser exibidos, e o lugar do conteúdo MUST
   mostrar o indicador "Carregando…".
 - **FR-037a**: Cada página MUST poder ser marcada como "somente com login". Uma página
@@ -558,7 +584,8 @@ esperada da pessoa; nos limites, diz também qual limite foi ultrapassado e o va
   disponíveis sem conexão nesta fase.
 - **FR-042**: O site público MUST seguir as diretrizes de acessibilidade WCAG 2.2 nível AA,
   incluindo link para pular ao conteúdo, foco visível, menu acessível por teclado em tela larga
-  e estreita, e contraste de texto conforme a FR-010. Também MUST atender, de forma verificável:
+  e estreita (na faixa celular, o menu MUST ficar recolhido atrás de um botão com
+  `aria-expanded`), e contraste de texto conforme a FR-010. Também MUST atender, de forma verificável:
   2.4.11 (o elemento focado nunca fica totalmente encoberto pelo cabeçalho fixo; a rolagem
   reserva o espaço dele, por exemplo com `scroll-padding-top`), 2.5.8 (alvos clicáveis de pelo
   menos 24 × 24 px, ou com o espaçamento equivalente) e 3.3.8 (o login do site aceita colar e
@@ -568,8 +595,12 @@ esperada da pessoa; nos limites, diz também qual limite foi ultrapassado e o va
 #### Painel e acessibilidade do editor
 
 - **FR-043**: Todas as telas do construtor e dos cadastros MUST seguir WCAG 2.2 AA e MUST
-  oferecer, para cada ação de arrastar, uma alternativa por teclado (inserir, mover antes/
-  depois, mover para dentro/fora de colunas, excluir, desfazer). Os critérios 2.4.11 e 2.5.8 da
+  oferecer, para cada ação de arrastar, uma alternativa por teclado e uma alternativa por
+  ponteiro simples, sem arrastar (botões ou menu "Ações"; WCAG 2.5.7) (inserir, mover antes/
+  depois, mover para dentro/fora de colunas, excluir, desfazer). Depois de cada comando de
+  teclado, de ponteiro ou de arrasto, o foco MUST ficar no nó afetado e o resultado MUST ser
+  anunciado numa região `aria-live` em pt-BR, com o tipo do bloco, o contêiner e a posição reais;
+  o motivo de um comando inválido MUST ser anunciado do mesmo jeito. Os critérios 2.4.11 e 2.5.8 da
   FR-042 valem também no editor: o nó focado no canvas e na Estrutura nunca fica totalmente
   encoberto pelas barras fixas do editor, e a alça "Arrastar", o botão "Ações" e as zonas de
   soltar têm alvo de pelo menos 24 × 24 px.
@@ -603,8 +634,8 @@ esperada da pessoa; nos limites, diz também qual limite foi ultrapassado e o va
   devolução, conteúdo do rascunho, versão publicada atual, datas e autores da última edição e
   publicação.
 - **Versão publicada**: cópia imutável do conteúdo de uma página, do menu, do cabeçalho, do
-  rodapé ou do tema no momento da publicação, com número, data e autor; as 50 mais recentes são
-  mantidas.
+  rodapé ou do tema no momento da publicação, com número, data e autor; retenção conforme a
+  FR-021.
 - **Sessão de edição**: agrupamento dos salvamentos automáticos de uma pessoa num documento,
   para a auditoria (FR-017a, FR-035), com início, último salvamento e motivo do encerramento.
 - **Bloco**: elemento da lista fechada, com tipo, versão de formato e campos validados; seções
@@ -636,17 +667,20 @@ esperada da pessoa; nos limites, diz também qual limite foi ultrapassado e o va
   de 10 minutos na primeira tentativa (roteiro da demonstração, página-alvo e critério de
   aprovação no quickstart, cenário 2).
 - **SC-002**: Uma alteração de menu, cabeçalho ou rodapé publicada aparece em todas as páginas do
-  site na próxima vez que o visitante as abre, sem nenhuma intervenção técnica.
+  site na próxima navegação do visitante (o casco busca menu, cabeçalho e rodapé publicados ao
+  carregar e a cada navegação, FR-037), sem recarregar a aba e sem nenhuma intervenção técnica.
 - **SC-003**: 100% das informações institucionais do site público (links, contatos, departamentos,
   textos) podem ser alteradas pelo painel; nenhuma exige mudança de código.
 - **SC-004**: Um visitante encontra um departamento ou sistema pelo diretório digitando parte de
   qualquer campo de busca da FR-028, com a lista atualizada a cada tecla; a busca leva menos de
   500 ms por tecla para 2.000 itens, no escopo de medida definido na FR-028.
-- **SC-005**: As páginas públicas abrem por completo em menos de 2 segundos, e a primeira visita
-  à página inicial transfere no máximo 500 KiB (512.000 bytes), sem contar as imagens do conteúdo
-  (o construtor não pesa para o visitante). Condições de medição: e2e com cache limpo e rede
-  emulada de 10 Mbit/s e 20 ms de RTT; "por completo" = evento `load` da página seguido de
-  500 ms sem requisição pendente.
+- **SC-005**: As páginas de referência (a página inicial da semente, em `#/`, e a página de
+  referência "todos os blocos", com todos os blocos e estilos) abrem por completo em menos de
+  2 segundos, sem contar as imagens do conteúdo, e a primeira visita à página inicial transfere no
+  máximo 500 KiB (512.000 bytes), sem contar as imagens do conteúdo (o construtor não pesa para o
+  visitante). Condições de medição: e2e com cache limpo e rede emulada de 10 Mbit/s e 20 ms de
+  RTT; "por completo" = evento `load` da página com as imagens do conteúdo (`/media/site/*`) fora
+  da medida (bloqueadas no e2e), seguido de 500 ms sem requisição pendente.
 - **SC-006**: 100% das telas do site público e do construtor passam na verificação automática de
   acessibilidade WCAG 2.2 AA, e uma página completa pode ser montada e publicada só com teclado.
 - **SC-007**: 100% das tentativas de gravar conteúdo fora da lista fechada (bloco desconhecido,
@@ -665,12 +699,11 @@ esperada da pessoa; nos limites, diz também qual limite foi ultrapassado e o va
   menu).
 - O texto é estruturado e limitado (FR-008), não HTML livre; isso dispensa um bloco de HTML e
   reduz o risco de conteúdo malicioso.
-- Histórico limitado às últimas 50 versões publicadas de cada item, para conter o tamanho do
-  banco e dos backups.
+- Histórico limitado conforme a FR-021, para conter o tamanho do banco e dos backups.
 - O endereço da página fica fixo depois da primeira publicação; não há redirecionamento de
   endereços antigos nesta fase.
 - Qualquer página pode ser a inicial (regras da inicial na FR-004).
-- A busca desta fase cobre só o diretório (FR-029).
+- A busca desta fase segue a FR-029.
 - Na fase 005, as imagens do site serão migradas para a biblioteca de mídia sem quebrar as
   páginas que as usam; essa obrigação é da spec 005. Nesta fase, a FR-015 só garante a
   referência por id estável que torna a migração possível.

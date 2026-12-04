@@ -336,7 +336,7 @@ type NavLeaf = { id: string; label: string; link: Link };   // 2º nível; sem g
 
 O menu é editado numa tela própria, com o mesmo componente de árvore acessível da Estrutura
 (mover para cima e para baixo, para dentro e para fora do grupo). Na resposta pública, os itens
-sem destino disponível somem, e os grupos vazios também (FR-024, FR-037c).
+sem destino disponível somem, e os grupos vazios também (FR-024, FR-024a, FR-037c).
 
 ## Tema (`theme`, FR-010d)
 

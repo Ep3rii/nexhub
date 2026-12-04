@@ -196,7 +196,7 @@ substituídas pela D1. As pendências novas, P16 a P20, estão no fim do documen
     `innerHTML` e `setAttribute("style")` continuam bloqueados no painel e no site;
   - confere que o cabeçalho CSP de todas as respostas HTML não contém `'unsafe-inline'`;
   - no site público, confere 0 elementos `[style]` e 0 `<style>` no DOM depois de navegar por
-    páginas com todos os blocos e estilos.
+    a página de referência "todos os blocos".
 - **Alternativas**: carimbador de nonce (desnecessário: a opção nativa existe); `'unsafe-inline'`
   por rota (afrouxa a política); canvas em iframe (`frame-ancestors 'none'` e espelhamento de
   estilos); `adoptedStyleSheets` com `CSSStyleSheet.replaceSync` (o tratamento pela CSP varia
@@ -746,7 +746,8 @@ substituídas pela D1. As pendências novas, P16 a P20, estão no fim do documen
   - Conteúdo de página **nunca** vai para `localStorage`, `sessionStorage` nem Cache Storage no
     site público. Só o nome do site continua guardado (`nexhub.site.name`, FR-041). A regra vale
     para o casco público: o **painel** (`#/admin`, sessão `panel`) guarda a cópia local do
-    rascunho em edição no `localStorage` (R25), apagada ao salvar e ao sair da conta; o casco
+    rascunho em edição no `localStorage` (R25), apagada nos casos da FR-017a (salvamento
+    confirmado, saída da conta, entrada com outra conta, descarte da recuperação e 7 dias); o casco
     público nunca lê essas chaves.
   - **Ao sair**, ou ao receber `401` em conteúdo restrito: o estado em memória é limpo (e o
     `<link>` da folha da página restrita é removido); as outras abas são avisadas por
@@ -1073,8 +1074,8 @@ substituídas pela D1. As pendências novas, P16 a P20, estão no fim do documen
       **seção salva** e **modelo**: `400 validation/contrast_insufficient`, com `fields` de
       `{ path, ratio, minimum, foreground, background }`;
     - **publicação do tema**: o novo tema é aplicado em todos os documentos guardados que
-      seriam afetados (rascunhos e versões publicadas de páginas, cabeçalho e rodapé, seções
-      salvas e modelos; o histórico não). Se algum par falha, a publicação é recusada com a lista
+      seriam afetados (rascunhos e versão publicada atual de páginas, cabeçalho e rodapé, seções
+      salvas e modelos; o histórico não entra). Se algum par falha, a publicação é recusada com a lista
       ("Página Serviços, bloco Texto 'Horários': 3,9:1, mínimo 4,5:1"). `POST
       /site/globals/theme/check` (`site.layout: publish`) faz a mesma verificação sem publicar.
       O próprio tema também precisa passar: `text` sobre `surface` e sobre `surface-alt`, e
