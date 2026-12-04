@@ -135,6 +135,23 @@ describe("casca do painel", () => {
   });
 });
 
+describe("sessão encerrada com várias requisições em andamento", () => {
+  it("um 401 que chega depois de outro não apaga o aviso de sessão terminada", async () => {
+    fakeFetch({
+      "GET /auth/me": () => json(200, me()),
+      "GET /users": () => json(401, err("unauthenticated")),
+      // chega depois: o painel já está no login
+      "GET /users/role-options": (() =>
+        new Promise<Response>((r) => setTimeout(() => r(json(401, err("unauthenticated"))), 80))) as never,
+    });
+    const el = await render("/admin/usuarios");
+    await until(() => text(el).includes("Entrar no painel"));
+    await new Promise((r) => setTimeout(r, 150));
+    await until(() => false);
+    expect(text(el)).toContain("Sua sessão terminou. Entre novamente.");
+  });
+});
+
 describe("configurações", () => {
   const settings = {
     site: { name: "Intranet" },

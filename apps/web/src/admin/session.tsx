@@ -54,6 +54,8 @@ export function SessionProvider({
       createApiClient({
         ...(fetch ? { fetch } : {}),
         onUnauthenticated: () => {
+          // outra requisição já levou ao login: não apaga o aviso de "sessão terminou"
+          if (stateRef.current.status === "anonymous") return;
           const wasLoggedIn = stateRef.current.status === "ready";
           setState({ status: "anonymous", expired: wasLoggedIn });
         },
