@@ -15,6 +15,11 @@
 - Q: Como as imagens chegam ao sistema antes da biblioteca de mídia (fase 005)? → A: Envio direto pelo bloco de imagem (PNG/JPEG/WebP, até 5 MB), guardado pelo módulo do site e migrado para a biblioteca na 005.
 - Q: Páginas podem ser restritas por área? → A: Sim; cada página pertence opcionalmente a uma área e a restrição por área da fase 001 se aplica.
 - Q: Como é o diretório? → A: Cadastro completo de departamentos e sistemas (campos em FR-027); departamento e área de permissão são cadastros separados, com vínculo opcional.
+- Q: Como uma página de quem não pode publicar chega a quem publica? → A: "Enviar para revisão": a página entra na lista "Aguardando publicação" do painel; quem publica publica ou devolve com comentário curto; sem e-mail.
+- Q: Toda página publicada é aberta sem login? → A: Não; cada página pode ser marcada "somente com login" (qualquer conta ativa); quem não entrou vê um aviso para entrar.
+- Q: Quais dados do diretório ficam visíveis no site? → A: Visibilidade definida por campo pelo administrador (público, só com login ou oculto), igual para todos os itens; padrão: tudo público, exceto o responsável (oculto).
+- Q: Como o diretório recebe a carga inicial? → A: Importação e exportação CSV (";", UTF-8, compatível com Excel) de departamentos e sistemas, com pré-visualização e relatório de linhas recusadas antes de gravar.
+- Q: O texto deve permitir tabelas? → A: Sim, por um bloco "Tabela" próprio (título, linha de cabeçalho, até 8 colunas e 100 linhas, só texto e links nas células); o bloco de texto continua sem tabelas.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -44,12 +49,15 @@ publicar e conferir que o público a vê no endereço escolhido.
 3. **Given** uma página publicada, **When** um editor muda o texto e salva sem publicar,
    **Then** visitantes continuam vendo a versão publicada e o painel indica que há alterações
    não publicadas.
-4. **Given** um endereço já usado por outra página, ou uma palavra reservada (ex.: `admin`),
+4. **Given** uma pessoa que pode editar mas não publicar, **When** ela envia a página para
+   revisão, **Then** a página aparece em "Aguardando publicação" para quem pode publicá-la, que
+   a publica ou a devolve com um comentário que a autora vê no painel.
+5. **Given** um endereço já usado por outra página, ou uma palavra reservada (ex.: `admin`),
    **When** alguém tenta usá-lo, **Then** o painel recusa e explica o motivo.
-5. **Given** qualquer bloco ou campo que não faça parte da lista fechada ou com dados
+6. **Given** qualquer bloco ou campo que não faça parte da lista fechada ou com dados
    inválidos (ex.: link `javascript:`), **When** uma página é salva, **Then** o sistema recusa
    a gravação e aponta o problema.
-6. **Given** uma página publicada, **When** alguém sem permissão tenta editá-la ou publicá-la,
+7. **Given** uma página publicada, **When** alguém sem permissão tenta editá-la ou publicá-la,
    **Then** a ação é recusada e registrada na auditoria.
 
 ---
@@ -81,7 +89,10 @@ teclado, e abre o app instalado sem rede.
    recolhido atrás de um botão acessível, as colunas empilham e nada exige rolagem horizontal.
 4. **Given** o app instalado e a rede desligada, **When** o visitante o abre, **Then** vê o nome
    do site e uma mensagem clara de que está sem conexão.
-5. **Given** um visitante que navega só pelo teclado ou com leitor de tela, **When** percorre o
+5. **Given** uma página publicada marcada "somente com login", **When** um visitante sem login
+   a abre, **Then** vê um aviso para entrar; **When** entra com uma conta ativa, **Then** vê a
+   página, e o item de menu dela passa a aparecer.
+6. **Given** um visitante que navega só pelo teclado ou com leitor de tela, **When** percorre o
    site, **Then** há link para pular ao conteúdo, foco visível, título de página que muda a cada
    navegação e todos os elementos têm nome acessível.
 
@@ -142,7 +153,10 @@ uma página publicada e buscar por nome, sigla, ramal e nome de sistema como vis
    de que nada foi encontrado.
 4. **Given** um item desativado, **When** o visitante consulta o diretório, **Then** o item não
    aparece.
-5. **Given** um departamento com campos vazios (ex.: sem e-mail), **When** é exibido, **Then** os
+5. **Given** uma planilha CSV com 300 departamentos, 3 deles com e-mail inválido, **When** a
+   pessoa a importa, **Then** vê a pré-visualização com 297 itens válidos e as 3 linhas recusadas
+   com o motivo, e só depois de confirmar os itens são gravados.
+6. **Given** um departamento com campos vazios (ex.: sem e-mail), **When** é exibido, **Then** os
    campos vazios simplesmente não aparecem.
 
 ---
@@ -212,6 +226,10 @@ de tela ligado, e passar na verificação automática de acessibilidade das tela
   o rascunho não salvo é preservado no navegador para a pessoa decidir o que fazer ao voltar.
 - Um bloco cujo formato mudou numa versão futura do sistema: o conteúdo antigo continua sendo
   exibido e é convertido para o formato novo ao ser aberto no editor, sem perda.
+- A sessão de quem lê uma página "somente com login" expira: na próxima navegação o conteúdo
+  some e aparece o aviso para entrar.
+- Uma conta desativada enquanto está lendo páginas restritas perde o acesso na próxima
+  requisição (sessões invalidadas, como na fase 001).
 - Visitante abre uma página com o app instalado e conexão lenta: o cabeçalho e o rodapé
   aparecem assim que possível e a página indica que está carregando.
 
@@ -239,11 +257,15 @@ de tela ligado, e passar na verificação automática de acessibilidade das tela
 - **FR-006**: O painel MUST oferecer um construtor visual de arrastar e soltar em que a página é
   montada com blocos de uma lista fechada, mostrando o resultado como o visitante o verá.
 - **FR-007**: A lista de blocos desta fase MUST ser: seção (com 1 a 4 colunas e o modelo
-  "conteúdo + barra lateral"), texto, imagem, botão, barra de links, logo/nome do site,
-  rodapé/contatos e diretório (US4). Cada bloco MUST ter campos com validação própria.
+  "conteúdo + barra lateral"), texto, imagem, botão, tabela, barra de links, logo/nome do
+  site, rodapé/contatos e diretório (US4). Cada bloco MUST ter campos com validação própria.
 - **FR-008**: O texto MUST aceitar apenas formatação estruturada e limitada (parágrafos,
   títulos de nível 2 a 4, listas, negrito, itálico e links); MUST NOT existir bloco nem campo
   que aceite HTML, script ou estilo livre.
+- **FR-008a**: O bloco Tabela MUST ter título (legenda), uma linha de cabeçalho e até 8 colunas
+  e 100 linhas; células MUST aceitar só texto simples e links (FR-009). A tabela MUST ser
+  acessível (cabeçalhos associados às células) e MUST rolar horizontalmente dentro do próprio
+  bloco em telas estreitas, sem rolar a página inteira. O bloco de texto MUST NOT ter tabelas.
 - **FR-009**: Links (em texto, botão, barra de links, menu e rodapé) MUST aceitar apenas
   endereços `http`, `https`, `mailto`, `tel` ou páginas internas do site; qualquer outro
   esquema MUST ser recusado. Links externos MUST abrir em nova aba e informar isso a leitores
@@ -281,6 +303,11 @@ de tela ligado, e passar na verificação automática de acessibilidade das tela
 - **FR-019**: Publicar MUST exigir a permissão de publicar do recurso e MUST tornar o rascunho a
   versão publicada de forma atômica (o visitante nunca vê metade de uma alteração).
 - **FR-020**: Despublicar uma página MUST tirá-la do site público sem apagar o conteúdo.
+- **FR-020a**: Quem edita uma página sem permissão de publicar MUST poder enviá-la para
+  revisão. Páginas em revisão MUST aparecer numa lista "Aguardando publicação" do painel para
+  quem tem permissão de publicá-las (respeitando alcance e área), que MUST poder publicar ou
+  devolver com um comentário curto (até 500 caracteres), visível para quem enviou. Uma nova
+  edição do rascunho tira a página da revisão. Não há envio de e-mail nesta fase.
 - **FR-021**: O sistema MUST guardar as últimas 50 versões publicadas de cada página e de menu,
   cabeçalho e rodapé, com data, autor e número de versão, e MUST permitir pré-visualizar e
   restaurar qualquer uma delas como rascunho.
@@ -308,14 +335,25 @@ de tela ligado, e passar na verificação automática de acessibilidade das tela
   departamento responsável (opcional), indicação interno/externo, ordem e situação.
   Departamento do diretório e área de permissão (fase 001) são cadastros separados; um
   departamento MAY ser vinculado opcionalmente a uma área.
+- **FR-027a**: O painel MUST permitir exportar e importar departamentos e sistemas em CSV
+  (separador ";", UTF-8, abre corretamente no Excel), com um modelo para download. A importação
+  MUST mostrar uma pré-visualização com o que será criado e atualizado e a lista de linhas
+  recusadas com o motivo, e só gravar após confirmação: as linhas válidas são gravadas de uma
+  vez (se a gravação falhar, nada muda) e as recusadas são ignoradas. Linhas são casadas com
+  itens existentes pela sigla (departamentos) ou pelo nome (sistemas). Limite: 2.000 linhas por
+  arquivo. A exportação MUST proteger contra fórmulas (mesmo cuidado do CSV da auditoria da
+  fase 001). Importar e exportar MUST gerar um evento de auditoria cada, com as contagens.
 - **FR-028**: O bloco Diretório MUST permitir escolher o que exibir (departamentos, sistemas ou
   ambos; todas as categorias ou algumas) e MUST oferecer busca por nome, sigla, ramal, telefone
   e nome de sistema, sem diferenciar maiúsculas, minúsculas e acentos, com resultado imediato
   para até 2.000 itens.
 - **FR-029**: A busca desta fase MUST cobrir apenas o diretório; busca no conteúdo das páginas e
   em notícias fica para fases futuras.
-- **FR-030**: O site público MUST expor somente os campos do diretório marcados como públicos e
-  apenas de itens ativos.
+- **FR-030**: O administrador MUST definir, para cada campo do diretório, se ele é exibido a
+  todos, só a quem entrou com login, ou a ninguém no site (oculto), com a mesma regra para todos
+  os itens. Padrão: todos os campos públicos, exceto o responsável (oculto). O site público MUST
+  enviar ao navegador somente os campos permitidos para quem está vendo e apenas de itens
+  ativos; a busca MUST considerar só esses campos.
 
 #### Permissões e auditoria
 
@@ -331,7 +369,7 @@ de tela ligado, e passar na verificação automática de acessibilidade das tela
 - **FR-034**: Os perfis padrão MUST receber permissões iniciais coerentes: Administrador com tudo;
   Editor com ver, criar, editar e publicar em páginas (Todos), navegação, layout e diretório;
   Autor com ver e criar páginas e editar as próprias, sem publicar.
-- **FR-035**: Toda criação, alteração, publicação, despublicação, restauração de versão e
+- **FR-035**: Toda criação, alteração, envio para revisão, devolução, publicação, despublicação, restauração de versão e
   exclusão de página, menu, cabeçalho, rodapé, item do diretório e imagem MUST gerar exatamente
   um evento de auditoria com identificador, endereço e número de versão, sem o conteúdo inteiro.
 - **FR-036**: Toda recusa de permissão nestas operações MUST ser registrada na auditoria (mesmo
@@ -339,8 +377,20 @@ de tela ligado, e passar na verificação automática de acessibilidade das tela
 
 #### Site público
 
-- **FR-037**: O site público MUST exibir apenas conteúdo publicado, sem login, em `#/` (página
+- **FR-037**: O site público MUST exibir apenas conteúdo publicado, sem login (exceto páginas
+  "somente com login", FR-037a), em `#/` (página
   inicial) e `#/p/<endereço>`, com cabeçalho, menu e rodapé publicados.
+- **FR-037a**: Cada página MUST poder ser marcada como "somente com login". Uma página
+  assim MUST ser exibida apenas a quem entrou com uma conta ativa da fase 001 (não é preciso
+  nenhuma permissão adicional); quem não entrou MUST ver um aviso para entrar, sem o conteúdo da
+  página. A página inicial MUST NOT ser marcada como "somente com login".
+- **FR-037b**: O site público MUST oferecer entrar e sair com as contas da fase 001 (mesmas
+  regras de senha, bloqueio, sessão e troca obrigatória de senha), sem exigir as faixas de IP do
+  painel e sem levar ao painel. Entrar pelo site MUST NOT conceder acesso a nada além das páginas
+  "somente com login".
+- **FR-037c**: Itens de menu que apontam para páginas "somente com login" MUST aparecer só para
+  quem entrou. O conteúdo dessas páginas MUST NOT ser guardado no app instalado nem em cache
+  compartilhado, e MUST deixar de ser exibido assim que a sessão terminar.
 - **FR-038**: Endereço inexistente ou não publicado MUST mostrar a página "não encontrada" sem
   revelar se existe rascunho com aquele endereço.
 - **FR-039**: O site público MUST NOT carregar o código do painel nem do construtor, e MUST NOT
@@ -372,7 +422,8 @@ de tela ligado, e passar na verificação automática de acessibilidade das tela
 
 ### Key Entities
 
-- **Página**: título, endereço (slug), indicador de página inicial, dono, área (opcional, FR-032), situação (rascunho, publicada, com alterações não publicadas, despublicada), conteúdo
+- **Página**: título, endereço (slug), indicador de página inicial, indicador "somente com login", dono, área (opcional, FR-032), situação (rascunho, em revisão, publicada, com alterações não publicadas, despublicada),
+  último comentário de devolução, conteúdo
   do rascunho, versão publicada atual, datas e autores da última edição e publicação.
 - **Versão publicada**: cópia imutável do conteúdo de uma página, do menu, do cabeçalho ou do
   rodapé no momento da publicação, com número, data e autor; as 50 mais recentes são mantidas.
@@ -386,6 +437,7 @@ de tela ligado, e passar na verificação automática de acessibilidade das tela
 - **Departamento**: unidade da organização exibida no diretório (campos em FR-027), com
   departamento superior e área de permissão opcionais.
 - **Sistema**: link para um sistema interno ou externo exibido no diretório (campos em FR-027).
+- **Visibilidade dos campos do diretório**: para cada campo, público, só com login ou oculto.
 - **Categoria do diretório**: agrupamento de departamentos ou sistemas, com nome e ordem.
 
 ## Success Criteria *(mandatory)*
