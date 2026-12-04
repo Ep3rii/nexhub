@@ -98,7 +98,7 @@ export const testDocumentsModule: ServerModule = {
     };
     const ownDoc = (c: CoreContext, actor: { id: number }) => ({ id: String(insertDocument(c, actor.id)) });
 
-    r.get("/public/test", { access: { public: true }, fixture: { expect: 200 } }, (c) =>
+    r.get("/public/test", { access: { public: true }, ipRestricted: false, fixture: { expect: 200 } }, (c) =>
       c.json({ ok: true }),
     );
 

@@ -7,7 +7,7 @@ import { ZodError } from "zod";
 import { DbClosedError } from "../db/connection.ts";
 import { maintenanceMiddleware } from "../maintenance/index.ts";
 import type { Core } from "../modules/registry.ts";
-import type { AppEnv, SessionInfo } from "../modules/types.ts";
+import type { AppEnv, RouteDefinition, SessionInfo } from "../modules/types.ts";
 import { CidrList } from "./cidr.ts";
 import { resolveClientIp } from "./client-ip.ts";
 import { AppError } from "./errors.ts";
@@ -84,8 +84,18 @@ export function buildApp(core: Core, opts: BuildAppOptions = {}): Hono<AppEnv> {
     }),
   );
 
+  // opções das rotas que os middlewares globais consultam antes do roteamento
+  const flagged = (flag: (r: RouteDefinition) => boolean) =>
+    routeMatcher(core.routes.filter(flag), API_PREFIX);
+
   // 3. manutenção: antes de IP, sessão e auditoria
-  app.use("*", maintenanceMiddleware(ctx.maintenance));
+  app.use(
+    "*",
+    maintenanceMiddleware(
+      ctx.maintenance,
+      flagged((r) => r.duringMaintenance === true),
+    ),
+  );
 
   app.use(`${API_PREFIX}/*`, async (c, next) => {
     await next();
@@ -93,7 +103,14 @@ export function buildApp(core: Core, opts: BuildAppOptions = {}): Hono<AppEnv> {
   });
 
   // 4. faixas de IP do login e do painel (FR-010a), antes de tocar na sessão
-  app.use(`${API_PREFIX}/*`, ipAllowlistMiddleware(ctx, API_PREFIX));
+  app.use(
+    `${API_PREFIX}/*`,
+    ipAllowlistMiddleware(
+      ctx,
+      API_PREFIX,
+      flagged((r) => r.ipRestricted === false),
+    ),
+  );
 
   // 5. sessão + verificação de origem (CSRF parte 1)
   app.use(`${API_PREFIX}/*`, sessionMiddleware(ctx));
@@ -178,4 +195,21 @@ export function idParam(c: import("hono").Context, message?: string): number {
     throw new AppError("not_found", message ? { message } : {});
   }
   return id;
+}
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** Casa método + caminho com um conjunto de rotas (com `:param`), sem depender do roteador. */
+export function routeMatcher(
+  routes: RouteDefinition[],
+  prefix: string,
+): (method: string, path: string) => boolean {
+  const patterns = routes.map((r) => ({
+    method: r.method,
+    re: new RegExp(`^${escapeRe(prefix)}${escapeRe(r.path).replace(/:[A-Za-z0-9_]+/g, "[^/]+")}$`),
+  }));
+  return (method, path) =>
+    patterns.some(
+      (p) => (p.method === method || (method === "HEAD" && p.method === "GET")) && p.re.test(path),
+    );
 }

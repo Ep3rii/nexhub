@@ -62,8 +62,6 @@ export function createMaintenance(logger: Logger): MaintenanceState {
   };
 }
 
-export const HEALTH_PATH = "/api/v1/health";
-
 /**
  * Envolve o corpo da resposta: a requisição deixa de contar quando o corpo termina (ou é
  * cancelado), e a manutenção pode cancelá-lo.
@@ -109,11 +107,15 @@ function trackBody(body: ReadableStream<Uint8Array>, state: MaintenanceState): R
 
 /**
  * Primeiro middleware da cadeia (antes de IP, sessão e auditoria): durante a manutenção toda
- * rota responde 503, exceto o health, que decide sozinho sem tocar no banco fechado.
+ * rota responde 503, exceto as declaradas com `duringMaintenance` (o health, que decide sozinho
+ * sem tocar no banco fechado). Essas também não entram na contagem.
  */
-export function maintenanceMiddleware(state: MaintenanceState): MiddlewareHandler<AppEnv> {
+export function maintenanceMiddleware(
+  state: MaintenanceState,
+  allowed: (method: string, path: string) => boolean,
+): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
-    if (c.req.path === HEALTH_PATH) return next();
+    if (allowed(c.req.method, c.req.path)) return next();
     if (state.active) throw new AppError("maintenance");
     state.track(1);
     let handedOff = false;

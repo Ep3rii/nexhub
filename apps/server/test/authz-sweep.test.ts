@@ -33,7 +33,7 @@ async function call(t: TestApp, route: RouteDefinition, session: TestSession | u
   const params = { ...f.params, ...((await f.setup?.(t.ctx, actor)) ?? {}) };
   return t.request(route.method, fillPath(route.path, params), {
     ...(session ? { session } : {}),
-    ...(f.body !== undefined ? { body: f.body } : {}),
+    ...(f.body !== undefined ? { body: typeof f.body === "function" ? f.body(t.ctx) : f.body } : {}),
     ...(f.query ? { query: f.query } : {}),
   });
 }

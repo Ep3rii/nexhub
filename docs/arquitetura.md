@@ -45,9 +45,9 @@ módulos, em ordem de boot, é montada em `apps/server/src/modules/index.ts`.
 
 1. **id da requisição:** gera o `ref` que aparece nos erros e nos logs.
 2. **cabeçalhos de segurança:** CSP com nonce, HSTS quando há HTTPS, entre outros.
-3. **manutenção:** responde `503` durante a restauração e conta as requisições em andamento.
+3. **manutenção:** responde `503` durante a restauração (menos rotas com `duringMaintenance`, como o health) e conta as requisições em andamento até o fim do corpo da resposta; ao entrar em manutenção, downloads e exportações abertos são cancelados.
 4. **IP do cliente:** só confia em proxies declarados.
-5. **faixas de IP:** aplicadas só ao painel e ao login.
+5. **faixas de IP:** valem para toda a API, menos as rotas declaradas com `ipRestricted: false` (site público e health).
 6. **sessão e CSRF:** inclui a verificação de `Origin`.
 7. **acesso declarado pela rota:** checado antes do handler, com a recusa auditada.
 8. **erros:** saem como `{ code, reason?, message, fields?, ref }`, com o detalhe técnico só no log.
@@ -62,7 +62,7 @@ módulos, em ordem de boot, é montada em `apps/server/src/modules/index.ts`.
 | `authz`                     | `check` (lança `403` auditado) e `filter` (restrição de alcance e área para o `WHERE`)     |
 | `resources`                 | registro dos recursos declarados pelos módulos (a matriz de permissões do painel)          |
 | `service<T>(nome)`          | serviço de outro módulo, tipado pelas interfaces de `modules/service-contracts.ts`         |
-| `maintenance`               | modo manutenção e espera pelas requisições em andamento                                    |
+| `maintenance`               | modo manutenção e espera pelas requisições em andamento (`platform.quiesce` reúne tudo)    |
 | `platform`                  | visão de todos os módulos, `backup.paths` e pausa dos jobs (usada pelo backup)             |
 
 ## Contrato de módulo

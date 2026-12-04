@@ -18,6 +18,10 @@ const AUDIT_LABELS: Record<keyof SecurityParams, string> = {
  * Configurações do sistema no painel (T069a, contracts/api.md "Configurações"): só
  * administradores. Toda alteração é auditada e vale a partir da próxima ação (FR-016a).
  */
+/** Versão atual de uma configuração (corpo das fixtures da varredura). */
+const versionOf = (ctx: CoreContext, key: "site.name" | "security.params" | "access.ipRanges") =>
+  ctx.service<SettingsService>("system").get(key).version;
+
 export function settingsRoutes(r: Router, ctx: CoreContext): void {
   const settings = () => ctx.service<SettingsService>("system");
 
@@ -40,13 +44,11 @@ export function settingsRoutes(r: Router, ctx: CoreContext): void {
     {
       access: { adminOnly: true },
       fixture: {
-        body: { name: "Intranet da varredura", version: 1 },
+        body: (fctx: CoreContext) => ({
+          name: "Intranet da varredura",
+          version: versionOf(fctx, "site.name"),
+        }),
         expect: 200,
-        setup: (fctx) => {
-          // a versão precisa bater a cada chamada da varredura
-          fctx.db.get().prepare("UPDATE system_settings SET version = 1 WHERE key = 'site.name'").run();
-          return undefined;
-        },
       },
     },
     async (c) => {
@@ -72,7 +74,13 @@ export function settingsRoutes(r: Router, ctx: CoreContext): void {
 
   r.patch(
     "/settings/security",
-    { access: { adminOnly: true }, fixture: { body: { idleMinutes: 240, version: 1 }, expect: 200 } },
+    {
+      access: { adminOnly: true },
+      fixture: {
+        body: (fctx: CoreContext) => ({ idleMinutes: 240, version: versionOf(fctx, "security.params") }),
+        expect: 200,
+      },
+    },
     async (c) => {
       const session = requireSession(c);
       const { version, ...patch } = await readJson(c, securityPatchSchema);
@@ -102,7 +110,13 @@ export function settingsRoutes(r: Router, ctx: CoreContext): void {
     "/settings/ip-ranges",
     {
       access: { adminOnly: true },
-      fixture: { body: { ranges: [{ cidr: "127.0.0.0/8", description: "Local" }], version: 1 }, expect: 200 },
+      fixture: {
+        body: (fctx: CoreContext) => ({
+          ranges: [{ cidr: "127.0.0.0/8", description: "Local" }],
+          version: versionOf(fctx, "access.ipRanges"),
+        }),
+        expect: 200,
+      },
     },
     async (c) => {
       const session = requireSession(c);

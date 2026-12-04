@@ -45,12 +45,12 @@ export const FIXTURES = {
   remove: { expect: 204, setup: aBackup },
   schedule: {
     expect: 200,
-    body: { enabled: true, time: "02:30", retentionDays: 14, version: 1 },
-    setup: (ctx: CoreContext) => {
-      // a versão precisa bater a cada chamada da varredura
-      ctx.db.get().prepare("UPDATE system_settings SET version = 1 WHERE key = 'backup.schedule'").run();
-      return undefined;
-    },
+    body: (ctx: CoreContext) => ({
+      enabled: true,
+      time: "02:30",
+      retentionDays: 14,
+      version: ctx.service<SettingsService>("system").get("backup.schedule").version,
+    }),
   },
   // senha atual errada: a rota é exercitada sem trocar o keyring
   password: {

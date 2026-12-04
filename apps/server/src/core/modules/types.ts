@@ -81,7 +81,8 @@ export type RouteAccess =
 export interface RouteFixture {
   params?: Record<string, string>;
   query?: Record<string, string>;
-  body?: unknown;
+  /** Corpo fixo, ou função lida depois do `setup` (ex.: com a `version` atual de um registro). */
+  body?: unknown | ((ctx: CoreContext) => unknown);
   /** Status esperado para o usuário com permissão. */
   expect: number;
   /** Prepara dados antes da chamada (ex.: cria o item a editar); pode devolver params. */
@@ -100,6 +101,10 @@ export interface RouteOptions {
   csrfTokenExempt?: boolean;
   /** Corpo maior que 1 MB em stream (upload de backup). */
   streamingBody?: boolean;
+  /** Sujeita às faixas de IP do painel (FR-010a). Padrão: sim; `false` para o site público e o health. */
+  ipRestricted?: boolean;
+  /** Responde durante a manutenção (padrão: não, `503`). Só o health, que não toca no banco fechado. */
+  duringMaintenance?: boolean;
 }
 
 export type RouteHandler = (c: Context<AppEnv>) => Response | Promise<Response>;
