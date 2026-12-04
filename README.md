@@ -23,10 +23,10 @@ WordPress legado.
 | Backup (US4)                   | Backup cifrado automático e manual, download, envio, restauração com backup de segurança e recuperação após queda; alerta de backup atrasado                |
 | Auditoria (US5)                | Consulta somente leitura com filtros, detalhes e exportação em CSV; retenção de 365 dias; delegável pela matriz                                             |
 | Site público (US6)             | Página inicial com o nome do site (editável no painel); instalável como app (PWA) e disponível sem rede                                                     |
-| Painel                         | Interface em pt-BR, acessível (WCAG 2.1 AA) e com menu conforme as permissões de cada pessoa                                                                |
+| Painel                         | Interface em pt-BR, acessível (WCAG 2.2 AA e teclado) e com menu conforme as permissões de cada pessoa                                                      |
 
-Próxima etapa da especificação 001: acabamento (revisão de textos, documentação de operação e
-arquitetura, avisos de licença). Veja o [roteiro](#roteiro).
+Próxima etapa: validação completa da especificação 001 em servidores Windows e Linux. Veja o
+[roteiro](#roteiro).
 
 ## Requisitos
 
@@ -83,6 +83,59 @@ Mais detalhes:
 4. Em **Perfis e permissões**, crie os perfis e marque na matriz o que cada um pode fazer.
 5. Em **Usuários**, cadastre as pessoas. Cada uma troca a senha no primeiro acesso.
 
+## Operar
+
+### Onde ficam as coisas
+
+| Caminho (na pasta da instalação) | Conteúdo                                                                           |
+| -------------------------------- | ---------------------------------------------------------------------------------- |
+| `.env`                           | Configuração e segredos da instalação (porta, transporte, chaves). Não compartilhe |
+| `data/db/`                       | Banco de dados (SQLite)                                                            |
+| `data/uploads/`                  | Arquivos enviados                                                                  |
+| `data/backups/`                  | Backups (`.mibk`, cifrados)                                                        |
+| `data/logs/`                     | Logs do servidor (JSON, um arquivo por dia)                                        |
+| `LICENSES/`                      | Avisos e licenças de componentes de terceiros                                      |
+
+`data/` e `.env` ficam restritos à conta do serviço. O `doctor` confere as permissões.
+
+### Backup e restauração
+
+Tudo pelo painel, em **Backups** (só administradores):
+
+- **Automático:** todo dia no horário configurado (padrão 02:00), guardado por 14 dias (ajustável).
+  O painel avisa se o último automático falhou ou se não há backup há mais de 2 dias.
+- **Manual:** "Gerar backup agora". O site continua no ar durante o backup.
+- **Guarde uma cópia fora do servidor:** "Baixar" salva o arquivo `.mibk`. Ele é cifrado e só abre
+  com a senha de backup.
+- **Restaurar:** escolha o backup, digite `RESTAURAR` e a senha de backup. Antes, o sistema gera um
+  backup de segurança do estado atual. O site fica alguns instantes em manutenção e todos precisam
+  entrar de novo. Uma restauração interrompida (queda de energia) é concluída ou desfeita sozinha
+  na próxima inicialização.
+- **Backup de outro servidor:** "Enviar arquivo" e restaurar. Ele aparece como **não verificado**
+  e pede uma confirmação a mais; use só arquivos de origem conhecida.
+- **Senha de backup:** pode ser trocada no painel (exige a atual). **Sem ela, nenhum backup pode
+  ser restaurado**, nem por quem administra o servidor.
+
+### Atualizar para uma versão nova
+
+O procedimento de atualização entre versões ainda está sendo definido (versões alfa). Até lá:
+gere um backup manual, **baixe** o arquivo e guarde-o fora do servidor antes de qualquer troca de
+versão.
+
+### Solução de problemas
+
+| Sintoma                                            | O que fazer                                                                                    |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| O serviço não sobe                                 | `node setup.mjs doctor` (Node, porta, certificado, permissões, disco); veja `data/logs/`       |
+| "Não foi possível acessar o painel" (faixas de IP) | No servidor: `node setup.mjs reset-ip-ranges` (volta às redes privadas)                        |
+| Ninguém consegue entrar como administrador         | No servidor: `node setup.mjs reset-admin-password --user=<usuário>` (senha temporária)         |
+| Conta bloqueada por tentativas erradas             | Espere o tempo do bloqueio (Configurações → Segurança) ou redefina a senha da pessoa           |
+| Aviso de "conexão sem criptografia" no painel      | Ative HTTPS: `node setup.mjs install --update-tls --tls-pfx=...` ou coloque um proxy com HTTPS |
+| Alerta de backup atrasado ou falho                 | Gere um backup manual; confira o espaço em disco (`doctor`) e o log do horário do backup       |
+| Erro com "código de referência" na tela            | Procure o código em `data/logs/` (campo `ref`) para ver o detalhe técnico                      |
+
+Os comandos de recuperação só rodam no próprio servidor e ficam registrados na auditoria.
+
 ## Desenvolver
 
 ```sh
@@ -91,7 +144,7 @@ npx playwright install chromium   # só na primeira vez, para os testes no naveg
 npm run dev       # servidor (8020) + Vite (5173); na 1ª vez imprime a senha do admin de dev
 npm run check     # tipos + Biome + testes (Vitest)
 npm run build && npm run test:e2e   # painel no navegador contra o build instalado (Playwright)
-npm run test:a11y                   # axe (WCAG 2.1 A/AA) e teclado nas telas do painel
+npm run test:a11y                   # axe (WCAG 2.2 AA) e teclado no painel e no site público
 npm run package   # release/modelo-intranet-<versão>.zip
 ```
 
@@ -103,6 +156,8 @@ npm run package   # release/modelo-intranet-<versão>.zip
 | `scripts`         | `setup.mjs` (instalação, serviço, doctor, recuperação), empacotamento e verificações         |
 | `deploy`          | Arquivos de serviço do Windows e do Linux e a imagem Docker                                  |
 | `specs`           | Especificações no fluxo [spec-kit](https://github.com/github/spec-kit): spec, plano, tarefas |
+
+Arquitetura, contrato de módulo e como criar um módulo: [docs/arquitetura.md](docs/arquitetura.md).
 
 O trabalho segue o spec-kit: cada etapa tem especificação, plano e tarefas em `specs/`, e a
 constituição do projeto fica em `.specify/memory/constitution.md`.
