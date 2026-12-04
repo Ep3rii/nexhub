@@ -12,7 +12,8 @@ const apps: RunningApp[] = [];
 
 afterEach(async () => {
   for (const a of apps.splice(0)) await a.stop();
-  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+  for (const d of dirs.splice(0))
+    rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
 function tempData() {

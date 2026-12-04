@@ -9,7 +9,7 @@ import { permsFor, readEnvFile, writeEnvFile } from "../../../scripts/setup/env-
 // Windows com apóstrofo e barras invertidas (entre aspas duplas, "\n" viraria quebra de linha).
 
 const dir = mkdtempSync(join(tmpdir(), "mi-env-"));
-afterAll(() => rmSync(dir, { recursive: true, force: true }));
+afterAll(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 describe(".env: ida e volta", () => {
   it.each([

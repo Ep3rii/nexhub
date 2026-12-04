@@ -124,7 +124,7 @@ beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), "mi-format-"));
   [keyring, otherKeyring] = await Promise.all([generateKeyring(PASSWORD), generateKeyring(OTHER_PASSWORD)]);
 });
-afterAll(() => rmSync(dir, { recursive: true, force: true }));
+afterAll(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 describe("nome do arquivo", () => {
   it("gera o padrão e deriva o kind do nome, não do header", () => {

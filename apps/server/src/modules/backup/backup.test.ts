@@ -591,7 +591,7 @@ describe("revisão de segurança (T097)", () => {
     expect(readJournal(dataDir)).toBe("unreadable");
 
     // uploads não existia antes; a troca já tinha trazido o do backup quando o processo caiu
-    rmSync(join(dataDir, "uploads"), { recursive: true, force: true });
+    rmSync(join(dataDir, "uploads"), { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     mkdirSync(join(dataDir, "uploads"), { recursive: true });
     writeFileSync(join(dataDir, "uploads", "do-backup.txt"), "x");
     writeJournal(dataDir, { ...base, paths: ["uploads"], absent: ["uploads"] });
