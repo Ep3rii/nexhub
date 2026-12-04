@@ -295,7 +295,41 @@ reinício, idempotência, HTTPS)
 - [X] T111 [P] Revisar todas as mensagens de erro e textos da interface em pt-BR e formatar datas em pt-BR, em `packages/shared/src/i18n/pt-BR.ts`
 - [X] T112 [P] Escrever `README.md` (visão geral, requisitos, instalação Windows/Linux/Docker, operação, backup e restauração, solução de problemas) e `docs/arquitetura.md` (núcleo, contrato de módulo, como criar um módulo)
 - [X] T113 [P] Criar `LICENSES/` com os avisos de terceiros (Hono, Zod, node-tar BlueOak, React, Radix, WinSW, lucide) gerados por `scripts/package.mjs`
-- [ ] T114 Rodar `/simplify` e `/code-review` nas mudanças da fase e corrigir os achados
+- [X] T114 Rodar `/simplify` e `/code-review` nas mudanças da fase e corrigir os achados
+  - Feito (2026-12-03):
+    - `/code-review`: 10 achados. 9 corrigidos com testes:
+      - corrida no bloqueio de login;
+      - troca de senha sem limite;
+      - delegação contornável por redefinição de senha;
+      - agendamento não rearmado;
+      - retenção após falha;
+      - grupos do root;
+      - `.env` com apóstrofo;
+      - caminho com espaço no systemd;
+      - CSV durante restauração.
+
+      Fica como decisão do usuário: o bloqueio por IP com o limite da conta, que é o previsto em FR-013.
+    - `/simplify`: 4 revisões. Aplicados:
+      - auxiliares compartilhados;
+      - casts e exportações mortas;
+      - esquemas reutilizados;
+      - STREAM sem cópias repetidas;
+      - índice da auditoria;
+      - bug da senha temporária que sumia.
+  - Adiado para antes da spec 002. São mudanças estruturais, registradas para não se perder:
+    1. A manutenção deve ser dona das respostas em stream (sinal de cancelamento e contagem até o fim do corpo), e `ctx.platform.quiesce()` deve reunir a sequência de manutenção da restauração.
+    2. Um "principal" por requisição (`{ user, isAdmin, grants }`), carregado uma vez e usado pelo guard, pelo `authz` e pela delegação. Hoje as permissões são lidas de 2 a 3 vezes por requisição.
+    3. Uma política de delegação única em `delegation.ts` (atribuir perfil, administrar conta, editar perfil).
+    4. As fixtures da varredura devem poder montar o corpo na hora (`setup` devolvendo `body`), em vez de zerar `version` no banco. Elas também devem sair do bundle de produção.
+    5. Isenções da manutenção e das faixas de IP como opções da rota, não como caminhos fixos.
+    6. Um único mecanismo de foco ao trocar de tela no painel (hoje há o do `<main>` e o do `PageHeader`).
+    7. Hooks `useSubmit`/`useVersionedSave` e `ConfirmDialog` no painel. Hoje há cerca de 10 cópias do tratamento de envio e 4 diálogos de confirmação.
+    8. Eficiência:
+       - cache dos `prepare()` mais usados;
+       - cache das configurações por (geração, versão);
+       - hash do upload e da assinatura na mesma leitura;
+       - verificação de backups órfãos fora do boot;
+       - limpeza de sessões em uma consulta.
 - [ ] T115 Executar a validação completa do [quickstart.md](quickstart.md) (cenários 1–20) em VMs Windows Server e Linux e registrar os resultados, incluindo o tempo medido do SC-004 no cenário 9, em `specs/001-platform-foundation/checklists/quickstart-run.md`
 
 ---
