@@ -71,11 +71,8 @@ export function useLoad<T>(load: () => Promise<T>) {
   return { data, setData, problem, busy, reload };
 }
 
-const dateTime = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" });
-
-export function formatDateTime(iso: string | null): string {
-  return iso ? dateTime.format(new Date(iso)) : "Nunca";
-}
+/** Datas no formato brasileiro, compartilhado com o servidor (T111). */
+export { formatDateTime } from "@mi/shared";
 
 /** Botão com aparência de link para navegar pelo hash sem recarregar. */
 export function linkClass(): string {

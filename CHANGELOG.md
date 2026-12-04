@@ -21,6 +21,11 @@ A release no GitHub usa a seção da versão como notas (ver `.github/workflows/
 - **Auditoria no painel (US5):** consulta somente leitura com filtros por período, usuário, ação, recurso e resultado; detalhes de cada evento; exportação em CSV (Excel em português); retenção automática de 365 dias. Ver a auditoria pode ser delegado pela matriz de perfis.
 - **Site público provisório (US6):** página inicial com o nome do site e página "não encontrada"; nome do site editável no painel (Configurações → Site); site instalável como app (PWA) com ícone, que abre sem rede depois da primeira visita; favicon.
 
+### Corrigido
+
+- Acessibilidade: o foco agora entra nas janelas de confirmação e volta para o botão que as abriu; com uma janela aberta, o Tab não escapa para as notificações.
+- Mensagens de validação que ainda saíam em inglês agora aparecem em português; datas e tamanhos de arquivo no formato brasileiro em todo o painel.
+
 ### Segurança
 
 - Backups cifrados por arquivo (X25519 + HKDF + AES-256-GCM em blocos), assinados (Ed25519) e validados antes de qualquer mudança (tars com `..`, links ou arquivos fora do manifesto são recusados).

@@ -6,6 +6,7 @@ import {
   backupScheduleResponseSchema,
   backupStartResponseSchema,
   backupUploadResponseSchema,
+  formatBytes,
   restoreStartResponseSchema,
 } from "@mi/shared";
 import {
@@ -53,13 +54,6 @@ const STATUS_LABEL: Record<BackupRun["status"], string> = {
 };
 const LOST_PASSWORD_WARNING =
   "Sem a senha de backup nenhum backup pode ser restaurado, nem por quem administra o servidor. Guarde-a em local seguro (por exemplo, um gerenciador de senhas).";
-
-function formatSize(bytes: number | null): string {
-  if (bytes === null) return "—";
-  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-  if (bytes < 1024 ** 3) return `${(bytes / 1024 ** 2).toFixed(1).replace(".", ",")} MB`;
-  return `${(bytes / 1024 ** 3).toFixed(2).replace(".", ",")} GB`;
-}
 
 type Pending = { kind: "restore"; run: BackupRun } | { kind: "delete"; run: BackupRun } | null;
 
@@ -152,7 +146,7 @@ export default function BackupsPage() {
         </span>
       ),
     },
-    { key: "size", header: "Tamanho", render: (r) => formatSize(r.sizeBytes), className: "text-right" },
+    { key: "size", header: "Tamanho", render: (r) => formatBytes(r.sizeBytes), className: "text-right" },
     {
       key: "origin",
       header: "Procedência",
