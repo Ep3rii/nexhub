@@ -384,6 +384,21 @@ describe("backup e restauração", () => {
   });
 });
 
+describe("reconciliação", () => {
+  it("backup avulso em data/backups entra na lista na hora e a assinatura é conferida em segundo plano", async () => {
+    const { t, admin, svc } = await setup();
+    const id = await backupNow(t, admin, svc);
+    const fileName = svc.repo.get(id)?.file_name as string;
+    // some a linha, fica o arquivo (ex.: banco restaurado de outro dia)
+    svc.repo.remove(id);
+    await svc.runner.reconcile();
+    const row = svc.repo.byFileName(fileName);
+    expect(row?.signature).toBe("unverified");
+    await svc.runner.verified;
+    expect(svc.repo.byFileName(fileName)?.signature).toBe("valid");
+  });
+});
+
 describe("manutenção e respostas em stream", () => {
   it("um download aberto conta até o fim do corpo e é cancelado ao entrar em manutenção", async () => {
     const { t, admin, svc } = await setup();

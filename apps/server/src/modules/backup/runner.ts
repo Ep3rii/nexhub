@@ -146,9 +146,15 @@ export function createRunner(ctx: CoreContext, repo: BackupRepo, lock: BackupLoc
     return id;
   }
 
+  /** Conferência em segundo plano das assinaturas da última reconciliação (testes aguardam). */
+  let verified: Promise<void> = Promise.resolve();
+
   return {
     dirs,
     signingKey,
+    get verified() {
+      return verified;
+    },
 
     /**
      * Inicia um backup em segundo plano (rota e agendamento): devolve o id na hora; a promessa
@@ -215,22 +221,26 @@ export function createRunner(ctx: CoreContext, repo: BackupRepo, lock: BackupLoc
         }
         if (row.file_name) onDisk.delete(row.file_name);
       }
+      // arquivos sem linha entram como "não verificado" na hora; a assinatura (que lê o arquivo
+      // inteiro) é conferida em segundo plano, sem atrasar a inicialização
+      const toVerify: Array<{ id: number; opened: ReturnType<typeof readBackupHeader> }> = [];
       for (const name of onDisk) {
         const path = join(dirs.backups, name);
         try {
           const opened = readBackupHeader(path);
-          repo.insertCompleted({
+          const id = repo.insertCompleted({
             kind: kindFromFileName(name) as BackupKind,
             fileName: name,
             size: statSync(path).size,
             sha256: null,
             appVersion: opened.header.appVersion,
             schemaVersions: opened.header.schemaVersions,
-            signature: await signatureStatus(opened, signingKey.publicRaw),
+            signature: "unverified",
             startedAt: opened.header.createdAt,
             finishedAt: at,
             createdBy: null,
           });
+          toVerify.push({ id, opened });
           ctx.logger.info("backup encontrado no disco adicionado à lista", { fileName: name });
         } catch (err) {
           ctx.logger.warn("arquivo em data/backups não é um backup válido; ignorado", {
@@ -238,6 +248,18 @@ export function createRunner(ctx: CoreContext, repo: BackupRepo, lock: BackupLoc
             error: (err as Error).message,
           });
         }
+      }
+      if (toVerify.length) {
+        verified = (async () => {
+          for (const { id, opened } of toVerify) {
+            try {
+              if ((await signatureStatus(opened, signingKey.publicRaw)) === "valid")
+                repo.setSignature(id, "valid");
+            } catch (err) {
+              ctx.logger.warn("não foi possível conferir a assinatura do backup", { id, error: String(err) });
+            }
+          }
+        })();
       }
     },
   };

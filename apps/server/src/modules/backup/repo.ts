@@ -129,6 +129,9 @@ export function createBackupRepo(db: DbHandle) {
         );
       return Number(r.lastInsertRowid);
     },
+    setSignature(id: number, signature: "valid" | "unverified"): void {
+      conn().prepare("UPDATE backup_runs SET signature = ? WHERE id = ?").run(signature, id);
+    },
     remove(id: number): void {
       conn().prepare("DELETE FROM backup_runs WHERE id = ?").run(id);
     },

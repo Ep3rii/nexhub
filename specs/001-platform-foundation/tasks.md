@@ -316,20 +316,24 @@ reinício, idempotência, HTTPS)
       - STREAM sem cópias repetidas;
       - índice da auditoria;
       - bug da senha temporária que sumia.
-  - Adiado para antes da spec 002. São mudanças estruturais, registradas para não se perder:
-    1. A manutenção deve ser dona das respostas em stream (sinal de cancelamento e contagem até o fim do corpo), e `ctx.platform.quiesce()` deve reunir a sequência de manutenção da restauração.
-    2. Um "principal" por requisição (`{ user, isAdmin, grants }`), carregado uma vez e usado pelo guard, pelo `authz` e pela delegação. Hoje as permissões são lidas de 2 a 3 vezes por requisição.
-    3. Uma política de delegação única em `delegation.ts` (atribuir perfil, administrar conta, editar perfil).
-    4. As fixtures da varredura devem poder montar o corpo na hora (`setup` devolvendo `body`), em vez de zerar `version` no banco. Elas também devem sair do bundle de produção.
-    5. Isenções da manutenção e das faixas de IP como opções da rota, não como caminhos fixos.
-    6. Um único mecanismo de foco ao trocar de tela no painel (hoje há o do `<main>` e o do `PageHeader`).
-    7. Hooks `useSubmit`/`useVersionedSave` e `ConfirmDialog` no painel. Hoje há cerca de 10 cópias do tratamento de envio e 4 diálogos de confirmação.
-    8. Eficiência:
-       - cache dos `prepare()` mais usados;
-       - cache das configurações por (geração, versão);
-       - hash do upload e da assinatura na mesma leitura;
-       - verificação de backups órfãos fora do boot;
-       - limpeza de sessões em uma consulta.
+  - Pendências estruturais. Feitas em 2026-12-04, a pedido do usuário:
+    1. **Feito.** A manutenção é dona das respostas em stream: conta até o fim do corpo e cancela os streams ao entrar. `ctx.platform.quiesce()` é usado pela restauração.
+    2. **Feito.** Principal por requisição: `authz.principal`, com as permissões lidas uma vez.
+    3. **Feito.** Política de delegação única: `delegationPolicy` em `delegation.ts`.
+    4. **Feito.** Fixtures com `body` em função, sem zerar `version` no banco.
+       - Ficou: tirar as fixtures do bundle de produção (custo pequeno; fica para quando a varredura for reorganizada).
+    5. **Feito.** Opções de rota `ipRestricted` e `duringMaintenance` no lugar dos caminhos fixos.
+    6. **Feito.** Um único mecanismo de foco ao trocar de tela, na casca do painel.
+    7. **Feito.** `useSubmit` e `ConfirmDialog`, com `useLoad` nas Configurações.
+       - Ficou: converter o formulário de usuário, o editor de perfil, as abas de segurança e de faixas de IP e a troca de senha, que têm regras próprias.
+    8. Eficiência.
+       - **Feito:**
+         - cache de consultas preparadas (`DbHandle.prepare`) nos caminhos quentes;
+         - valores das configurações validados uma vez (e congelados);
+         - assinatura de backups avulsos conferida fora da inicialização.
+       - Ficou:
+         - hash do upload e da assinatura numa só leitura, porque custa só no upload e na restauração;
+         - limpeza de sessões numa consulta, porque exigiria o módulo `auth` ler tabelas de `access`, o que quebra a fronteira entre módulos.
 - [ ] T115 Executar a validação completa do [quickstart.md](quickstart.md) (cenários 1–20) em VMs Windows Server e Linux e registrar os resultados, incluindo o tempo medido do SC-004 no cenário 9, em `specs/001-platform-foundation/checklists/quickstart-run.md`
 
 ---

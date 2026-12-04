@@ -40,7 +40,6 @@ export function createAuditSink(ctx: Pick<CoreContext, "db" | "clock">): AuditSi
     record(event: AuditEvent) {
       const summary = JSON.stringify(sanitizeSummary(event.summary ?? {}));
       ctx.db
-        .get()
         .prepare(
           `INSERT INTO audit_events (at, user_id, username, ip, action, resource, item_id, outcome, summary)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,

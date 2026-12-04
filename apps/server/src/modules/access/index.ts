@@ -20,7 +20,10 @@ export function createAccessModule(opts: UsersServiceOptions = {}): ServerModule
   const repoFor = (ctx: CoreContext) => {
     let r = repos.get(ctx);
     if (!r) {
-      r = createRepo(() => ctx.db.get());
+      r = createRepo(
+        () => ctx.db.get(),
+        (sql) => ctx.db.prepare(sql),
+      );
       repos.set(ctx, r);
     }
     return r;

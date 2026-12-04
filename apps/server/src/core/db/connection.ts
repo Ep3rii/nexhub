@@ -1,6 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
-import { DatabaseSync } from "node:sqlite";
+import { DatabaseSync, type StatementSync } from "node:sqlite";
 
 export type Db = DatabaseSync;
 
@@ -33,6 +33,8 @@ export function openDatabase({ path, readOnly = false }: OpenOptions): DatabaseS
 export class DbHandle {
   #db: DatabaseSync | null;
   #generation = 0;
+  /** Consultas preparadas reaproveitadas (caminhos quentes); valem até a conexão fechar. */
+  readonly #statements = new Map<string, StatementSync>();
   private readonly options: OpenOptions;
 
   constructor(options: OpenOptions) {
@@ -58,12 +60,27 @@ export class DbHandle {
     return this.#db;
   }
 
+  /**
+   * Consulta preparada guardada por texto SQL: o `prepare` do SQLite compila a cada chamada, e as
+   * consultas de toda requisição (sessão, permissões, configurações, auditoria) usam esta. Só para
+   * SQL fixo (com `?`), nunca montado com valores.
+   */
+  prepare(sql: string): StatementSync {
+    let stmt = this.#statements.get(sql);
+    if (!stmt) {
+      stmt = this.get().prepare(sql);
+      this.#statements.set(sql, stmt);
+    }
+    return stmt;
+  }
+
   /** Grava o WAL no arquivo principal e fecha. Chamadas a `get()` falham até `reopen()`. */
   close(): void {
     if (!this.#db) return;
     try {
       this.#db.exec("PRAGMA wal_checkpoint(TRUNCATE)");
     } finally {
+      this.#statements.clear();
       this.#db.close();
       this.#db = null;
     }
