@@ -60,10 +60,12 @@ test("gera backup pelo painel, exclui um usuário e restaura: o usuário volta",
   const removed = await page.request.delete(`/api/v1/users/${victim.id}`, { headers });
   expect(removed.status()).toBe(204);
 
-  // senha errada: recusada, nada muda e o site segue no ar
+  // senha errada: recusada, nada muda e o site segue no ar (o backup restaurado é o manual
+  // gerado acima, não outro que esteja na lista)
   await page
+    .getByRole("row")
+    .filter({ has: page.getByRole("cell", { name: "Manual", exact: true }) })
     .getByRole("button", { name: /^Restaurar backup de/ })
-    .first()
     .click();
   const dialog = page.getByRole("alertdialog");
   await dialog.getByRole("textbox", { name: "Digite RESTAURAR para confirmar" }).fill("RESTAURAR");
