@@ -33,7 +33,8 @@
 
 - Iteração 1: todos os itens aprovados.
 - `#/admin` e "pacote único Windows/Linux" aparecem na spec por serem requisitos explícitos do
-  usuário, não escolhas de implementação. Stack (Node, SQLite, React, Puck) fica para o plano.
+  usuário, não escolhas de implementação. Stack (Node, SQLite, React, construtor visual) fica para o plano (o Puck, previsto à época, foi
+  trocado por um editor próprio na fase 002).
 - Decisões tomadas por padrão razoável, sem marcador de esclarecimento (revisáveis em
   `/speckit-clarify`): recuperação de senha só via administrador (sem e-mail); bloqueio 5
   tentativas/15 min; sessão 8 h de inatividade / 7 dias máx.; senha mínima de 12 caracteres;

@@ -36,7 +36,7 @@ function httpsArgs(port: number, tls: string[]) {
     "--transport=https",
     ...tls,
     `--public-origin=https://localhost:${port}`,
-  ]).filter((a) => a !== "--transport=http" && a !== "--public-origin=http://intranet.test:8020");
+  ]).filter((a) => a !== "--transport=http" && a !== "--public-origin=http://nexhub.test:8020");
 }
 
 describe("setup.mjs install --non-interactive", () => {
@@ -47,7 +47,7 @@ describe("setup.mjs install --non-interactive", () => {
 
     const env = parseEnv(readFileSync(join(root, ".env"), "utf8"));
     expect(env.NEXHUB_TRANSPORT).toBe("http");
-    expect(env.NEXHUB_PUBLIC_ORIGIN).toBe("http://intranet.test:8020");
+    expect(env.NEXHUB_PUBLIC_ORIGIN).toBe("http://nexhub.test:8020");
     expect(env.NEXHUB_DATA_DIR).toBe("./data");
     expect(env.NEXHUB_SESSION_SECRET).toMatch(/^[A-Za-z0-9_-]{43}$/);
     expect(env.NEXHUB_BACKUP_SIGNING_SEED).toMatch(/^[A-Za-z0-9_-]{43}$/);
@@ -63,7 +63,7 @@ describe("setup.mjs install --non-interactive", () => {
     ]) {
       expect(run.output).not.toContain(secret);
     }
-    expect(run.output).toContain("http://intranet.test:8020/#/admin");
+    expect(run.output).toContain("http://nexhub.test:8020/#/admin");
     expect(run.output).toMatch(/HTTP sem criptografia/);
 
     const db = openDb(root);
@@ -82,7 +82,7 @@ describe("setup.mjs install --non-interactive", () => {
         JSON.parse(
           (db.prepare("SELECT value FROM system_settings WHERE key = ?").get(key) as { value: string }).value,
         );
-      expect(setting("site.name")).toBe("Intranet Teste");
+      expect(setting("site.name")).toBe("Nexhub Teste");
       const keyring = setting("backup.keyring") as BackupKeyring;
       expect((await openVault(keyring, BACKUP_PASSWORD)).size).toBe(1);
       await expect(openVault(keyring, "outra-senha-qualquer-123")).rejects.toThrow();
@@ -238,8 +238,8 @@ describe("setup.mjs install --update-tls numa instalação http (T119)", () => {
     expect(after.NEXHUB_TLS_PFX).toBe("./data/tls/server.pfx");
     expect(after.NEXHUB_TLS_PFX_PASSPHRASE).toBe("teste-pfx");
     expect(after.NEXHUB_HTTP_REDIRECT_PORT).toBe("8081");
-    // http://intranet.test:8020 → https na porta do servidor
-    expect(after.NEXHUB_PUBLIC_ORIGIN).toBe(`https://intranet.test:${port}`);
+    // http://nexhub.test:8020 → https na porta do servidor
+    expect(after.NEXHUB_PUBLIC_ORIGIN).toBe(`https://nexhub.test:${port}`);
     expect(after.NEXHUB_SESSION_SECRET).toBe(before.NEXHUB_SESSION_SECRET);
     expect(after.NEXHUB_BACKUP_SIGNING_SEED).toBe(before.NEXHUB_BACKUP_SIGNING_SEED);
   });

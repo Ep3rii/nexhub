@@ -1,0 +1,85 @@
+name: Auto-merge
+
+# Integra na main, sozinho, todo PR cujas checagens obrigatórias passam (decisão de 2026-12-04:
+# qualquer branch, inclusive Dependabot). O merge em si é feito pelo auto-merge do GitHub, que
+# espera os checks exigidos pela proteção da main e nunca integra com check falhando.
+#
+# Token: AUTOMERGE_TOKEN (fine-grained, só este repositório: Contents, Pull requests e Workflows
+# com escrita), cadastrado nos secrets de Actions e de Dependabot. Com o GITHUB_TOKEN o merge não
+# dispararia o CI na main e PRs que alteram .github/workflows seriam recusados.
+#
+# - push numa branch: garante um PR aberto para a main e liga o auto-merge. O CI roda no push de
+#   toda branch (ci.yml) e o PR usa os checks do mesmo commit.
+# - PR aberto (por pessoa ou Dependabot) ou que saiu do rascunho: liga o auto-merge. Evento
+#   pull_request, não pull_request_target: nenhum código do PR é executado aqui, só a CLI do GitHub.
+# - Ficam de fora: PR em rascunho e PR com o rótulo "no-automerge" (tirar o rótulo e dar push, ou
+#   ligar o auto-merge à mão, integra depois). Branches cujo nome não deve virar PR podem usar o
+#   prefixo "wip/".
+
+on:
+  push:
+    branches-ignore: [main, "dependabot/**", "wip/**"]
+  pull_request:
+    types: [opened, reopened, ready_for_review, synchronize, unlabeled]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: auto-merge-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  auto-merge:
+    runs-on: ubuntu-latest
+    # repositório privado sem forks; a checagem evita agir sobre PR vindo de outro repositório
+    if: >-
+      github.event_name == 'push' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+       !github.event.pull_request.draft &&
+       !contains(github.event.pull_request.labels.*.name, 'no-automerge'))
+    env:
+      GH_TOKEN: ${{ secrets.AUTOMERGE_TOKEN }}
+      REPO: ${{ github.repository }}
+    steps:
+      - name: Confere o token
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::Secret AUTOMERGE_TOKEN ausente (Actions e Dependabot). Ver o comentário no topo de auto-merge.yml."
+            exit 1
+          fi
+
+      - name: Garante o PR da branch para a main (push)
+        if: github.event_name == 'push'
+        env:
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          info=$(gh pr list -R "$REPO" --head "$BRANCH" --base main --state open \
+            --json number,isDraft,labels -q '.[0] // empty')
+          if [ -z "$info" ]; then
+            ahead=$(gh api "repos/$REPO/compare/main...$BRANCH" -q .ahead_by)
+            if [ "$ahead" -eq 0 ]; then
+              echo "A branch não tem commits novos em relação à main; nada a integrar."
+              exit 0
+            fi
+            gh pr create -R "$REPO" --base main --head "$BRANCH" \
+              --title "$BRANCH → main" \
+              --body "PR aberto automaticamente pelo workflow Auto-merge: integra na main assim que as checagens obrigatórias passarem. Para segurar, marque como rascunho ou use o rótulo no-automerge."
+            info=$(gh pr list -R "$REPO" --head "$BRANCH" --base main --state open \
+              --json number,isDraft,labels -q '.[0]')
+          fi
+          number=$(jq -r .number <<<"$info")
+          if [ "$(jq -r .isDraft <<<"$info")" = "true" ] || \
+             jq -e '[.labels[].name] | index("no-automerge")' <<<"$info" >/dev/null; then
+            echo "PR #$number está em rascunho ou com no-automerge; auto-merge não ligado."
+            exit 0
+          fi
+          echo "PR=$number" >> "$GITHUB_ENV"
+
+      - name: Liga o auto-merge
+        if: github.event_name == 'pull_request' || env.PR != ''
+        env:
+          NUMBER: ${{ github.event.pull_request.number || env.PR }}
+        run: gh pr merge -R "$REPO" "$NUMBER" --auto --merge

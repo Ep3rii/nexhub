@@ -100,7 +100,7 @@ test("arquivo que não é backup é recusado sem efeito", async ({ page }) => {
   await page.locator('input[type="file"]').setInputFiles({
     name: "falso.nxbk",
     mimeType: "application/octet-stream",
-    buffer: Buffer.from("isto não é um backup da intranet"),
+    buffer: Buffer.from("isto não é um backup do Nexhub"),
   });
   await expect(page.getByRole("alert").filter({ hasText: /não é um backup válido/ })).toBeVisible();
   await expect(rows).toHaveCount(before);

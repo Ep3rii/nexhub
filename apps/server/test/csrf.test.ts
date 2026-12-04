@@ -18,7 +18,7 @@ describe("CSRF", () => {
     ["com token errado", { csrf: "x".repeat(43) }],
     ["com token de outra sessão", { csrf: "OUTRA" }],
     ["com Origin diferente", { origin: "http://evil.test" }],
-    ["com Origin parecido (sufixo)", { origin: "http://intranet.test.evil.test" }],
+    ["com Origin parecido (sufixo)", { origin: "http://nexhub.test.evil.test" }],
     ["com Origin nulo", { origin: "null" }],
     ["sem Origin e Sec-Fetch-Site cross-site", { origin: null, headers: { "sec-fetch-site": "cross-site" } }],
     ["sem Origin e sem Sec-Fetch-Site", { origin: null }],
@@ -67,7 +67,7 @@ describe("CSRF", () => {
     const t = await createTestApp({
       config: {
         transport: "proxy",
-        publicOrigin: "https://intranet.org.local",
+        publicOrigin: "https://nexhub.org.local",
         trustedProxies: ["10.0.0.1/32"],
       },
       remoteAddress: "10.0.0.1",
@@ -78,7 +78,7 @@ describe("CSRF", () => {
       session: s,
       body: BODY,
       baseUrl: "http://10.0.0.2:8020",
-      origin: "https://intranet.org.local",
+      origin: "https://nexhub.org.local",
       headers: { "x-forwarded-for": "192.168.1.20", "x-forwarded-proto": "https" },
     });
     expect(res.status).toBe(201);

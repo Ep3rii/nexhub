@@ -61,7 +61,7 @@ function sampleSources() {
   mkdirSync(join(root, "uploads", "vazia"), { recursive: true });
   writeFileSync(join(root, "db", "app.sqlite"), randomBytes(300_000));
   writeFileSync(join(root, "uploads", "2026", "12", "foto.jpg"), randomBytes(2_500_000));
-  writeFileSync(join(root, "uploads", "leia-me.txt"), "olá, intranet");
+  writeFileSync(join(root, "uploads", "leia-me.txt"), "olá, Nexhub");
   return {
     root,
     sources: [

@@ -21,7 +21,7 @@ function Home() {
   return (
     <section className="flex flex-col gap-2">
       <h1 className="text-2xl font-semibold text-ink-900">Olá, {name}</h1>
-      <p className="text-ink-700">Use o menu para administrar a intranet.</p>
+      <p className="text-ink-700">Use o menu para administrar o Nexhub.</p>
     </section>
   );
 }

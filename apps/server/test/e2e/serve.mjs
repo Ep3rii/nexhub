@@ -38,7 +38,7 @@ const install = spawnSync(
     "install",
     "--non-interactive",
     "--skip-service",
-    "--site-name=Intranet E2E",
+    "--site-name=Nexhub E2E",
     `--port=${port}`,
     "--transport=http",
     `--public-origin=http://localhost:${port}`,

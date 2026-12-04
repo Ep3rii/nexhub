@@ -5,7 +5,7 @@
 [![CI](https://github.com/Ep3rii/nexhub/actions/workflows/ci.yml/badge.svg)](https://github.com/Ep3rii/nexhub/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/badge/release-0.1.0--alpha.3-orange)](https://github.com/Ep3rii/nexhub/releases)
 
-Intranet auto-hospedada com painel administrativo e construtor visual de páginas. Substitui o site
+Portal interno auto-hospedado com painel administrativo e construtor visual de páginas. Substitui o site
 WordPress legado.
 
 - Roda com **Node.js 26** e **SQLite embutido** (`node:sqlite`).
@@ -176,18 +176,29 @@ guia). No código:
 - ícones do navegador e do PWA gerados a partir do pacote com `node scripts/brand-icons.mjs`
   (usa o Chromium do Playwright; os arquivos gerados ficam no repositório).
 
-### CI
+### CI e merge automático
 
-O CI roda em cada PR e em cada push na `main` (um commit novo cancela a execução anterior da
-mesma branch):
+O CI roda em cada push, em qualquer branch (um commit novo cancela a execução anterior da mesma
+branch; na `main`, todas terminam):
 
 - `check` no Ubuntu e no Windows, em paralelo;
 - depois do `check` do Ubuntu: testes E2E e de acessibilidade, o pacote e a instalação dele,
   inclusive como serviço do Windows e em Docker.
 
 Os seis checks são obrigatórios para o merge na `main`; a branch não precisa estar atualizada
-com a `main`. Com o auto-merge ligado no PR, o GitHub mescla sozinho quando tudo passa, e a
-branch é apagada depois do merge.
+com a `main`.
+
+**Merge automático** ([auto-merge.yml](.github/workflows/auto-merge.yml)): a cada push numa
+branch, um PR para a `main` é aberto (se ainda não houver) com o auto-merge ligado, e o GitHub
+integra sozinho quando os seis checks passam. Vale também para os PRs do Dependabot, que esperam
+7 dias antes de propor uma versão nova. Ficam de fora:
+
+- PR em rascunho ou com o rótulo `no-automerge`;
+- branches com o prefixo `wip/` (não viram PR).
+
+A branch continua existindo depois do merge (o próximo push abre um PR novo). O workflow usa o
+secret `AUTOMERGE_TOKEN`: token fine-grained só deste repositório, com Contents, Pull requests e
+Workflows em leitura e escrita, cadastrado em Actions e em Dependabot.
 
 Para contribuir, siga o modelo de PR do repositório.
 
@@ -207,13 +218,13 @@ Versões com sufixo (`-alpha`, `-beta`, `-rc`) saem como pré-release.
 
 ## Roteiro
 
-| Spec | Conteúdo                                                                                    | Situação        |
-| ---- | ------------------------------------------------------------------------------------------- | --------------- |
-| 001  | Fundação: instalação, serviço, login, usuários e perfis, backup, auditoria, site mínimo/PWA | US1–US6 prontas |
-| 002  | Construtor visual (Puck) e site público com várias páginas, menu e cabeçalho/rodapé         | Planejada       |
-| 003  | Notícias (grade e destaque)                                                                 | Planejada       |
-| 004  | Aniversariantes e datas comemorativas                                                       | Planejada       |
-| 005  | Biblioteca de mídia e tutoriais                                                             | Planejada       |
+| Spec | Conteúdo                                                                                      | Situação        |
+| ---- | --------------------------------------------------------------------------------------------- | --------------- |
+| 001  | Fundação: instalação, serviço, login, usuários e perfis, backup, auditoria, site mínimo/PWA   | US1–US6 prontas |
+| 002  | Construtor visual (editor próprio) e site público com várias páginas, menu e cabeçalho/rodapé | Planejada       |
+| 003  | Notícias (grade e destaque)                                                                   | Planejada       |
+| 004  | Aniversariantes e datas comemorativas                                                         | Planejada       |
+| 005  | Biblioteca de mídia e tutoriais                                                               | Planejada       |
 
 ## Segurança e licença
 

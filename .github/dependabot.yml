@@ -5,6 +5,10 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    # espera 7 dias antes de propor uma versão nova: as atualizações entram sozinhas na main
+    # (auto-merge.yml), e versões comprometidas costumam ser retiradas nos primeiros dias
+    cooldown:
+      default-days: 7
     groups:
       actions:
         patterns: ["*"]
@@ -14,6 +18,10 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    # espera 7 dias antes de propor uma versão nova: as atualizações entram sozinhas na main
+    # (auto-merge.yml), e versões comprometidas costumam ser retiradas nos primeiros dias
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 5
     groups:
       # ferramentas de build/teste juntas; dependências de produção em PRs separados
@@ -29,3 +37,7 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    # espera 7 dias antes de propor uma versão nova: as atualizações entram sozinhas na main
+    # (auto-merge.yml), e versões comprometidas costumam ser retiradas nos primeiros dias
+    cooldown:
+      default-days: 7

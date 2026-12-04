@@ -178,12 +178,12 @@ describe("POST /auth/login", () => {
   });
 
   it.each([
-    ["https", { transport: "https" as const, publicOrigin: "https://intranet.test" }],
+    ["https", { transport: "https" as const, publicOrigin: "https://nexhub.test" }],
     [
       "proxy com origem https",
       {
         transport: "proxy" as const,
-        publicOrigin: "https://intranet.test",
+        publicOrigin: "https://nexhub.test",
         trustedProxies: ["127.0.0.1/32"],
       },
     ],

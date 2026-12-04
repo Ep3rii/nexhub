@@ -60,7 +60,7 @@ export function PublicApp({ path }: { path: string }) {
           <>
             <h1 className="text-4xl font-semibold text-brand-900">{name}</h1>
             <p className="text-lg text-ink-700">
-              Em breve, as notícias e os conteúdos da intranet estarão aqui.
+              Em breve, as notícias e os conteúdos do Nexhub estarão aqui.
             </p>
           </>
         ) : (

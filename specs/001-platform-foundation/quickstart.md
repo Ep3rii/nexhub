@@ -39,7 +39,7 @@ node setup.mjs reset-admin-password --user=admin   # senha temporária; troca ob
 Modo não interativo (senhas só por variável de ambiente, nunca por argumento):
 
 ```bash
-NEXHUB_SETUP_ADMIN_PASSWORD=... NEXHUB_SETUP_BACKUP_PASSWORD=... NEXHUB_SETUP_TLS_PASSPHRASE=...   node setup.mjs install --non-interactive --site-name="Nexhub" --port=443   --transport=https --tls-pfx=/caminho/cert.pfx --http-redirect-port=80 --public-origin=https://intranet.org.local   --admin-user=admin --admin-name="Administrador"
+NEXHUB_SETUP_ADMIN_PASSWORD=... NEXHUB_SETUP_BACKUP_PASSWORD=... NEXHUB_SETUP_TLS_PASSPHRASE=...   node setup.mjs install --non-interactive --site-name="Nexhub" --port=443   --transport=https --tls-pfx=/caminho/cert.pfx --http-redirect-port=80 --public-origin=https://nexhub.org.local   --admin-user=admin --admin-name="Administrador"
 ```
 
 - Reexecutar o `install` não altera `.env`, segredos, dados nem o administrador; só aplica
@@ -76,5 +76,5 @@ NEXHUB_SETUP_ADMIN_PASSWORD=... NEXHUB_SETUP_BACKUP_PASSWORD=... NEXHUB_SETUP_TL
 | 16 | Acessibilidade (SC-009) | `npm run test:a11y` (axe nas telas desta fase) | Zero violações WCAG 2.2 AA |
 | 17 | Docker (opcional) | `deploy/docker/README.md`: `compose.env`, `docker compose -f deploy/docker/compose.yaml run --rm -T nexhub --bootstrap < bootstrap.json`, depois `up -d` | Mesmo comportamento do cenário 1 com volume `/data`; healthcheck `healthy` |
 | 18 | PWA do site público (Constituição VII) | Abrir `#/` no Chrome/Edge → "Instalar app"; abrir o app instalado; DevTools → Application → Cache Storage | App instala e abre o site; o cache contém só o shell público, sem `/api/*` nem arquivos do painel |
-| 19 | Atrás de proxy (FR-050) | `--transport=proxy` com `NEXHUB_PUBLIC_ORIGIN=https://intranet.local` e `NEXHUB_TRUSTED_PROXIES` do proxy; acessar pelo proxy com TLS | Login funciona; cookie `__Host-nexhub_session` com `Secure`; HSTS presente; `X-Forwarded-For` enviado diretamente ao servidor, sem passar pelo proxy, é ignorado |
+| 19 | Atrás de proxy (FR-050) | `--transport=proxy` com `NEXHUB_PUBLIC_ORIGIN=https://nexhub.local` e `NEXHUB_TRUSTED_PROXIES` do proxy; acessar pelo proxy com TLS | Login funciona; cookie `__Host-nexhub_session` com `Secure`; HSTS presente; `X-Forwarded-For` enviado diretamente ao servidor, sem passar pelo proxy, é ignorado |
 | 20 | Queda durante a restauração (FR-044) | Iniciar uma restauração e encerrar o processo à força (`taskkill /F` ou `kill -9`) no meio; subir o serviço de novo | O boot conclui ou desfaz a troca; site e painel funcionam; banco e uploads do mesmo momento |

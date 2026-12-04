@@ -34,7 +34,7 @@ try {
   const db = join(root, "db");
   mkdirSync(db, { recursive: true });
   writeFileSync(join(db, "app.sqlite"), randomBytes(8 * 1024 * 1024));
-  // mistura de tamanhos típica de uma intranet: muitas imagens médias e alguns PDFs grandes
+  // mistura de tamanhos típica de um portal interno: muitas imagens médias e alguns PDFs grandes
   let written = 0;
   let n = 0;
   const target = totalMb * 1024 * 1024;

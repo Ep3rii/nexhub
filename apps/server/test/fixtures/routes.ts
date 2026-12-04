@@ -71,7 +71,7 @@ const SYSTEM_ROUTE_FIXTURES = {
   "GET /health": { expect: 200 },
   "GET /settings": { expect: 200 },
   "PATCH /settings/site": {
-    body: (ctx: CoreContext) => ({ name: "Intranet da varredura", version: versionOf(ctx, "site.name") }),
+    body: (ctx: CoreContext) => ({ name: "Nexhub da varredura", version: versionOf(ctx, "site.name") }),
     expect: 200,
   },
   "PATCH /settings/security": {
