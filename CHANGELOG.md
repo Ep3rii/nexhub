@@ -17,9 +17,6 @@ as correções da revisão completa da especificação 001. Para testes em ambie
 
 - **O produto agora se chama Nexhub.** Repositório `Ep3rii/nexhub`; pacote `nexhub-<versão>.zip`; serviço `nexhub` no Windows e no Linux (usuário `nexhub`); imagem Docker `nexhub`. Nome padrão do site: "Nexhub".
 - Nova identidade visual: logo, ícones do navegador e do app instalado (PWA), cores e fonte Inter no site e no painel.
-- **Incompatível:** os identificadores internos também trocaram a sigla antiga "MI" por Nexhub: variáveis de ambiente `MI_*` passam a ser `NEXHUB_*` (ex.: `NEXHUB_DATA_DIR`, `NEXHUB_TRANSPORT`, `NEXHUB_PUBLIC_ORIGIN`); arquivos de backup passam a se chamar `nexhub-backup-<data>-<tipo>-<código>.nxbk` (marcadores internos `NXBK`/`NXSG`); o cookie de sessão passa a ser `nexhub_session` (quem estava logado entra de novo). Um `.env` escrito à mão ou um `compose.env` precisa ser ajustado.
-- **Incompatível:** backups gerados até a 0.1.0-alpha.2 (do "Modelo Intranet") não podem ser restaurados nesta versão. Uma instalação anterior precisa ser reinstalada (o serviço tem outro nome): desinstale o serviço antigo com o `setup.mjs` da versão anterior antes de instalar esta.
-- **Docker:** o serviço do `compose.yaml` passa a se chamar `nexhub` e o volume `nexhub-data` (antes `intranet`/`intranet-data`). Quem já usa precisa copiar os dados do volume antigo: veja `deploy/docker/README.md`.
 - `node setup.mjs install --update-tls` agora também ativa HTTPS numa instalação que estava em HTTP, e reinicia o serviço no Windows para o certificado novo entrar em uso. Nova opção `--http-redirect-port` documentada.
 - Restaurar um backup confere o arquivo inteiro (senha, blocos, assinatura) antes de responder: um arquivo inválido é recusado na hora, sem colocar o site em manutenção.
 - O bloqueio após 5 senhas de backup erradas dura 15 minutos fixos, e a tela informa quanto falta.
