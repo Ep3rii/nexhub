@@ -53,10 +53,14 @@ test("painel: início, troca de senha e configurações sem violações", async 
   await login(page, E2E_ADMIN.username, E2E_ADMIN.password);
   await expectNoViolations(page, "início");
 
-  // pular para o conteúdo é o primeiro item da tabulação e leva o foco ao conteúdo
-  await page.keyboard.press("Tab");
-  const skip = page.getByRole("button", { name: "Pular para o conteúdo" });
-  await expect(skip).toBeFocused();
+  // ao entrar, o foco vai para o título da tela (anunciado pelo leitor de tela)
+  await expect(page.getByRole("heading", { level: 1, name: /^Olá,/ })).toBeFocused();
+  // "pular para o conteúdo" é o primeiro item focável da página e leva o foco ao conteúdo
+  const first = page
+    .locator('button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])')
+    .first();
+  await expect(first).toHaveAccessibleName("Pular para o conteúdo");
+  await first.focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("main")).toBeFocused();
 

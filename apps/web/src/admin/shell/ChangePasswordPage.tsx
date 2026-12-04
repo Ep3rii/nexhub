@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, useState } from "react";
 import { navigate } from "../../router/index.ts";
 import { Alert, Button, FormErrors, PasswordField, useToast } from "../../ui/index.ts";
 import { ApiError, describeError } from "../api/client.ts";
@@ -21,11 +21,6 @@ export function ChangePasswordPage({ mandatory }: { mandatory: boolean }) {
   const [busy, setBusy] = useState(false);
   const [fields, setFields] = useState<Record<string, string> | undefined>();
   const [error, setError] = useState<{ message: string; reference?: string | undefined } | null>(null);
-  const titleRef = useRef<HTMLHeadingElement>(null);
-
-  useEffect(() => {
-    titleRef.current?.focus();
-  }, []);
 
   const min = me.passwordPolicy.minLength;
   const length = [...newPassword].length;
@@ -64,7 +59,7 @@ export function ChangePasswordPage({ mandatory }: { mandatory: boolean }) {
 
   return (
     <section className="mx-auto flex max-w-md flex-col gap-4">
-      <h1 ref={titleRef} tabIndex={-1} className="text-2xl font-semibold text-slate-900">
+      <h1 tabIndex={-1} className="text-2xl font-semibold text-slate-900">
         {mandatory ? "Defina uma nova senha" : "Trocar senha"}
       </h1>
       {mandatory ? (

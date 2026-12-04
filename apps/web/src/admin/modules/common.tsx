@@ -6,15 +6,14 @@ import { describeError } from "../api/client.ts";
 
 export type Problem = ReturnType<typeof describeError>;
 
-/** Título da tela com foco programático (leitor de tela anuncia a troca) e ações à direita. */
+/**
+ * Título da tela e ações à direita. O foco ao trocar de tela é da casca do painel (AdminApp), que
+ * leva o foco para o primeiro h1 do conteúdo.
+ */
 export function PageHeader({ title, children }: { title: string; children?: ReactNode }) {
-  const ref = useRef<HTMLHeadingElement>(null);
-  useEffect(() => {
-    ref.current?.focus();
-  }, []);
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <h1 ref={ref} tabIndex={-1} className="text-2xl font-semibold text-slate-900 outline-none">
+      <h1 tabIndex={-1} className="text-2xl font-semibold text-slate-900 outline-none">
         {title}
       </h1>
       {children ? <div className="flex flex-wrap gap-2">{children}</div> : null}

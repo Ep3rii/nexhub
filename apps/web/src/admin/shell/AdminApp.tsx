@@ -86,10 +86,37 @@ export function AdminShell({ path }: { path: string }) {
     document.title = `${title} · Painel`;
   }, [title]);
 
-  // foco no conteúdo a cada troca de tela (navegação por leitor de tela)
+  // Único mecanismo de foco ao trocar de tela (o leitor de tela anuncia a troca): o título (h1)
+  // da tela nova assim que ele aparecer, inclusive em telas carregadas sob demanda; até lá, o
+  // próprio <main>.
+  const mustChange = state.status === "ready" && state.me.mustChangePassword;
+  const focusKey = state.status === "ready" ? `${mustChange}:${path}` : state.status;
   useEffect(() => {
-    if (screen) mainRef.current?.focus();
-  }, [screen]);
+    const main = mainRef.current;
+    if (!main || !focusKey.includes(":")) return;
+    // a tela carregada sob demanda pode entrar no DOM ainda escondida (Suspense): só conta como
+    // feito quando o foco de fato chegou ao título
+    const focusTitle = () => {
+      const h1 = main.querySelector("h1");
+      if (!h1) return false;
+      if (!h1.hasAttribute("tabindex")) h1.setAttribute("tabindex", "-1");
+      h1.focus();
+      return document.activeElement === h1;
+    };
+    if (focusTitle()) return;
+    main.focus();
+    const until = Date.now() + 5000;
+    let frame = 0;
+    const tick = () => {
+      // se a pessoa já levou o foco para outro lugar, não o rouba de volta
+      const active = document.activeElement;
+      if (active && active !== main && active !== document.body) return;
+      if (focusTitle() || Date.now() > until) return;
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [focusKey]);
 
   if (state.status === "loading") return <Loading />;
   if (state.status === "anonymous") {
