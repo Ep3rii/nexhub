@@ -1,4 +1,4 @@
-import { ERROR_CODES, type ErrorBody, type ErrorCode, type ErrorReason } from "@mi/shared";
+import { ERROR_CODES, type ErrorBody, type ErrorCode, type ErrorReason } from "@nexhub/shared";
 
 /** Mensagens padrão em pt-BR por código genérico. */
 const DEFAULT_MESSAGES: Record<ErrorCode, string> = {
@@ -20,6 +20,8 @@ export interface AppErrorOptions {
   fields?: Record<string, string>;
   retryAfterSeconds?: number;
   cause?: unknown;
+  /** A recusa já gravou o evento `denied` na auditoria (o tratador central não grava de novo). */
+  audited?: boolean;
 }
 
 /** Erro de aplicação com o formato `{ code, reason?, message, fields?, ref }` (contracts/api.md). */
@@ -28,6 +30,7 @@ export class AppError extends Error {
   readonly reason: ErrorReason | undefined;
   readonly fields: Record<string, string> | undefined;
   readonly retryAfterSeconds: number | undefined;
+  readonly audited: boolean;
 
   constructor(code: ErrorCode, opts: AppErrorOptions = {}) {
     super(
@@ -39,6 +42,7 @@ export class AppError extends Error {
     this.reason = opts.reason;
     this.fields = opts.fields;
     this.retryAfterSeconds = opts.retryAfterSeconds;
+    this.audited = opts.audited ?? false;
   }
 
   get status(): number {
@@ -57,8 +61,4 @@ export class AppError extends Error {
       },
     };
   }
-}
-
-export function isAppError(e: unknown): e is AppError {
-  return e instanceof AppError;
 }

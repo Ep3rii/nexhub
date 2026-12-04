@@ -2,25 +2,32 @@
 
 import { EXIT, PrivilegeError, parseArgs, SetupError } from "./util.mjs";
 
-const HELP = `Modelo Intranet — instalação e operação
+const HELP = `Nexhub — instalação e operação
 
 Uso: node setup.mjs <comando> [opções]
 
 Comandos:
   install                 Assistente de instalação (padrão). Idempotente.
   install --non-interactive --site-name=... --port=... --transport=http|https|proxy
-          [--tls-pfx=... | --tls-cert=... --tls-key=...] [--trusted-proxies=...]
-          --public-origin=... --data-dir=... --admin-user=... --admin-name=...
-          Senhas: MI_SETUP_ADMIN_PASSWORD, MI_SETUP_BACKUP_PASSWORD e
-          MI_SETUP_TLS_PASSPHRASE (nunca por argumento).
+          [--tls-pfx=... | --tls-cert=... --tls-key=...] [--http-redirect-port=80]
+          [--trusted-proxies=...] --public-origin=... [--data-dir=./data]
+          --admin-user=... --admin-name=...
+          Senhas: NEXHUB_SETUP_ADMIN_PASSWORD, NEXHUB_SETUP_BACKUP_PASSWORD e
+          NEXHUB_SETUP_TLS_PASSPHRASE (nunca por argumento).
   install --update-tls (--tls-pfx=... | --tls-cert=... --tls-key=...)
-                          Troca o certificado e reinicia o serviço.
+          [--public-origin=https://...] [--http-redirect-port=80]
+                          Troca o certificado e reinicia o serviço. Numa instalação
+                          http, passa para https (a origem http:// vira https://).
   service install|uninstall|start|stop|status
                           Registra/remove/controla o serviço (uninstall preserva data/).
   doctor                  Verifica Node, porta, certificado, permissões, disco e serviço.
   reset-ip-ranges         Volta as faixas de acesso ao painel para as redes privadas padrão.
   reset-admin-password --user=...
                           Gera senha temporária para um administrador (troca no próximo login).
+
+Opções do install:
+  --data-dir=...          Diretório de dados (padrão ./data).
+  --http-redirect-port=N  Só em https: escuta HTTP na porta N e redireciona para HTTPS.
 
 Opções gerais:
   --skip-service          Não cria conta nem serviço (contêiner ou testes).

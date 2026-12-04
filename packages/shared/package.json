@@ -1,6 +1,6 @@
 {
-  "name": "@mi/shared",
-  "version": "0.1.0-alpha.1",
+  "name": "@nexhub/shared",
+  "version": "0.1.0-alpha.3",
   "private": true,
   "type": "module",
   "exports": {

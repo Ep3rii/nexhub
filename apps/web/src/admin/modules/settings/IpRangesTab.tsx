@@ -1,9 +1,9 @@
-import { type IpRange, ipRangesPutResponseSchema, isCidr } from "@mi/shared";
+import { type IpRange, ipRangesPutResponseSchema, isCidr } from "@nexhub/shared";
 import { Plus, Trash2 } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { Alert, Button, FormErrors, TextField, useToast } from "../../../ui/index.ts";
-import { ApiError, describeError } from "../../api/client.ts";
 import { useSession } from "../../session.tsx";
+import { ProblemAlert, useSubmit } from "../common.tsx";
 
 /**
  * Faixas de IP que podem usar o login e o painel (FR-010a/b). O servidor recusa uma lista que
@@ -26,9 +26,7 @@ export function IpRangesTab({
   const { api } = useSession();
   const toast = useToast();
   const [rows, setRows] = useState<IpRange[]>(ranges);
-  const [fields, setFields] = useState<Record<string, string> | undefined>();
-  const [error, setError] = useState<ReturnType<typeof describeError> | null>(null);
-  const [busy, setBusy] = useState(false);
+  const { fields, reference, setFields, busy, problem, run } = useSubmit({ onConflict });
 
   const update = (i: number, patch: Partial<IpRange>) =>
     setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
@@ -45,23 +43,14 @@ export function IpRangesTab({
       setFields(problems);
       return;
     }
-    setFields(undefined);
-    setError(null);
-    setBusy(true);
-    try {
-      const body = {
-        ranges: rows.map((r) => ({ cidr: r.cidr.trim(), description: r.description.trim() })),
-        version,
-      };
-      const res = await api.put("/settings/ip-ranges", body, ipRangesPutResponseSchema);
+    const body = {
+      ranges: rows.map((r) => ({ cidr: r.cidr.trim(), description: r.description.trim() })),
+      version,
+    };
+    const res = await run(() => api.put("/settings/ip-ranges", body, ipRangesPutResponseSchema));
+    if (res) {
       onSaved(res.ipRanges, res.version);
       toast({ title: "Faixas de acesso salvas", variant: "success" });
-    } catch (err) {
-      if (err instanceof ApiError && err.fields) setFields(err.fields);
-      else setError(describeError(err));
-      if (err instanceof ApiError && err.reason === "version_mismatch") onConflict();
-    } finally {
-      setBusy(false);
     }
   }
 
@@ -72,12 +61,13 @@ export function IpRangesTab({
         endereço atual é <strong>{currentIp}</strong>: mantenha-o em alguma faixa para não perder o acesso. Se
         isso acontecer, rode <code>node setup.mjs reset-ip-ranges</code> no servidor.
       </Alert>
-      <FormErrors errors={fields} />
-      {error ? (
-        <Alert variant="error" reference={error.reference}>
-          {error.message}
-        </Alert>
-      ) : null}
+      <FormErrors
+        errors={fields}
+        reference={reference}
+        // erro da lista inteira leva à primeira faixa (ou ao botão de adicionar, se não houver)
+        fieldIds={{ ranges: rows.length > 0 ? "ranges.0.cidr" : "ranges-add" }}
+      />
+      <ProblemAlert problem={problem} />
       <ul className="flex flex-col gap-3">
         {rows.map((r, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: linhas editáveis sem id próprio; a ordem é a identidade
@@ -112,7 +102,11 @@ export function IpRangesTab({
         ))}
       </ul>
       <div className="flex gap-3">
-        <Button variant="secondary" onClick={() => setRows([...rows, { cidr: "", description: "" }])}>
+        <Button
+          id="ranges-add"
+          variant="secondary"
+          onClick={() => setRows([...rows, { cidr: "", description: "" }])}
+        >
           <Plus aria-hidden="true" className="size-4" />
           Adicionar faixa
         </Button>

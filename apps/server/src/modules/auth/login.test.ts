@@ -39,14 +39,14 @@ describe("POST /auth/login", () => {
     expect(body.mustChangePassword).toBe(false);
 
     const cookie = res.headers.get("set-cookie") ?? "";
-    expect(cookie).toMatch(/^mi_session=/);
+    expect(cookie).toMatch(/^nexhub_session=/);
     expect(cookie).toMatch(/HttpOnly/i);
     expect(cookie).toMatch(/SameSite=Strict/i);
     expect(cookie).not.toMatch(/Secure/i);
 
     // a sessão funciona em /auth/me
-    const token = /mi_session=([^;]+)/.exec(cookie)?.[1] ?? "";
-    const me = await t.request("GET", "/auth/me", { headers: { cookie: `mi_session=${token}` } });
+    const token = /nexhub_session=([^;]+)/.exec(cookie)?.[1] ?? "";
+    const me = await t.request("GET", "/auth/me", { headers: { cookie: `nexhub_session=${token}` } });
     expect(me.status).toBe(200);
     expect(auditRows(t, "auth.login").at(-1)).toMatchObject({ username: "maria", outcome: "success" });
   });
@@ -101,18 +101,34 @@ describe("POST /auth/login", () => {
     expect(auditRows(t, "auth.login").some((r) => r.summary?.includes("locked"))).toBe(true);
   });
 
+  it("a auditoria só guarda o nome digitado quando a conta existe; senão `anônimo`", async () => {
+    const t = await createTestApp();
+    await t.createUser({ username: "joao" });
+    // uma senha digitada no campo do usuário não pode ir parar na auditoria
+    expect((await login(t, "Senha-Secreta-123", "x-qualquer-coisa")).status).toBe(401);
+    expect((await login(t, "JOAO", "senha-errada-123")).status).toBe(401);
+    for (let i = 0; i < 5; i++) await login(t, "Senha-Secreta-123", `x-${i}-qualquer`);
+    expect((await login(t, "Senha-Secreta-123", "x")).status).toBe(429);
+    const rows = auditRows(t, "auth.login");
+    expect(rows.map((r) => r.username)).not.toContain("Senha-Secreta-123");
+    expect(rows[0]).toMatchObject({ username: "anônimo", outcome: "denied" });
+    expect(rows[1]).toMatchObject({ username: "joao", outcome: "denied" });
+    expect(rows.at(-1)).toMatchObject({ username: "anônimo", outcome: "denied" });
+    expect(rows.at(-1)?.summary).toContain("locked");
+  });
+
   it("o bloqueio por conta vale para nomes inexistentes (não revela se a conta existe)", async () => {
     const t = await createTestApp();
     for (let i = 0; i < 5; i++) await login(t, "fantasma", `x-${i}-senha-qualquer`);
     expect((await login(t, "fantasma", "x")).status).toBe(429);
   });
 
-  it("bloqueia por IP, mesmo alternando contas", async () => {
+  it("não bloqueia por IP: erros em outras contas do mesmo endereço não afetam ninguém (decisão 2026-12-04)", async () => {
     const t = await createTestApp();
     await t.createUser({ username: "bia" });
-    for (let i = 0; i < 5; i++) await login(t, `conta${i}`, "senha-errada-qualquer");
+    for (let i = 0; i < 12; i++) await login(t, `conta${i}`, "senha-errada-qualquer");
     const res = await login(t, "bia", TEST_PASSWORD);
-    expect(res.status).toBe(429);
+    expect(res.status).toBe(200);
   });
 
   it("falhas fora da janela não somam; sucesso zera as falhas da conta", async () => {
@@ -120,7 +136,7 @@ describe("POST /auth/login", () => {
     await t.createUser({ username: "caio" });
     for (let i = 0; i < 4; i++) await login(t, "caio", "senha-errada-xxxx");
     expect((await login(t, "caio", TEST_PASSWORD)).status).toBe(200);
-    // depois do sucesso, mais 4 falhas da conta ainda não bloqueiam (o IP já tem 4: espaça)
+    // depois do sucesso, mais 4 falhas da conta ainda não bloqueiam
     t.clock.advance(16 * 60_000);
     for (let i = 0; i < 4; i++) await login(t, "caio", "senha-errada-xxxx");
     expect((await login(t, "caio", TEST_PASSWORD)).status).toBe(200);
@@ -171,14 +187,52 @@ describe("POST /auth/login", () => {
         trustedProxies: ["127.0.0.1/32"],
       },
     ],
-  ])("em %s emite __Host-mi_session com Secure", async (_n, config) => {
+  ])("em %s emite __Host-nexhub_session com Secure", async (_n, config) => {
     const t = await createTestApp({ config });
     await t.createUser({ username: "fabi" });
     const res = await login(t, "fabi", TEST_PASSWORD);
     expect(res.status).toBe(200);
     const cookie = res.headers.get("set-cookie") ?? "";
-    expect(cookie).toMatch(/^__Host-mi_session=/);
+    expect(cookie).toMatch(/^__Host-nexhub_session=/);
     expect(cookie).toMatch(/Secure/);
     expect(cookie).toMatch(/Path=\//);
+  });
+});
+
+describe("bloqueio sob concorrência e troca de senha (revisão T114)", () => {
+  /** verificação lenta: várias tentativas ficam esperando o hash ao mesmo tempo */
+  const slowPasswords: AuthPasswords = {
+    ...fakePasswords,
+    async verify(p, stored) {
+      await new Promise((r) => setTimeout(r, 30));
+      return fakePasswords.verify(p, stored);
+    },
+  };
+
+  it("tentativas simultâneas não passam de 5 palpites; a senha certa depois do bloqueio recebe 429", async () => {
+    const t = await createTestApp({ moduleOptions: { auth: { passwords: slowPasswords } } });
+    await t.createUser({ username: "alvo" });
+    const wrong = Array.from({ length: 12 }, (_, i) => login(t, "alvo", `errada-${i}-xxxxx`));
+    const right = new Promise<Response>((resolve) =>
+      setTimeout(() => resolve(login(t, "alvo", TEST_PASSWORD)), 10),
+    );
+    const results = await Promise.all([...wrong, right]);
+    const statuses = results.map((r) => r.status);
+    expect(statuses.filter((s) => s === 401).length).toBeLessThanOrEqual(5);
+    expect(statuses.at(-1)).toBe(429); // a certa não é confirmada durante o bloqueio
+  });
+
+  it("senha atual errada na troca conta como falha da conta: a 6ª é recusada e o login também", async () => {
+    const t = await createTestApp();
+    const user = await t.createUser({ username: "dora" });
+    const s = await t.loginAs(user);
+    const change = (currentPassword: string) =>
+      t.request("POST", "/auth/password", {
+        session: s,
+        body: { currentPassword, newPassword: "Senha-Nova-Bem-Longa-1" },
+      });
+    for (let i = 0; i < 5; i++) expect((await change(`errada-${i}-xxxxx`)).status).toBe(400);
+    expect((await change(TEST_PASSWORD)).status).toBe(429);
+    expect((await login(t, "dora", TEST_PASSWORD)).status).toBe(429);
   });
 });

@@ -1,6 +1,6 @@
-import type { Action, Grant } from "@mi/shared";
+import type { Action } from "@nexhub/shared";
 import { AppError } from "../http/errors.ts";
-import type { AuthUser, Authz, CoreContext, SessionInfo } from "../modules/types.ts";
+import type { AuthUser, Authz, CoreContext, Principal, SessionInfo } from "../modules/types.ts";
 
 type FilterResult = Awaited<ReturnType<Authz["filter"]>>;
 
@@ -9,9 +9,22 @@ type FilterResult = Awaited<ReturnType<Authz["filter"]>>;
  * `ctx.providers.permissionProvider`; o registro de recursos é o do registry (T019).
  */
 export function createAuthz(ctx: CoreContext): Authz {
-  async function load(user: AuthUser): Promise<{ isAdmin: boolean; grants: Grant[] }> {
-    if (user.role.isSystem) return { isAdmin: true, grants: [] };
-    return ctx.providers.permissionProvider.grantsFor(user.id);
+  /**
+   * Permissões por objeto `AuthUser`: a sessão é resolvida a cada requisição, então o cache vale
+   * para uma requisição só e as permissões são lidas uma vez, mesmo quando o guard, o serviço e a
+   * delegação perguntam (mudanças na matriz valem na requisição seguinte).
+   */
+  const cache = new WeakMap<AuthUser, Promise<Principal>>();
+
+  function load(user: AuthUser): Promise<Principal> {
+    let p = cache.get(user);
+    if (!p) {
+      p = user.role.isSystem
+        ? Promise.resolve({ isAdmin: true, grants: [] })
+        : ctx.providers.permissionProvider.grantsFor(user.id);
+      cache.set(user, p);
+    }
+    return p;
   }
 
   async function filter(user: AuthUser, resource: string, action: Action): Promise<FilterResult> {
@@ -45,9 +58,9 @@ export function createAuthz(ctx: CoreContext): Authz {
         outcome: "denied",
         ...(ip ? { ip } : {}),
       });
-      throw new AppError("forbidden");
+      throw new AppError("forbidden", { audited: true });
     }
   }
 
-  return { check, filter };
+  return { check, filter, principal: load };
 }

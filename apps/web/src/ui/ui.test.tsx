@@ -135,6 +135,15 @@ describe("Table", () => {
     const el = render(<Table caption="X" columns={[]} rows={[]} rowKey={() => 0} />);
     expect(el.textContent).toContain("Nenhum registro encontrado.");
   });
+
+  it("sem linhas, carregando mostra Carregando… e falha não afirma que está vazia (revisão T118 f)", () => {
+    const loading = render(<Table caption="X" columns={[]} rows={[]} rowKey={() => 0} busy />);
+    expect(loading.textContent).toContain("Carregando…");
+    expect(loading.textContent).not.toContain("Nenhum registro");
+    const failed = render(<Table caption="Y" columns={[]} rows={[]} rowKey={() => 0} failed />);
+    expect(failed.textContent).toContain("Não foi possível carregar a lista.");
+    expect(failed.textContent).not.toContain("Nenhum registro");
+  });
 });
 
 describe("Alert e FormErrors", () => {
@@ -153,6 +162,23 @@ describe("Alert e FormErrors", () => {
     expect(document.activeElement).toBe(q(el, "[role=alert]"));
     act(() => q<HTMLAnchorElement>(el, "a").click());
     expect(document.activeElement?.id).toBe("username");
+  });
+
+  it("FormErrors usa fieldIds para o link e mostra o código de referência (revisão T118 d, h)", () => {
+    const el = render(
+      <>
+        <FormErrors
+          errors={{ name: "Obrigatório" }}
+          labels={{ name: "Nome" }}
+          fieldIds={{ name: "area-name" }}
+          reference="ref-9"
+        />
+        <input id="area-name" />
+      </>,
+    );
+    expect(q(el, "[role=alert]").textContent).toContain("Código de referência: ref-9");
+    act(() => q<HTMLAnchorElement>(el, "a").click());
+    expect(document.activeElement?.id).toBe("area-name");
   });
 
   it("FormErrors sem erros não renderiza nada", () => {

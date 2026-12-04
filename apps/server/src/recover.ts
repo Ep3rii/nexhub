@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { DEFAULT_IP_RANGES, type IpRange } from "@mi/shared";
+import { DEFAULT_IP_RANGES, type IpRange } from "@nexhub/shared";
 import { BootstrapError, DB_FILE } from "./bootstrap.ts";
 import type { Config } from "./core/config/index.ts";
 import { DbHandle } from "./core/db/connection.ts";

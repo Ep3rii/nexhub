@@ -1,4 +1,4 @@
-import { roleOptionsSchema, type UserDto, userPageSchema } from "@mi/shared";
+import { roleOptionsSchema, type UserDto, userPageSchema } from "@nexhub/shared";
 import { Plus, Search } from "lucide-react";
 import { type FormEvent, useCallback, useState } from "react";
 import { navigate } from "../../../router/index.ts";
@@ -61,7 +61,7 @@ export default function UsersPage() {
       key: "status",
       header: "Situação",
       render: (u) => (
-        <span className={u.status === "active" ? "text-green-800" : "text-slate-600"}>
+        <span className={u.status === "active" ? "text-green-800" : "text-ink-600"}>
           {STATUS_LABEL[u.status]}
         </span>
       ),
@@ -132,6 +132,7 @@ export default function UsersPage() {
         rows={users.data?.items ?? []}
         rowKey={(u) => u.id}
         busy={users.busy}
+        failed={Boolean(users.problem)}
         emptyMessage={
           q || status !== ALL || roleId !== ALL
             ? "Nenhum usuário encontrado com esses filtros."

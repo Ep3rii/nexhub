@@ -70,7 +70,7 @@ Pesquisa de 2026-12-02. Cada item: Decisão / Justificativa / Alternativas.
 
 ## R6. Formato e cifragem do backup
 
-- **Decisão**: formato próprio `.mibk`, descrito em
+- **Decisão**: formato próprio `.nxbk`, descrito em
   [contracts/backup-format.md](contracts/backup-format.md): **tar** (node-tar 8.x) → gzip
   (`node:zlib`) → **AEAD por blocos no padrão STREAM** (AES-256-GCM em blocos de 1 MiB, nonce
   = prefixo‖contador‖flag de último bloco, cabeçalho como AAD). A chave de cada arquivo vem de
@@ -114,7 +114,7 @@ Pesquisa de 2026-12-02. Cada item: Decisão / Justificativa / Alternativas.
     licença). Roda com a conta **`NT AUTHORITY\LocalService`** (pouco privilégio, sem senha),
     com ACL de escrita apenas em `data/`. `onfailure restart 10 s`, `stoptimeout 15 s`
     (a aplicação trata o Ctrl+C e fecha o banco).
-  - **Linux**: unit **systemd** com usuário dedicado `modelo-intranet` e endurecimento
+  - **Linux**: unit **systemd** com usuário dedicado `nexhub` e endurecimento
     (`ProtectSystem=strict`, `NoNewPrivileges`, `ReadWritePaths`).
 - **Justificativa**: o WinSW voltou a ter manutenção (v2.14.2 em 2026-11-29); a v3 continua
   alpha desde 2023 e foi descartada. A LocalService evita gerenciar senha de conta.
@@ -123,7 +123,7 @@ Pesquisa de 2026-12-02. Cada item: Decisão / Justificativa / Alternativas.
   **não ficam no repositório**: `scripts/package.mjs` os baixa do release oficial e confere o
   SHA-256 fixado em `scripts/winsw.mjs` (x64 `77bc980a…f622448`, arm64 `064557d9…302a903`);
   hash divergente aborta o empacotamento. A licença vai em `deploy/windows/LICENSE-WinSW.txt`.
-  O `service install` copia o executável para `service/modelo-intranet.exe` com o XML gerado do
+  O `service install` copia o executável para `service/nexhub.exe` com o XML gerado do
   template ao lado (mesmo nome-base, exigência do WinSW).
 - **Alternativas**: NSSM (sem manutenção desde 2017); `node-windows` (gera o WinSW por baixo,
   com camada extra); conta virtual `NT SERVICE\…` (suporte incerto no WinSW v2).
@@ -132,7 +132,7 @@ Pesquisa de 2026-12-02. Cada item: Decisão / Justificativa / Alternativas.
 
 - **Decisão**: React 19, Vite, Tailwind CSS 4, roteamento por hash com um roteador próprio
   mínimo (cerca de 60 linhas, `hashchange`). O painel fica em chunk separado, carregado só ao
-  abrir `#/admin` (`import()` dinâmico). O PWA usa `vite-plugin-pwa`, ativado já na fase 001 só para o shell público (constituição VII) e ampliado na 003 com cache offline de notícias.
+  abrir `#/admin` (`import()` dinâmico). O PWA usa um service worker próprio (`apps/web/pwa/`), gerado por um pequeno plugin do Vite que pré-carrega só o casco público e falha o build se algo de `src/admin` entrar nele; o manifest é servido pelo servidor com o nome atual do site. Decisão da US6 (2026-12-03), no lugar do `vite-plugin-pwa` previsto: sem dependência nova (Workbox), controle total do que é cacheado (nunca `/api` nem o painel) e o nome do site muda sem novo build. Na 003 o mesmo service worker ganha o cache offline de notícias.
   Os componentes acessíveis do painel são próprios, sobre primitivas da **Radix UI**
   (diálogo, menu, abas), e os ícones vêm do `lucide-react`.
 - **Justificativa**: alinhado ao modelo de referência. O roteador próprio evita uma dependência

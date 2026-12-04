@@ -16,7 +16,7 @@ function setup() {
 describe("settings", () => {
   it("vem com os padrões gravados pela migração", () => {
     const { settings } = setup();
-    expect(settings.get("site.name")).toEqual({ value: "Modelo Intranet", version: 1 });
+    expect(settings.get("site.name")).toEqual({ value: "Nexhub", version: 1 });
     expect(settings.get("security.params").value.maxAttempts).toBe(5);
     expect(settings.tryGet("backup.keyring")).toBeUndefined();
   });

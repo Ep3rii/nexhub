@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { initCspNonce } from "./csp.ts";
 import { PublicApp } from "./public/index.tsx";
 import { isAdminPath, useHashPath } from "./router/index.ts";
+import { ErrorBoundary } from "./ui/ErrorBoundary.tsx";
 import "./styles/index.css";
 
 // O painel é um chunk separado, baixado só quando a rota é #/admin* (FR-061).
@@ -10,7 +11,7 @@ const AdminApp = lazy(() => import("./admin/index.tsx"));
 
 function Loading() {
   return (
-    <p role="status" className="p-8 text-slate-700">
+    <p role="status" className="p-8 text-ink-700">
       Carregando…
     </p>
   );
@@ -20,12 +21,21 @@ export function App() {
   const path = useHashPath();
   if (isAdminPath(path)) {
     return (
-      <Suspense fallback={<Loading />}>
-        <AdminApp path={path} />
-      </Suspense>
+      <ErrorBoundary>
+        <Suspense fallback={<Loading />}>
+          <AdminApp path={path} />
+        </Suspense>
+      </ErrorBoundary>
     );
   }
   return <PublicApp path={path} />;
+}
+
+// PWA (US6): só no build de produção; o service worker não guarda a API nem o painel
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  });
 }
 
 const container = document.getElementById("root");

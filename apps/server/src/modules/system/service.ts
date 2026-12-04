@@ -4,7 +4,7 @@ import {
   type SettingValue,
   settingDefaults,
   settingSchemas,
-} from "@mi/shared";
+} from "@nexhub/shared";
 import { AppError } from "../../core/http/errors.ts";
 import type { JobStateStore } from "../../core/jobs/scheduler.ts";
 import type { CoreContext } from "../../core/modules/types.ts";
@@ -15,6 +15,14 @@ interface Row {
   version: number;
 }
 
+function deepFreeze<T>(v: T): T {
+  if (v && typeof v === "object" && !Object.isFrozen(v)) {
+    for (const child of Object.values(v)) deepFreeze(child);
+    Object.freeze(v);
+  }
+  return v;
+}
+
 /** Serviço tipado de `system_settings` com controle otimista (data-model.md). */
 export function createSettingsService(ctx: CoreContext): SettingsService {
   const assertKey = (key: string): SettingKey => {
@@ -23,19 +31,31 @@ export function createSettingsService(ctx: CoreContext): SettingsService {
   };
 
   function read(key: SettingKey): Row | undefined {
-    return ctx.db.get().prepare("SELECT value, version FROM system_settings WHERE key = ?").get(key) as
+    return ctx.db.prepare("SELECT value, version FROM system_settings WHERE key = ?").get(key) as
       | Row
       | undefined;
+  }
+
+  /**
+   * Valor já validado por chave: as configurações são lidas em toda requisição (faixas de IP,
+   * parâmetros de sessão). A linha continua sendo lida (outro processo, como a recuperação local,
+   * pode gravar); só o JSON + Zod são poupados quando o texto gravado não mudou.
+   */
+  const parsed = new Map<SettingKey, { raw: string; value: unknown }>();
+  function parse(key: SettingKey, raw: string): unknown {
+    const hit = parsed.get(key);
+    if (hit && hit.raw === raw) return hit.value;
+    // congelado: o mesmo objeto volta para todos; alterar sem copiar daria erro (e não contamina)
+    const value = deepFreeze(settingSchemas[key].parse(JSON.parse(raw)));
+    parsed.set(key, { raw, value });
+    return value;
   }
 
   function get<K extends SettingKey>(key: K): { value: SettingValue<K>; version: number } {
     assertKey(key);
     const row = read(key);
     if (row) {
-      return {
-        value: settingSchemas[key].parse(JSON.parse(row.value)) as SettingValue<K>,
-        version: row.version,
-      };
+      return { value: parse(key, row.value) as SettingValue<K>, version: row.version };
     }
     const fallback = settingDefaults[key];
     if (fallback === undefined) throw new Error(`Configuração "${key}" não definida`);
@@ -45,7 +65,7 @@ export function createSettingsService(ctx: CoreContext): SettingsService {
   function tryGet<K extends SettingKey>(key: K): SettingValue<K> | undefined {
     assertKey(key);
     const row = read(key);
-    if (row) return settingSchemas[key].parse(JSON.parse(row.value)) as SettingValue<K>;
+    if (row) return parse(key, row.value) as SettingValue<K>;
     return settingDefaults[key] as SettingValue<K> | undefined;
   }
 

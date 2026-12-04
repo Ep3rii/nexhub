@@ -156,7 +156,7 @@ de senha (outras sessões), na desativação e em toda restauração (FR-014).
 | Campo | Tipo | Regras |
 |---|---|---|
 | id | INTEGER PK | |
-| key | TEXT | `u:<username normalizado>` ou `ip:<endereço>` |
+| key | TEXT | `u:<username normalizado>` (`ip:<endereço>` deixou de ser usado em 2026-12-04; o CHECK ainda aceita linhas antigas) |
 | at | TEXT | |
 | success | INTEGER | |
 
@@ -169,7 +169,7 @@ de senha (outras sessões), na desativação e em toda restauração (FR-014).
 
 Regra (FR-013): ao registrar uma falha, se o nº de falhas da chave nos últimos
 `lockWindowMinutes` atingir `maxAttempts`, grava `auth_lockouts.locked_until`. Enquanto
-`now < locked_until` para a conta **ou** para o IP, o login responde `429` com
+`now < locked_until` para a conta, o login responde `429` com
 `retryAfterSeconds = locked_until − now`, **sem** verificar a senha e sem registrar nova
 tentativa (só auditoria `denied`). O bloqueio dura o período inteiro, independentemente da idade
 das falhas. Login com sucesso limpa as falhas da conta. Limpeza periódica de tentativas com mais

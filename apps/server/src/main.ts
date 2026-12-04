@@ -76,6 +76,7 @@ export async function startApp(opts: StartOptions): Promise<RunningApp> {
       ...(opts.clock ? { clock: opts.clock } : {}),
     });
     for (const job of core.jobs) scheduler.add(job);
+    core.bindScheduler(scheduler);
     scheduler.start();
 
     let stopping: Promise<void> | null = null;
@@ -85,7 +86,8 @@ export async function startApp(opts: StartOptions): Promise<RunningApp> {
       scheduler,
       stop() {
         stopping ??= (async () => {
-          scheduler.stop();
+          // espera um job em andamento (ex.: backup) antes de fechar o banco
+          await scheduler.stop();
           await server.close();
           db.close();
           logger.info("servidor encerrado");
@@ -110,7 +112,7 @@ async function bootstrapMain(config: Config): Promise<never> {
     process.stdout.write(`${JSON.stringify(o)}
 `);
   try {
-    if (process.env.MI_BOOTSTRAP_NO_DROP !== "1") dropToServiceUser();
+    if (process.env.NEXHUB_BOOTSTRAP_NO_DROP !== "1") dropToServiceUser();
     if (config.transport === "https") {
       try {
         loadTls(config);
@@ -148,7 +150,7 @@ async function recoverMain(config: Config): Promise<never> {
   const i = process.argv.indexOf("--recover");
   const command = process.argv[i + 1] ?? "";
   try {
-    if (process.env.MI_BOOTSTRAP_NO_DROP !== "1") dropToServiceUser();
+    if (process.env.NEXHUB_BOOTSTRAP_NO_DROP !== "1") dropToServiceUser();
     const logger = createLogger({ level: config.logLevel, dir: join(config.dataDir, "logs"), stdout: false });
     const result = await runRecover({ config, logger, command, username: argValue("user") });
     out({ ok: true, ...result });

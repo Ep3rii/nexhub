@@ -1,14 +1,14 @@
-# Contrato do Formato de Backup (`.mibk`)
+# Contrato do Formato de Backup (`.nxbk`)
 
 ## Nome do arquivo e procedência
 
 Nome gerado **sempre pelo servidor** (nunca a partir de dados do cliente):
-`mi-backup-<AAAAMMDD-HHMMSS>-<kind>-<rand6>.mibk`, onde `kind` ∈ `scheduled | manual | safety |
+`nexhub-backup-<AAAAMMDD-HHMMSS>-<kind>-<rand6>.nxbk`, onde `kind` ∈ `scheduled | manual | safety |
 uploaded` e `rand6` são 6 caracteres base32 aleatórios.
 
 O `kind` do **nome do arquivo** é a procedência autoritativa (usada na lista e na retenção). O
 `kind` do header registra apenas como o arquivo foi gerado na origem: um arquivo `scheduled`
-enviado de outra instalação é salvo como `...-uploaded-....mibk` e tratado como `uploaded`.
+enviado de outra instalação é salvo como `...-uploaded-....nxbk` e tratado como `uploaded`.
 
 ## Chaves (keyring da instalação)
 
@@ -54,10 +54,10 @@ de 32 B derivada por scrypt (`maxmem` 256 MiB, sob o semáforo de 1 hash por vez
 ## Estrutura
 
 ```text
-[ magic "MIBK" (4 B) ][ format version u16 = 1 ]
+[ magic "NXBK" (4 B) ][ format version u16 = 1 ]
 [ header length u32 ][ header JSON (UTF-8, não cifrado) ][ keyCheck (32 B) ]
 [ chunk 1 ] ... [ chunk N ]
-[ assinatura: "MISG" (4 B) ][ chave pública Ed25519 (32 B) ][ assinatura Ed25519 (64 B) ]
+[ assinatura: "NXSG" (4 B) ][ chave pública Ed25519 (32 B) ][ assinatura Ed25519 (64 B) ]
 ```
 
 ### Assinatura de procedência
@@ -67,11 +67,11 @@ backup antigo decifrado) conseguiria montar um arquivo que passa no `keyCheck`. 
 que um arquivo forjado seja restaurado sem aviso, todo backup gerado pela instalação é
 **assinado**:
 
-- Chave de assinatura Ed25519 derivada de `MI_BACKUP_SIGNING_SEED` (32 B no `.env`, gerado pelo
+- Chave de assinatura Ed25519 derivada de `NEXHUB_BACKUP_SIGNING_SEED` (32 B no `.env`, gerado pelo
   instalador; fica **fora** do banco e, portanto, fora de qualquer backup). Assina sem senha,
   então backups automáticos continuam sem intervenção.
-- Assinatura = Ed25519 sobre `"mibk-sig/v1" ‖ SHA-256(todos os bytes do arquivo antes do trecho
-  "MISG")`, calculado em stream durante a gravação.
+- Assinatura = Ed25519 sobre `"nxbk-sig/v1" ‖ SHA-256(todos os bytes do arquivo antes do trecho
+  "NXSG")`, calculado em stream durante a gravação.
 - Um arquivo é **verificado** quando a assinatura é válida e a chave pública do trecho é a desta
   instalação. Caso contrário (backup de outra instalação, `.env` perdido ou trocado, assinatura
   ausente ou inválida) ele é **não verificado**: pode ser restaurado, mas só com confirmação
@@ -79,7 +79,7 @@ que um arquivo forjado seja restaurado sem aviso, todo backup gerado pela instal
   tela). Sem essa confirmação → `422 unprocessable/unverified_backup`.
 - O estado fica em `backup_runs.signature` (data-model) e é recalculado na extração (passo 2 da
   execução), antes de qualquer mudança.
-- Perder ou trocar `MI_BACKUP_SIGNING_SEED` não impede restaurar: os backups antigos passam a
+- Perder ou trocar `NEXHUB_BACKUP_SIGNING_SEED` não impede restaurar: os backups antigos passam a
   exigir a confirmação de não verificado.
 
 - `header length` ≤ 64 KiB; acima disso → `422 invalid_backup` sem ler o resto.
@@ -90,7 +90,7 @@ Header JSON (sem dados sensíveis):
 
 ```json
 {
-  "app": "modelo-intranet",
+  "app": "nexhub",
   "appVersion": "1.0.0",
   "createdAt": "2026-12-02T05:00:00Z",
   "snapshotAt": "2026-12-02T05:00:01.234Z",
@@ -114,10 +114,12 @@ restauração).
 
 1. `shared = X25519(ephemeralPrivate, publicKey atual)`.
 2. Recusa `shared` todo em zeros (chave pública de ordem baixa). `HKDF-SHA256(shared, hkdfSalt,
-   info = "mibk/v1" ‖ ephemeralPublicKey ‖ publicKey do destinatário)` → 64 B: `fileKey` (32 B)
+   info = "nxbk/v1" ‖ ephemeralPublicKey ‖ publicKey do destinatário)` → 64 B: `fileKey` (32 B)
    ‖ `checkKey` (32 B). Incluir as duas chaves públicas amarra a chave do arquivo ao par usado.
 3. `keyCheck` conforme a Estrutura.
-4. Conteúdo em claro = **tar** com `manifest.json` (arquivos, tamanho, SHA-256) + cada caminho de
+4. Conteúdo em claro = **tar** com `manifest.json` como **primeira entrada** (arquivos, tamanho,
+   SHA-256, calculados numa leitura prévia e conferidos de novo durante a gravação; pastas, inclusive
+   vazias) + cada caminho de
    `paths` (união dos `backup.paths` declarados pelos módulos; nesta fase `db` — contendo só
    `db/app.sqlite`, snapshot online via `sqlite.backup()` — e `uploads`).
 5. O arquivo é gravado em `data/tmp/<nome>.partial` e só é renomeado para `data/backups/<nome>`
@@ -155,26 +157,38 @@ internamente sem tentar adquirir a trava de novo. Nada muda no sistema até a se
 serem verificados; o banco restaurado é **preparado por completo antes da troca**, e a troca dos
 diretórios é o único ponto sem volta.
 
-1. **Verificação síncrona** (antes de responder `202`, com o site no ar): passos 1–4 da
+1. **Verificação síncrona** (antes de responder, com o site no ar): passos 1–4 da
    validação; se `backup_runs.signature` não for `valid`, exige `acceptUnverified: true`
    (senão `422 unverified_backup`). Senha errada → `400 bad_backup_password` auditado, sem manutenção nem backup de
-   segurança. Após 5 senhas erradas em 15 minutos, novas tentativas de restauração são recusadas
-   com `429 locked` por 15 minutos (contador em memória, por instalação).
-2. Responde `202`; extrai e verifica (passos 5–6) em `data/tmp/restore-<id>/` com o site no ar,
-   recalculando a assinatura; se o resultado não for `valid` e não houver `acceptUnverified`,
-   aborta aqui.
-   Todo caminho declarado em `backup.paths` que não vier no arquivo é criado vazio no staging,
-   para que **todos** os caminhos sejam trocados juntos. Falha → staging apagado, nada alterado.
-3. Modo manutenção; aguarda requisições e downloads em andamento terminarem (máx. 30 s; os que
-   restarem são cancelados) e pausa os jobs.
+   segurança. A 5ª senha errada em 15 minutos abre um bloqueio **fixo** de 15 minutos: novas
+   tentativas de restauração (e de troca da senha de backup) recebem `429 locked` com
+   `retryAfterSeconds` (contador em memória, por instalação).
+2. Ainda antes de responder, extrai e verifica (passos 5–6) em `data/tmp/restore-<id>/` com o
+   site no ar, recalculando a assinatura; se o resultado não for `valid` e não houver
+   `acceptUnverified`, recusa. Todo caminho declarado em `backup.paths` que não vier no arquivo é
+   criado vazio no staging, para que **todos** os caminhos sejam trocados juntos. Falha → staging
+   apagado, nada alterado, `422 unprocessable` (`invalid_backup` ou `unverified_backup`) e
+   `backup.restore` com `outcome=error`. Só então responde `202`; os passos seguintes rodam em
+   segundo plano, depois que a resposta sai (espera curta antes de entrar em manutenção, para
+   não cancelar o próprio `202`).
+3. Modo manutenção; cancela os downloads, pausa os jobs e aguarda as requisições em andamento
+   terminarem (máx. 30 s). Se alguma não terminar, a restauração é **abortada** (sai da
+   manutenção, nada é trocado, `backup.restore` com `outcome=error`): uma escrita tardia no banco
+   atual se perderia na troca. A troca da senha de backup também usa a trava.
 4. Gera o backup `safety` do estado atual.
 5. **Prepara o banco restaurado** abrindo `data/tmp/restore-<id>/db/app.sqlite` numa conexão
-   separada: aplica as migrações até as versões atuais e chama o gancho `onRestore(staged,
-   current)` de cada módulo, em ordem de boot (ver module-contract). Nesta fase:
+   separada em modo defensivo (`trusted_schema=OFF`, `integrity_check` = ok; o banco é
+   obrigatório no backup): aplica as migrações até as versões atuais; **higieniza o esquema**
+   (triggers, views e índices diferentes dos que as migrações criam num banco do zero são
+   removidos e os oficiais recriados; tabelas desconhecidas são removidas); só então chama o
+   gancho `onRestore(staged, current, { snapshotAt })` de cada módulo, em ordem de boot (ver
+   module-contract). Nesta fase:
    - `system`: copia `backup.keyring` e `jobs.lastRun` do banco atual;
-   - `audit`: copia os eventos do banco atual com `at > header.snapshotAt`, **sem** a coluna `id`
-     (o banco restaurado gera novos ids), ignorando linhas idênticas (`at`, `user_id`, `action`,
-     `resource`, `summary`) já presentes, e grava o evento `backup.restore` (sucesso);
+   - `audit`: copia os eventos do banco atual com `at >= header.snapshotAt` (o instante
+     autenticado do header, nunca um dado do banco restaurado), **sem** a coluna `id` (o banco
+     restaurado gera novos ids); no mesmo milissegundo do snapshot, ignora linhas idênticas
+     (`at`, `user_id`, `action`, `resource`, `summary`) já presentes. O evento `backup.restore`
+     (sucesso) é gravado depois da troca, pela auditoria normal;
    - `auth`: apaga todas as sessões e bloqueios;
    - `backup`: copia a tabela `backup_runs` do banco atual (histórico e falhas sobrevivem).
    Por fim `PRAGMA wal_checkpoint(TRUNCATE)` e fecha a conexão, deixando um único arquivo.

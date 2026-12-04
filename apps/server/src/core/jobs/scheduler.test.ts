@@ -118,4 +118,60 @@ describe("Scheduler", () => {
     expect(calls).toEqual(["x"]);
     s.stop();
   });
+
+  it("encerrar espera o job em andamento e avisa pelo sinal (o banco só fecha depois)", async () => {
+    const env = fakeEnv(new Date(2026, 11, 2, 2, 30, 0)); // atraso pequeno: roda ao subir
+    const s = new Scheduler({ logger: silentLogger, store: memoryStore(), ...env });
+    let finish = () => {};
+    let seen: AbortSignal | undefined;
+    let finished = false;
+    s.add({
+      id: "lento",
+      dailyAt: "02:00",
+      run: async (signal) => {
+        seen = signal;
+        await new Promise<void>((r) => {
+          finish = r;
+        });
+        finished = true;
+      },
+    });
+    s.start();
+    await env.advance(0);
+    expect(seen?.aborted).toBe(false);
+
+    let stopped = false;
+    const stopping = s.stop().then(() => {
+      stopped = true;
+    });
+    await new Promise((r) => setTimeout(r, 10));
+    expect(seen?.aborted).toBe(true);
+    expect(stopped).toBe(false);
+    finish();
+    await stopping;
+    expect(finished).toBe(true);
+  });
+});
+
+describe("mudança de horário (revisão T114)", () => {
+  it("desativar depois de armar impede a execução; reagendar arma o horário novo", async () => {
+    const env = fakeEnv(new Date(2026, 11, 2, 10, 0, 0));
+    let config: string | null = "14:00";
+    let runs = 0;
+    const s = new Scheduler({ logger: silentLogger, store: memoryStore(), ...env });
+    s.add({ id: "b", dailyAt: () => config, run: () => void runs++ });
+    s.start();
+
+    config = null; // desativado no painel, sem reagendar
+    await env.advance(5 * 3_600_000);
+    expect(runs).toBe(0);
+
+    config = "16:00"; // reativado em outro horário: o painel chama reschedule()
+    s.reschedule();
+    await env.advance(30 * 60_000); // 15:30
+    expect(runs).toBe(0);
+    await env.advance(31 * 60_000); // 16:01
+    expect(runs).toBe(1);
+    s.stop();
+  });
 });

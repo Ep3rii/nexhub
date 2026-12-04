@@ -1,11 +1,13 @@
+import { join } from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
+import { pwaPlugin } from "./pwa/plugin.ts";
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), pwaPlugin({ iconsDir: join(import.meta.dirname, "public", "icons") })],
   // Marcador trocado pelo servidor a cada resposta pelo nonce da CSP (core/http/static.ts).
-  html: { cspNonce: "__MI_CSP_NONCE__" },
+  html: { cspNonce: "__NEXHUB_CSP_NONCE__" },
   server: {
     port: 5173,
     strictPort: true,
@@ -17,12 +19,11 @@ export default defineConfig({
     sourcemap: false,
     rollupOptions: {
       output: {
+        // só o React fica num chunk próprio (compartilhado pelo site e pelo painel); Radix e
+        // ícones são usados só pelo painel e ficam nos chunks dele, fora do site público
         manualChunks(id) {
-          if (id.includes("node_modules")) {
-            if (id.includes("radix-ui") || id.includes("@radix-ui")) return "vendor-radix";
-            if (id.includes("lucide-react")) return "vendor-icons";
-            if (id.includes("react")) return "vendor-react";
-          }
+          const p = id.replaceAll("\\", "/");
+          if (/\/node_modules\/(react|react-dom|scheduler)\//.test(p)) return "vendor-react";
           return undefined;
         },
       },

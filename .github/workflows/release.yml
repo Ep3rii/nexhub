@@ -63,7 +63,7 @@ jobs:
         run: |
           set -euo pipefail
           cd release
-          zip="modelo-intranet-${{ steps.meta.outputs.version }}.zip"
+          zip="nexhub-${{ steps.meta.outputs.version }}.zip"
           sha256sum "$zip" > "$zip.sha256"
           printf '\n---\n\n**Pacote:** `%s`  \n**SHA-256:** `%s`\n' "$zip" "$(cut -d' ' -f1 "$zip.sha256")" >> ../notes.md
 
@@ -77,9 +77,9 @@ jobs:
           prerelease=()
           case "$version" in *-*) prerelease=(--prerelease) ;; esac
           gh release create "$GITHUB_REF_NAME" \
-            "release/modelo-intranet-$version.zip" \
-            "release/modelo-intranet-$version.zip.sha256" \
-            --title "Modelo Intranet $GITHUB_REF_NAME" \
+            "release/nexhub-$version.zip" \
+            "release/nexhub-$version.zip.sha256" \
+            --title "Nexhub $GITHUB_REF_NAME" \
             --notes-file notes.md \
             --verify-tag \
             "${prerelease[@]}"

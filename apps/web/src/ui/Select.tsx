@@ -70,19 +70,19 @@ export function Select({
             aria-required={required || undefined}
             className={cn(
               controlClass(Boolean(error)),
-              "flex items-center justify-between gap-2 text-left data-[placeholder]:text-slate-600",
+              "flex items-center justify-between gap-2 text-left data-[placeholder]:text-ink-600",
             )}
           >
             <RadixSelect.Value placeholder={placeholder ?? "Selecione…"} />
             <RadixSelect.Icon>
-              <ChevronDown aria-hidden="true" className="size-4 text-slate-700" />
+              <ChevronDown aria-hidden="true" className="size-4 text-ink-700" />
             </RadixSelect.Icon>
           </RadixSelect.Trigger>
           <RadixSelect.Portal>
             <RadixSelect.Content
               position="popper"
               sideOffset={4}
-              className="z-50 max-h-[min(20rem,var(--radix-select-content-available-height))] min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-md border border-slate-300 bg-white text-slate-900 shadow-lg"
+              className="z-50 max-h-[min(20rem,var(--radix-select-content-available-height))] min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-md border border-ink-300 bg-white text-ink-900 shadow-lg"
             >
               <RadixSelect.ScrollUpButton className="flex h-6 items-center justify-center">
                 <ChevronUp aria-hidden="true" className="size-4" />
@@ -95,8 +95,8 @@ export function Select({
                     disabled={o.disabled}
                     className={cn(
                       "relative flex min-h-9 cursor-default items-center rounded px-8 py-1.5 outline-none select-none",
-                      "data-[highlighted]:bg-blue-700 data-[highlighted]:text-white",
-                      "data-[disabled]:text-slate-500",
+                      "data-[highlighted]:bg-brand-700 data-[highlighted]:text-white",
+                      "data-[disabled]:text-ink-500",
                     )}
                   >
                     <RadixSelect.ItemIndicator className="absolute left-2 inline-flex items-center">

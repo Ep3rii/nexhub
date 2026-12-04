@@ -99,6 +99,6 @@ describe("alcance de test.documents", () => {
     t.db.get().prepare("UPDATE access_users SET status = 'disabled' WHERE id = ?").run(s.user.id);
     const res = await t.request("GET", "/test/documents", { session: s });
     expect(res.status).toBe(401);
-    expect(res.headers.get("set-cookie")).toMatch(/mi_session=;/);
+    expect(res.headers.get("set-cookie")).toMatch(/nexhub_session=;/);
   });
 });

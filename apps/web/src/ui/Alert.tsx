@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { cn } from "./cn.ts";
 
 const STYLES = {
-  info: { box: "border-blue-300 bg-blue-50 text-blue-950", Icon: Info },
+  info: { box: "border-brand-300 bg-brand-50 text-brand-950", Icon: Info },
   success: { box: "border-green-300 bg-green-50 text-green-950", Icon: CircleCheck },
   warning: { box: "border-amber-400 bg-amber-50 text-amber-950", Icon: TriangleAlert },
   error: { box: "border-red-300 bg-red-50 text-red-950", Icon: CircleAlert },

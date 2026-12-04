@@ -40,7 +40,6 @@ export function createAuditSink(ctx: Pick<CoreContext, "db" | "clock">): AuditSi
     record(event: AuditEvent) {
       const summary = JSON.stringify(sanitizeSummary(event.summary ?? {}));
       ctx.db
-        .get()
         .prepare(
           `INSERT INTO audit_events (at, user_id, username, ip, action, resource, item_id, outcome, summary)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -66,7 +65,7 @@ export function createAuditSink(ctx: Pick<CoreContext, "db" | "clock">): AuditSi
  */
 export function withRetentionDelete<T>(db: DatabaseSync, fn: () => T): T {
   let allowed = 0;
-  db.function("mi_audit_delete_allowed", { deterministic: false }, () => allowed);
+  db.function("nexhub_audit_delete_allowed", { deterministic: false }, () => allowed);
   allowed = 1;
   try {
     return fn();

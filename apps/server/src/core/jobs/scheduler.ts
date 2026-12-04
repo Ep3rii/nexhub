@@ -52,9 +52,11 @@ export function nextRun(job: JobDefinition, now: Date, lastRunDay: string | unde
 export class Scheduler {
   readonly #jobs = new Map<string, JobDefinition>();
   readonly #timers = new Map<string, unknown>();
-  readonly #running = new Set<string>();
+  /** Jobs em execução e a promessa de cada um (o encerramento espera por elas). */
+  readonly #running = new Map<string, Promise<void>>();
   #paused = false;
   #stopped = true;
+  #shutdown = new AbortController();
   readonly #o: Required<Omit<SchedulerOptions, "store" | "logger">> & SchedulerOptions;
 
   constructor(opts: SchedulerOptions) {
@@ -74,13 +76,20 @@ export class Scheduler {
 
   start(): void {
     this.#stopped = false;
+    if (this.#shutdown.signal.aborted) this.#shutdown = new AbortController();
     for (const job of this.#jobs.values()) this.#arm(job);
   }
 
-  stop(): void {
+  /**
+   * Para de agendar e espera os jobs em andamento terminarem: o encerramento só fecha o banco
+   * depois disso (um backup no meio não fica com o banco fechado por baixo).
+   */
+  async stop(): Promise<void> {
     this.#stopped = true;
     for (const h of this.#timers.values()) this.#o.clearTimer(h);
     this.#timers.clear();
+    this.#shutdown.abort();
+    await Promise.allSettled(this.#running.values());
   }
 
   /** Pausa as execuções (restauração); os timers continuam e re-tentam ao retomar. */
@@ -121,6 +130,11 @@ export class Scheduler {
 
   async #fire(job: JobDefinition): Promise<void> {
     if (this.#stopped) return;
+    // o horário pode ter sido desativado depois de o timer ser armado
+    if (typeof job.dailyAt === "function" && job.dailyAt() === null) {
+      this.#arm(job);
+      return;
+    }
     if (this.#paused || this.#running.has(job.id)) {
       this.#timers.set(
         job.id,
@@ -134,11 +148,12 @@ export class Scheduler {
       this.#arm(job);
       return;
     }
-    this.#running.add(job.id);
+    // marca antes de rodar: uma queda no meio não repete o job no mesmo dia
+    this.#o.store.save({ ...state, [job.id]: day });
+    const run = Promise.resolve().then(() => job.run(this.#shutdown.signal));
+    this.#running.set(job.id, run);
     try {
-      // marca antes de rodar: uma queda no meio não repete o job no mesmo dia
-      this.#o.store.save({ ...state, [job.id]: day });
-      await job.run();
+      await run;
       this.#o.logger.info("job concluído", { job: job.id });
     } catch (err) {
       this.#o.logger.error("job falhou", { job: job.id, err });

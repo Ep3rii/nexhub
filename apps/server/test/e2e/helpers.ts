@@ -23,10 +23,11 @@ export function withDb<T>(suite: Suite, fn: (db: DatabaseSync) => T): T {
 export function runSetup(suite: Suite, args: string[]) {
   const { root } = SUITES[suite];
   const env: Record<string, string> = {};
-  for (const [k, v] of Object.entries(process.env)) if (v !== undefined && !k.startsWith("MI_")) env[k] = v;
+  for (const [k, v] of Object.entries(process.env))
+    if (v !== undefined && !k.startsWith("NEXHUB_")) env[k] = v;
   const r = spawnSync(process.execPath, ["setup.mjs", ...args], {
     cwd: root,
-    env: { ...env, MI_SETUP_ROOT: root },
+    env: { ...env, NEXHUB_SETUP_ROOT: root },
     encoding: "utf8",
   });
   return { status: r.status, output: `${r.stdout}${r.stderr}` };

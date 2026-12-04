@@ -1,8 +1,8 @@
-import { type SecurityParams, securityPatchResponseSchema } from "@mi/shared";
+import { type SecurityParams, securityPatchResponseSchema } from "@nexhub/shared";
 import { type FormEvent, useState } from "react";
-import { Alert, Button, FormErrors, TextField, useToast } from "../../../ui/index.ts";
-import { ApiError, describeError } from "../../api/client.ts";
+import { Button, FormErrors, TextField, useToast } from "../../../ui/index.ts";
 import { useSession } from "../../session.tsx";
+import { ProblemAlert, useSubmit } from "../common.tsx";
 
 /** Parâmetros de login e sessão com os limites de FR-016a. */
 
@@ -80,9 +80,7 @@ export function SecurityTab({
         string
       >,
   );
-  const [fields, setFields] = useState<Record<string, string> | undefined>();
-  const [error, setError] = useState<ReturnType<typeof describeError> | null>(null);
-  const [busy, setBusy] = useState(false);
+  const { fields, reference, setFields, problem, setProblem, busy, run } = useSubmit({ onConflict });
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -99,37 +97,28 @@ export function SecurityTab({
       return;
     }
     setFields(undefined);
-    setError(null);
+    setProblem(null);
     if (Object.keys(patch).length === 0) {
       toast({ title: "Nada a salvar", variant: "info" });
       return;
     }
-    setBusy(true);
-    try {
-      const res = await api.patch("/settings/security", { ...patch, version }, securityPatchResponseSchema);
+    const res = await run(() =>
+      api.patch("/settings/security", { ...patch, version }, securityPatchResponseSchema),
+    );
+    if (res) {
       onSaved(res.security, res.version);
       toast({
         title: "Parâmetros de segurança salvos",
         description: "Valem a partir da próxima ação.",
         variant: "success",
       });
-    } catch (err) {
-      if (err instanceof ApiError && err.fields) setFields(err.fields);
-      else setError(describeError(err));
-      if (err instanceof ApiError && err.reason === "version_mismatch") onConflict();
-    } finally {
-      setBusy(false);
     }
   }
 
   return (
     <form onSubmit={submit} className="flex max-w-xl flex-col gap-4" noValidate>
-      <FormErrors errors={fields} labels={LABELS} />
-      {error ? (
-        <Alert variant="error" reference={error.reference}>
-          {error.message}
-        </Alert>
-      ) : null}
+      <FormErrors errors={fields} labels={LABELS} reference={reference} />
+      <ProblemAlert problem={problem} />
       {FIELDS.map((f) => (
         <TextField
           key={f.key}

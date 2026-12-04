@@ -1,8 +1,9 @@
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, useState } from "react";
 import { navigate } from "../../router/index.ts";
 import { Alert, Button, FormErrors, PasswordField, useToast } from "../../ui/index.ts";
-import { ApiError, describeError } from "../api/client.ts";
+import { ProblemAlert, useSubmit } from "../modules/common.tsx";
 import { useMe, useSession } from "../session.tsx";
+import { useLogout } from "./useLogout.ts";
 
 /**
  * Troca de senha (T068): obrigatória no primeiro acesso ou após senha temporária, e voluntária
@@ -12,20 +13,14 @@ import { useMe, useSession } from "../session.tsx";
 const LABELS = { currentPassword: "Senha atual", newPassword: "Nova senha", confirm: "Confirmação" };
 
 export function ChangePasswordPage({ mandatory }: { mandatory: boolean }) {
-  const { api, refresh, logout } = useSession();
+  const { api, refresh } = useSession();
+  const { logout, busy: leaving } = useLogout();
   const me = useMe();
   const toast = useToast();
   const [currentPassword, setCurrent] = useState("");
   const [newPassword, setNew] = useState("");
   const [confirm, setConfirm] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [fields, setFields] = useState<Record<string, string> | undefined>();
-  const [error, setError] = useState<{ message: string; reference?: string | undefined } | null>(null);
-  const titleRef = useRef<HTMLHeadingElement>(null);
-
-  useEffect(() => {
-    titleRef.current?.focus();
-  }, []);
+  const { fields, reference, setFields, problem, setProblem, busy, run } = useSubmit();
 
   const min = me.passwordPolicy.minLength;
   const length = [...newPassword].length;
@@ -34,7 +29,7 @@ export function ChangePasswordPage({ mandatory }: { mandatory: boolean }) {
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    setError(null);
+    setProblem(null);
     const local: Record<string, string> = {};
     if (!currentPassword) local.currentPassword = "Informe a senha atual.";
     if (!longEnough) local.newPassword = `A senha deve ter no mínimo ${min} caracteres.`;
@@ -43,39 +38,31 @@ export function ChangePasswordPage({ mandatory }: { mandatory: boolean }) {
       setFields(local);
       return;
     }
-    setFields(undefined);
-    setBusy(true);
-    try {
+    // a sessão recarregada tira a troca obrigatória; falha ao recarregar também aparece como erro
+    const done = await run(async () => {
       await api.post("/auth/password", { currentPassword, newPassword }, null);
       await refresh();
-      toast({
-        title: "Senha alterada",
-        description: "As outras sessões abertas foram encerradas.",
-        variant: "success",
-      });
-      navigate("/admin", { replace: true });
-    } catch (err) {
-      if (err instanceof ApiError && err.fields) setFields(err.fields);
-      else setError(describeError(err));
-    } finally {
-      setBusy(false);
-    }
+      return true;
+    });
+    if (!done) return;
+    toast({
+      title: "Senha alterada",
+      description: "As outras sessões abertas foram encerradas.",
+      variant: "success",
+    });
+    navigate("/admin", { replace: true });
   }
 
   return (
     <section className="mx-auto flex max-w-md flex-col gap-4">
-      <h1 ref={titleRef} tabIndex={-1} className="text-2xl font-semibold text-slate-900">
+      <h1 tabIndex={-1} className="text-2xl font-semibold text-ink-900">
         {mandatory ? "Defina uma nova senha" : "Trocar senha"}
       </h1>
       {mandatory ? (
         <Alert variant="warning">Antes de continuar, troque a senha recebida por uma só sua.</Alert>
       ) : null}
-      <FormErrors errors={fields} labels={LABELS} />
-      {error ? (
-        <Alert variant="error" reference={error.reference}>
-          {error.message}
-        </Alert>
-      ) : null}
+      <FormErrors errors={fields} labels={LABELS} reference={reference} />
+      <ProblemAlert problem={problem} />
       <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
         <PasswordField
           id="currentPassword"
@@ -96,7 +83,7 @@ export function ChangePasswordPage({ mandatory }: { mandatory: boolean }) {
           hint={`No mínimo ${min} caracteres. Senhas muito comuns são recusadas. Uma frase longa é uma boa escolha.`}
           onChange={(e) => setNew(e.target.value)}
         />
-        <p className={longEnough ? "text-sm text-green-800" : "text-sm text-slate-700"} aria-live="polite">
+        <p className={longEnough ? "text-sm text-green-800" : "text-sm text-ink-700"} aria-live="polite">
           {longEnough ? "Tamanho mínimo atingido." : `${length} de ${min} caracteres.`}
         </p>
         <PasswordField
@@ -113,7 +100,7 @@ export function ChangePasswordPage({ mandatory }: { mandatory: boolean }) {
             Salvar nova senha
           </Button>
           {mandatory ? (
-            <Button variant="ghost" onClick={() => logout()}>
+            <Button variant="ghost" loading={leaving} onClick={() => logout()}>
               Sair
             </Button>
           ) : (

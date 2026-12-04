@@ -1,7 +1,9 @@
-# Modelo Intranet
+<img src="design/marca/01-logo/horizontal/nexhub-logo-horizontal.svg" alt="Nexhub" height="56">
 
-[![CI](https://github.com/Ep3rii/modelo-intranet/actions/workflows/ci.yml/badge.svg)](https://github.com/Ep3rii/modelo-intranet/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/release-0.1.0--alpha.1-orange)](https://github.com/Ep3rii/modelo-intranet/releases)
+# Nexhub
+
+[![CI](https://github.com/Ep3rii/nexhub/actions/workflows/ci.yml/badge.svg)](https://github.com/Ep3rii/nexhub/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/badge/release-0.1.0--alpha.3-orange)](https://github.com/Ep3rii/nexhub/releases)
 
 Intranet auto-hospedada com painel administrativo e construtor visual de páginas. Substitui o site
 WordPress legado.
@@ -10,21 +12,23 @@ WordPress legado.
 - Não tem dependências nativas.
 - O mesmo pacote serve para Windows e Linux; Docker é opcional.
 
-> **Estado: alfa.** A versão `0.1.0-alpha.1` serve para testar em ambiente controlado, não para
-> produção. O backup pelo painel (US4) ainda não está pronto, e o caminho de atualização entre
-> versões vem junto com ele.
+> **Estado: alfa.** A versão `0.1.0-alpha.3` serve para testar em ambiente controlado, não para
+> produção.
 
 ## O que já faz
 
 | Área                           | Pronto                                                                                                                                                      |
 | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Instalação (US1)               | Assistente `setup.mjs` e modo não interativo; serviço do Windows (WinSW, LocalService) ou systemd; HTTPS nativo (PFX/PEM); `doctor`; imagem Docker opcional |
-| Acesso ao painel (US2)         | Login com bloqueio por conta e IP; troca de senha obrigatória e voluntária; faixas de IP para o painel; parâmetros de segurança; recuperação local          |
+| Acesso ao painel (US2)         | Login com bloqueio por conta; troca de senha obrigatória e voluntária; faixas de IP para o painel; parâmetros de segurança; recuperação local               |
 | Usuários, perfis e áreas (US3) | Contas com senha temporária; perfis com matriz recurso × ação (Nenhum/Próprios/Todos) e restrição por área; delegação limitada ao que quem edita já tem     |
-| Painel                         | Interface em pt-BR, acessível (WCAG 2.1 AA) e com menu conforme as permissões de cada pessoa                                                                |
+| Backup (US4)                   | Backup cifrado automático e manual, download, envio, restauração com backup de segurança e recuperação após queda; alerta de backup atrasado                |
+| Auditoria (US5)                | Consulta somente leitura com filtros, detalhes e exportação em CSV; retenção de 365 dias; delegável pela matriz                                             |
+| Site público (US6)             | Página inicial com o nome do site (editável no painel); instalável como app (PWA) e disponível sem rede                                                     |
+| Painel                         | Interface em pt-BR, acessível (WCAG 2.2 AA e teclado) e com menu conforme as permissões de cada pessoa                                                      |
 
-Próximas etapas da especificação 001: backup e restauração pelo painel (US4), auditoria no painel
-(US5), site público mínimo com PWA (US6). Veja o [roteiro](#roteiro).
+Próxima etapa: validação completa da especificação 001 em servidores Windows e Linux. Veja o
+[roteiro](#roteiro).
 
 ## Requisitos
 
@@ -34,11 +38,11 @@ Próximas etapas da especificação 001: backup e restauração pelo painel (US4
 
 ## Instalar
 
-1. Baixe `modelo-intranet-<versão>.zip` nas [releases](https://github.com/Ep3rii/modelo-intranet/releases).
+1. Baixe `nexhub-<versão>.zip` nas [releases](https://github.com/Ep3rii/nexhub/releases).
    Confira o arquivo com o `.sha256` publicado junto.
 2. Extraia fora de pastas de perfil:
-   - Windows: `C:\ModeloIntranet` (a conta do serviço não lê `C:\Users\...`);
-   - Linux: `/opt/modelo-intranet`.
+   - Windows: `C:\Nexhub` (a conta do serviço não lê `C:\Users\...`);
+   - Linux: `/opt/nexhub`.
 3. Na pasta extraída, como **Administrador** (Windows) ou **root** (Linux):
 
    ```sh
@@ -59,7 +63,7 @@ Depois, ele registra o serviço com início automático e reinício em caso de f
 | Comando                                                          | Para quê                                                                     |
 | ---------------------------------------------------------------- | ---------------------------------------------------------------------------- |
 | `node setup.mjs`                                                 | Instala ou, se já instalado, só atualiza o banco e o serviço (idempotente)   |
-| `node setup.mjs install --update-tls --tls-pfx=...`              | Troca o certificado                                                          |
+| `node setup.mjs install --update-tls --tls-pfx=...`              | Troca o certificado ou passa uma instalação HTTP para HTTPS                  |
 | `node setup.mjs service install\|uninstall\|start\|stop\|status` | Controla o serviço (`uninstall` preserva os dados)                           |
 | `node setup.mjs doctor`                                          | Diagnóstico de Node, porta, certificado, permissões, disco e serviço         |
 | `node setup.mjs reset-ip-ranges`                                 | Recuperação: volta as faixas de acesso ao painel às redes privadas           |
@@ -81,6 +85,59 @@ Mais detalhes:
 4. Em **Perfis e permissões**, crie os perfis e marque na matriz o que cada um pode fazer.
 5. Em **Usuários**, cadastre as pessoas. Cada uma troca a senha no primeiro acesso.
 
+## Operar
+
+### Onde ficam as coisas
+
+| Caminho (na pasta da instalação) | Conteúdo                                                                           |
+| -------------------------------- | ---------------------------------------------------------------------------------- |
+| `.env`                           | Configuração e segredos da instalação (porta, transporte, chaves). Não compartilhe |
+| `data/db/`                       | Banco de dados (SQLite)                                                            |
+| `data/uploads/`                  | Arquivos enviados                                                                  |
+| `data/backups/`                  | Backups (`.nxbk`, cifrados)                                                        |
+| `data/logs/`                     | Logs do servidor (JSON, um arquivo por dia)                                        |
+| `LICENSES/`                      | Avisos e licenças de componentes de terceiros                                      |
+
+`data/` e `.env` ficam restritos à conta do serviço. O `doctor` confere as permissões.
+
+### Backup e restauração
+
+Tudo pelo painel, em **Backups** (só administradores):
+
+- **Automático:** todo dia no horário configurado (padrão 02:00), guardado por 14 dias (ajustável).
+  O painel avisa se o último automático falhou ou se não há backup há mais de 2 dias.
+- **Manual:** "Gerar backup agora". O site continua no ar durante o backup.
+- **Guarde uma cópia fora do servidor:** "Baixar" salva o arquivo `.nxbk`. Ele é cifrado e só abre
+  com a senha de backup.
+- **Restaurar:** escolha o backup, digite `RESTAURAR` e a senha de backup. Antes, o sistema gera um
+  backup de segurança do estado atual. O site fica alguns instantes em manutenção e todos precisam
+  entrar de novo. Uma restauração interrompida (queda de energia) é concluída ou desfeita sozinha
+  na próxima inicialização.
+- **Backup de outro servidor:** "Enviar arquivo" e restaurar. Ele aparece como **não verificado**
+  e pede uma confirmação a mais; use só arquivos de origem conhecida.
+- **Senha de backup:** pode ser trocada no painel (exige a atual). **Sem ela, nenhum backup pode
+  ser restaurado**, nem por quem administra o servidor.
+
+### Atualizar para uma versão nova
+
+O procedimento de atualização entre versões ainda está sendo definido (versões alfa). Até lá:
+gere um backup manual, **baixe** o arquivo e guarde-o fora do servidor antes de qualquer troca de
+versão.
+
+### Solução de problemas
+
+| Sintoma                                            | O que fazer                                                                                    |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| O serviço não sobe                                 | `node setup.mjs doctor` (Node, porta, certificado, permissões, disco); veja `data/logs/`       |
+| "Não foi possível acessar o painel" (faixas de IP) | No servidor: `node setup.mjs reset-ip-ranges` (volta às redes privadas)                        |
+| Ninguém consegue entrar como administrador         | No servidor: `node setup.mjs reset-admin-password --user=<usuário>` (senha temporária)         |
+| Conta bloqueada por tentativas erradas             | Espere o tempo do bloqueio (Configurações → Segurança) ou redefina a senha da pessoa           |
+| Aviso de "conexão sem criptografia" no painel      | Ative HTTPS: `node setup.mjs install --update-tls --tls-pfx=...` ou coloque um proxy com HTTPS |
+| Alerta de backup atrasado ou falho                 | Gere um backup manual; confira o espaço em disco (`doctor`) e o log do horário do backup       |
+| Erro com "código de referência" na tela            | Procure o código em `data/logs/` (campo `ref`) para ver o detalhe técnico                      |
+
+Os comandos de recuperação só rodam no próprio servidor e ficam registrados na auditoria.
+
 ## Desenvolver
 
 ```sh
@@ -89,8 +146,8 @@ npx playwright install chromium   # só na primeira vez, para os testes no naveg
 npm run dev       # servidor (8020) + Vite (5173); na 1ª vez imprime a senha do admin de dev
 npm run check     # tipos + Biome + testes (Vitest)
 npm run build && npm run test:e2e   # painel no navegador contra o build instalado (Playwright)
-npm run test:a11y                   # axe (WCAG 2.1 A/AA) e teclado nas telas do painel
-npm run package   # release/modelo-intranet-<versão>.zip
+npm run test:a11y                   # axe (WCAG 2.2 AA) e teclado no painel e no site público
+npm run package   # release/nexhub-<versão>.zip
 ```
 
 | Pasta             | Conteúdo                                                                                     |
@@ -100,16 +157,37 @@ npm run package   # release/modelo-intranet-<versão>.zip
 | `packages/shared` | Esquemas Zod e tipos compartilhados entre servidor e navegador                               |
 | `scripts`         | `setup.mjs` (instalação, serviço, doctor, recuperação), empacotamento e verificações         |
 | `deploy`          | Arquivos de serviço do Windows e do Linux e a imagem Docker                                  |
+| `design/marca`    | Pacote de marca (logos, ícones, telas, guia) — fonte oficial da identidade visual            |
 | `specs`           | Especificações no fluxo [spec-kit](https://github.com/github/spec-kit): spec, plano, tarefas |
+
+Arquitetura, contrato de módulo e como criar um módulo: [docs/arquitetura.md](docs/arquitetura.md).
 
 O trabalho segue o spec-kit: cada etapa tem especificação, plano e tarefas em `specs/`, e a
 constituição do projeto fica em `.specify/memory/constitution.md`.
 
-O CI roda nos pushes e PRs:
+### Identidade visual
 
-- `check` no Ubuntu e no Windows;
-- os testes E2E e de acessibilidade;
-- o pacote e a instalação dele, inclusive como serviço do Windows e em Docker.
+O pacote de marca fica em [design/marca](design/marca/LEIAME.md) (cores, tipografia e usos no
+guia). No código:
+
+- cores em `apps/web/src/styles/index.css`: escala `brand-*` (Índigo → Navy) e `ink-*` (neutros);
+- fonte Inter, servida pelo próprio servidor (`@fontsource-variable/inter`);
+- logos em `apps/web/src/ui/Brand.tsx`;
+- ícones do navegador e do PWA gerados a partir do pacote com `node scripts/brand-icons.mjs`
+  (usa o Chromium do Playwright; os arquivos gerados ficam no repositório).
+
+### CI
+
+O CI roda em cada PR e em cada push na `main` (um commit novo cancela a execução anterior da
+mesma branch):
+
+- `check` no Ubuntu e no Windows, em paralelo;
+- depois do `check` do Ubuntu: testes E2E e de acessibilidade, o pacote e a instalação dele,
+  inclusive como serviço do Windows e em Docker.
+
+Os seis checks são obrigatórios para o merge na `main`; a branch não precisa estar atualizada
+com a `main`. Com o auto-merge ligado no PR, o GitHub mescla sozinho quando tudo passa, e a
+branch é apagada depois do merge.
 
 Para contribuir, siga o modelo de PR do repositório.
 
@@ -131,7 +209,7 @@ Versões com sufixo (`-alpha`, `-beta`, `-rc`) saem como pré-release.
 
 | Spec | Conteúdo                                                                                    | Situação        |
 | ---- | ------------------------------------------------------------------------------------------- | --------------- |
-| 001  | Fundação: instalação, serviço, login, usuários e perfis, backup, auditoria, site mínimo/PWA | US1–US3 prontas |
+| 001  | Fundação: instalação, serviço, login, usuários e perfis, backup, auditoria, site mínimo/PWA | US1–US6 prontas |
 | 002  | Construtor visual (Puck) e site público com várias páginas, menu e cabeçalho/rodapé         | Planejada       |
 | 003  | Notícias (grade e destaque)                                                                 | Planejada       |
 | 004  | Aniversariantes e datas comemorativas                                                       | Planejada       |
@@ -143,4 +221,5 @@ Para reportar uma vulnerabilidade, veja o [SECURITY.md](SECURITY.md). O históri
 está no [CHANGELOG.md](CHANGELOG.md).
 
 Software proprietário, todos os direitos reservados; o uso depende de autorização dos mantenedores.
-As licenças dos componentes de terceiros vão no pacote, em `dist/THIRD-PARTY-LICENSES.txt`.
+Os avisos e licenças dos componentes de terceiros vão no pacote, na pasta `LICENSES/` (índice em
+`LICENSES/LEIA-ME.txt`), e na imagem Docker, em `dist/LICENSES/`.

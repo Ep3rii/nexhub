@@ -1,5 +1,5 @@
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
-import { Alert, Button, PasswordField, TextField } from "../../ui/index.ts";
+import { Alert, BrandLogo, Button, PasswordField, TextField } from "../../ui/index.ts";
 import { ApiError, describeError } from "../api/client.ts";
 import { useSession } from "../session.tsx";
 
@@ -14,7 +14,14 @@ function formatWait(seconds: number): string {
   return m > 0 ? `${m} min ${String(s).padStart(2, "0")} s` : `${s} s`;
 }
 
-export function LoginPage({ expired }: { expired: boolean }) {
+export function LoginPage({
+  expired,
+  problem,
+}: {
+  expired: boolean;
+  /** Falha da carga inicial (rede, manutenção, IP fora das faixas permitidas). */
+  problem?: { message: string; reference?: string | undefined } | undefined;
+}) {
   const { login } = useSession();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -74,17 +81,23 @@ export function LoginPage({ expired }: { expired: boolean }) {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-100 p-4">
+    <main className="flex min-h-screen items-center justify-center bg-linear-135 from-brand-950 via-brand-900 to-brand-800 p-4">
       <form
         onSubmit={submit}
         aria-labelledby={titleId}
         className="flex w-full max-w-sm flex-col gap-4 rounded-lg bg-white p-8 shadow"
         noValidate
       >
-        <h1 id={titleId} className="text-xl font-semibold text-slate-900">
+        <BrandLogo className="h-10 self-start" />
+        <h1 id={titleId} className="text-xl font-semibold text-brand-900">
           Entrar no painel
         </h1>
         {expired && !error ? <Alert variant="info">Sua sessão terminou. Entre novamente.</Alert> : null}
+        {problem && !error ? (
+          <Alert variant="error" reference={problem.reference}>
+            {problem.message}
+          </Alert>
+        ) : null}
         {error ? (
           <div ref={errorRef} tabIndex={-1}>
             <Alert variant="error" reference={error.reference}>
@@ -119,7 +132,7 @@ export function LoginPage({ expired }: { expired: boolean }) {
         <Button type="submit" loading={busy} disabled={lockedUntil !== null || !username || !password}>
           Entrar
         </Button>
-        <p className="text-sm text-slate-700">
+        <p className="text-sm text-ink-700">
           Esqueceu a senha? Peça a um administrador uma senha temporária.
         </p>
       </form>

@@ -1,11 +1,10 @@
-import { type RoleSummary, roleDetailSchema, roleListSchema } from "@mi/shared";
+import { type RoleSummary, roleDetailSchema, roleListSchema } from "@nexhub/shared";
 import { Plus } from "lucide-react";
 import { type FormEvent, useCallback, useState } from "react";
 import { navigate } from "../../../router/index.ts";
 import { Button, type Column, Dialog, FormErrors, Table, TextField } from "../../../ui/index.ts";
-import { ApiError, describeError } from "../../api/client.ts";
 import { useSession } from "../../session.tsx";
-import { linkClass, PageHeader, type Problem, ProblemAlert, useLoad } from "../common.tsx";
+import { linkClass, PageHeader, ProblemAlert, useLoad, useSubmit } from "../common.tsx";
 
 /** Lista de perfis com a quantidade de usuários e criação de perfil novo (T080). */
 
@@ -47,6 +46,7 @@ export default function RolesPage() {
         rows={roles.data?.items ?? []}
         rowKey={(r) => r.id}
         busy={roles.busy}
+        failed={Boolean(roles.problem)}
         emptyMessage="Nenhum perfil."
       />
       {creating ? <NewRoleDialog onClose={() => setCreating(false)} /> : null}
@@ -58,9 +58,7 @@ function NewRoleDialog({ onClose }: { onClose: () => void }) {
   const { api } = useSession();
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
-  const [fields, setFields] = useState<Record<string, string> | undefined>();
-  const [problem, setProblem] = useState<Problem | null>(null);
-  const [busy, setBusy] = useState(false);
+  const { fields, reference, setFields, problem, busy, run } = useSubmit();
 
   async function submit(e?: FormEvent) {
     e?.preventDefault();
@@ -68,19 +66,10 @@ function NewRoleDialog({ onClose }: { onClose: () => void }) {
       setFields({ name: "Informe o nome." });
       return;
     }
-    setBusy(true);
-    try {
-      const role = await api.post(
-        "/roles",
-        { name: name.trim(), description: description.trim() },
-        roleDetailSchema,
-      );
-      navigate(`/admin/perfis/${role.id}`);
-    } catch (err) {
-      if (err instanceof ApiError && err.fields) setFields(err.fields);
-      else setProblem(describeError(err));
-      setBusy(false);
-    }
+    const role = await run(() =>
+      api.post("/roles", { name: name.trim(), description: description.trim() }, roleDetailSchema),
+    );
+    if (role) navigate(`/admin/perfis/${role.id}`);
   }
 
   return (
@@ -101,7 +90,12 @@ function NewRoleDialog({ onClose }: { onClose: () => void }) {
       }
     >
       <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-        <FormErrors errors={fields} labels={{ name: "Nome", description: "Descrição" }} />
+        <FormErrors
+          errors={fields}
+          labels={{ name: "Nome", description: "Descrição" }}
+          fieldIds={{ name: "role-name", description: "role-description" }}
+          reference={reference}
+        />
         <ProblemAlert problem={problem} />
         <TextField
           id="role-name"

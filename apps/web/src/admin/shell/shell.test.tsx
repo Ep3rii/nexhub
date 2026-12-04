@@ -1,5 +1,7 @@
 import { act } from "react";
-import { describe, expect, it } from "vitest";
+import { createRoot } from "react-dom/client";
+import { describe, expect, it, vi } from "vitest";
+import { ErrorBoundary } from "../../ui/ErrorBoundary.tsx";
 import {
   err,
   fakeFetch,
@@ -42,7 +44,15 @@ describe("casca do painel", () => {
 
     expect(text(el)).toContain("Olá, Ana Admin");
     expect(text(el)).toContain("(Administrador)");
-    expect(menuLabels(el)).toEqual(["Início", "Usuários", "Perfis e permissões", "Áreas", "Configurações"]);
+    expect(menuLabels(el)).toEqual([
+      "Início",
+      "Usuários",
+      "Perfis e permissões",
+      "Áreas",
+      "Backups",
+      "Auditoria",
+      "Configurações",
+    ]);
     expect(el.querySelector('[aria-current="page"]')?.textContent).toBe("Início");
     const login = fetch.mock.calls.find(
       ([u, i]) => String(u).endsWith("/auth/login") && i?.method === "POST",
@@ -76,6 +86,44 @@ describe("casca do painel", () => {
     expect(el.querySelectorAll('input[type="password"]').length).toBeGreaterThanOrEqual(2);
     expect(text(el)).not.toContain("Olá,");
     expect(el.querySelector('a[href="#/admin/senha"]')).toBeNull();
+  });
+
+  it("troca obrigatória: recusa do servidor mostra o campo e o código; depois de salvar, a sessão recarrega e libera o painel (revisão T114)", async () => {
+    const sent: unknown[] = [];
+    fakeFetch({
+      "GET /auth/me": [() => json(200, me({ mustChangePassword: true })), () => json(200, me())],
+      "POST /auth/password": [
+        (init) => {
+          sent.push(JSON.parse(String(init?.body)));
+          return json(
+            400,
+            err("validation", { ref: "ref-senha", fields: { newPassword: "Senha muito comum." } }),
+          );
+        },
+        (init) => {
+          sent.push(JSON.parse(String(init?.body)));
+          return new Response(null, { status: 204 });
+        },
+      ],
+    });
+    const el = await render("/admin");
+    await until(() => el.querySelector("#currentPassword") !== null);
+    type(el.querySelector("#currentPassword") as HTMLInputElement, "temporaria-123");
+    type(el.querySelector("#newPassword") as HTMLInputElement, "senha-comum-123");
+    type(el.querySelector("#confirm") as HTMLInputElement, "senha-comum-123");
+    act(() => (el.querySelector("form") as HTMLFormElement).requestSubmit());
+    await until(() => text(el).includes("Nova senha: Senha muito comum."));
+    expect(text(el)).toContain("ref-senha");
+    expect(document.activeElement?.getAttribute("role")).toBe("alert");
+
+    type(el.querySelector("#newPassword") as HTMLInputElement, "uma frase longa e minha");
+    type(el.querySelector("#confirm") as HTMLInputElement, "uma frase longa e minha");
+    act(() => (el.querySelector("form") as HTMLFormElement).requestSubmit());
+    await until(() => el.querySelector('nav[aria-label="Menu do painel"]') !== null);
+    expect(sent).toEqual([
+      { currentPassword: "temporaria-123", newPassword: "senha-comum-123" },
+      { currentPassword: "temporaria-123", newPassword: "uma frase longa e minha" },
+    ]);
   });
 
   it("quem não é administrador não vê Configurações nem abre a tela pelo endereço", async () => {
@@ -123,6 +171,23 @@ describe("casca do painel", () => {
     const el = await render("/admin/configuracoes");
     await until(() => text(el).includes("Entrar no painel"));
     expect(text(el)).toContain("Entrar no painel");
+    expect(text(el)).toContain("Sua sessão terminou. Entre novamente.");
+  });
+});
+
+describe("sessão encerrada com várias requisições em andamento", () => {
+  it("um 401 que chega depois de outro não apaga o aviso de sessão terminada", async () => {
+    fakeFetch({
+      "GET /auth/me": () => json(200, me()),
+      "GET /users": () => json(401, err("unauthenticated")),
+      // chega depois: o painel já está no login
+      "GET /users/role-options": (() =>
+        new Promise<Response>((r) => setTimeout(() => r(json(401, err("unauthenticated"))), 80))) as never,
+    });
+    const el = await render("/admin/usuarios");
+    await until(() => text(el).includes("Entrar no painel"));
+    await new Promise((r) => setTimeout(r, 150));
+    await until(() => false);
     expect(text(el)).toContain("Sua sessão terminou. Entre novamente.");
   });
 });
@@ -206,5 +271,157 @@ describe("configurações", () => {
       ranges: [{ cidr: "192.168.0.0/16", description: "Rede interna" }],
       version: 1,
     });
+  });
+
+  it("aba Site: valida o nome vazio e salva com a versão", async () => {
+    let sent: unknown;
+    fakeFetch({
+      "GET /auth/me": () => json(200, me()),
+      "GET /settings": () => json(200, settings),
+      "PATCH /settings/site": (init) => {
+        sent = JSON.parse(String(init?.body));
+        return json(200, { site: { name: "Portal RH" }, version: 2 });
+      },
+    });
+    const el = await render("/admin/configuracoes");
+    await until(() => !!el.querySelector('[role="tab"]'));
+    const tab = [...el.querySelectorAll('[role="tab"]')].find((t) => t.textContent === "Site");
+    act(() => {
+      tab?.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
+    });
+    await until(() => !!byId(el, "site-name"));
+    expect(byId(el, "site-name").value).toBe("Intranet");
+
+    type(byId(el, "site-name"), "   ");
+    act(() => (byId(el, "site-name").form as HTMLFormElement).requestSubmit());
+    await until(() => text(el).includes("Informe o nome do site."));
+    expect(sent).toBeUndefined();
+
+    type(byId(el, "site-name"), "  Portal RH ");
+    act(() => (byId(el, "site-name").form as HTMLFormElement).requestSubmit());
+    await until(() => sent !== undefined);
+    expect(sent).toEqual({ name: "Portal RH", version: 1 });
+    await until(() => text(document.body).includes("Nome do site salvo"));
+  });
+
+  it("conflito de versão: a aba remonta com os valores atuais e avisa; o resumo leva ao campo (revisão T118 c, d, h)", async () => {
+    fakeFetch({
+      "GET /auth/me": () => json(200, me()),
+      "GET /settings": [
+        () => json(200, settings),
+        () =>
+          json(200, {
+            ...settings,
+            site: { name: "Portal Novo" },
+            versions: { ...settings.versions, site: 2 },
+          }),
+      ],
+      "PATCH /settings/site": [
+        () =>
+          json(400, err("validation", { fields: { name: "Nome inválido no servidor." }, ref: "ref-site" })),
+        () => json(409, err("conflict", { reason: "version_mismatch" })),
+      ],
+    });
+    const el = await render("/admin/configuracoes");
+    await until(() => !!el.querySelector('[role="tab"]'));
+    const tab = [...el.querySelectorAll('[role="tab"]')].find((t) => t.textContent === "Site");
+    act(() => {
+      tab?.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
+    });
+    await until(() => !!byId(el, "site-name"));
+
+    type(byId(el, "site-name"), "Meu nome");
+    act(() => (byId(el, "site-name").form as HTMLFormElement).requestSubmit());
+    await until(() => text(el).includes("Nome inválido no servidor."));
+    expect(text(el)).toContain("Código de referência: ref-site");
+    const link = el.querySelector<HTMLAnchorElement>('[role="alert"] a');
+    act(() => link?.click());
+    expect(document.activeElement?.id).toBe("site-name");
+
+    act(() => (byId(el, "site-name").form as HTMLFormElement).requestSubmit());
+    await until(() => byId(el, "site-name")?.value === "Portal Novo");
+    expect(text(el)).toContain("Outra pessoa alterou estas configurações");
+  });
+});
+
+describe("revisão T118: casca", () => {
+  it("falha na carga inicial (rede) aparece na tela de login", async () => {
+    fakeFetch({ "GET /auth/me": () => Promise.reject(new TypeError("Failed to fetch")) as never });
+    const el = await render("/admin");
+    await until(() => text(el).includes("Entrar no painel"));
+    expect(text(el)).toContain("Não foi possível conectar ao servidor");
+  });
+
+  it("IP fora das faixas (403) na carga inicial aparece na tela de login com o código", async () => {
+    fakeFetch({
+      "GET /auth/me": () =>
+        json(403, err("forbidden", { message: "Seu endereço não pode acessar o painel.", ref: "ref-ip" })),
+    });
+    const el = await render("/admin");
+    await until(() => text(el).includes("Entrar no painel"));
+    expect(text(el)).toContain("Seu endereço não pode acessar o painel.");
+    expect(text(el)).toContain("ref-ip");
+  });
+
+  it("manutenção (503) mostra o aviso global, que some na próxima resposta de sucesso", async () => {
+    fakeFetch({
+      "GET /auth/me": () => json(200, me()),
+      "GET /users": () => json(503, err("maintenance", { message: "Em manutenção." })),
+      // chega depois do 503: a resposta de sucesso tira o aviso
+      "GET /users/role-options": (() =>
+        new Promise<Response>((r) => setTimeout(() => r(json(200, { items: [] })), 80))) as never,
+    });
+    const el = await render("/admin/usuarios");
+    await until(() => text(el).includes("O sistema está em manutenção"));
+    await new Promise((r) => setTimeout(r, 120));
+    await until(() => !text(el).includes("O sistema está em manutenção"));
+    expect(text(el)).not.toContain("O sistema está em manutenção");
+  });
+
+  it("sair sem rede avisa, mantém a sessão e permite tentar de novo", async () => {
+    fakeFetch({
+      "GET /auth/me": () => json(200, me()),
+      "POST /auth/logout": [
+        () => Promise.reject(new TypeError("Failed to fetch")) as never,
+        () => new Response(null, { status: 204 }),
+      ],
+    });
+    const el = await render("/admin");
+    const sair = () => [...el.querySelectorAll("button")].find((b) => b.textContent?.includes("Sair"));
+    act(() => sair()?.click());
+    await until(() => text(document.body).includes("Não foi possível sair"));
+    expect(text(el)).toContain("Olá, Ana Admin");
+    expect(sair()?.disabled).toBe(false);
+
+    act(() => sair()?.click());
+    await until(() => text(el).includes("Entrar no painel"));
+  });
+});
+
+function Quebra(): never {
+  throw new Error("chunk não carregou");
+}
+
+describe("revisão T118: error boundary", () => {
+  it("falha de um trecho mostra a mensagem e o botão Recarregar", async () => {
+    const reload = vi.fn();
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    act(() =>
+      root.render(
+        <ErrorBoundary onReload={reload}>
+          <Quebra />
+        </ErrorBoundary>,
+      ),
+    );
+    expect(host.textContent).toContain("Não foi possível abrir esta tela");
+    const btn = [...host.querySelectorAll("button")].find((b) => b.textContent === "Recarregar");
+    act(() => btn?.click());
+    expect(reload).toHaveBeenCalledOnce();
+    spy.mockRestore();
+    act(() => root.unmount());
+    host.remove();
   });
 });

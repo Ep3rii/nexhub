@@ -73,16 +73,15 @@ export function createSessionResolver(ctx: Ctx): SessionResolver {
   return {
     async resolve(token, now): Promise<SessionInfo | null> {
       if (!token || token.length > 200) return null;
-      const db = ctx.db.get();
       const id = sha256Hex(token);
-      const row = db
+      const row = ctx.db
         .prepare(
           "SELECT id_hash, user_id, csrf_token, last_seen_at, expires_at FROM auth_sessions WHERE id_hash = ?",
         )
         .get(id) as SessionRow | undefined;
       if (!row) return null;
       const drop = () => {
-        db.prepare("DELETE FROM auth_sessions WHERE id_hash = ?").run(id);
+        ctx.db.prepare("DELETE FROM auth_sessions WHERE id_hash = ?").run(id);
         return null;
       };
       const { idleMinutes } = params(ctx);
@@ -92,7 +91,9 @@ export function createSessionResolver(ctx: Ctx): SessionResolver {
       const user = ctx.service<AccessService>("access").getAuthUser(row.user_id);
       if (!user) return drop();
       if (nowMs - lastSeen >= TOUCH_INTERVAL_MS) {
-        db.prepare("UPDATE auth_sessions SET last_seen_at = ? WHERE id_hash = ?").run(now.toISOString(), id);
+        ctx.db
+          .prepare("UPDATE auth_sessions SET last_seen_at = ? WHERE id_hash = ?")
+          .run(now.toISOString(), id);
       }
       return { sessionId: id, user, csrfToken: row.csrf_token };
     },

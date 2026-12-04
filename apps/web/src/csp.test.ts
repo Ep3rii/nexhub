@@ -23,7 +23,7 @@ describe("nonce da CSP", () => {
   });
 
   it("ignora o marcador do build (servidor de desenvolvimento, sem CSP)", () => {
-    expect(initCspNonce(docWith("__MI_CSP_NONCE__"))).toBeUndefined();
+    expect(initCspNonce(docWith("__NEXHUB_CSP_NONCE__"))).toBeUndefined();
     expect(cspNonce()).toBeUndefined();
   });
 

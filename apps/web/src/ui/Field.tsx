@@ -28,7 +28,7 @@ export function Field({ label, id, hint, error, required, className, children }:
   const describedBy = [hintId, errorId].filter(Boolean).join(" ") || undefined;
   return (
     <div className={cn("flex flex-col gap-1", className)}>
-      <label htmlFor={inputId} className="text-sm font-medium text-slate-900">
+      <label htmlFor={inputId} className="text-sm font-medium text-ink-900">
         {label}
         {required && (
           <span className="text-red-700" aria-hidden="true">
@@ -38,7 +38,7 @@ export function Field({ label, id, hint, error, required, className, children }:
         )}
       </label>
       {hint && (
-        <p id={hintId} className="text-sm text-slate-700">
+        <p id={hintId} className="text-sm text-ink-700">
           {hint}
         </p>
       )}
@@ -54,7 +54,7 @@ export function Field({ label, id, hint, error, required, className, children }:
 
 export const controlClass = (invalid: boolean) =>
   cn(
-    "min-h-10 w-full rounded-md border bg-white px-3 py-2 text-slate-900",
-    "disabled:cursor-not-allowed disabled:bg-slate-100",
-    invalid ? "border-red-700" : "border-slate-500",
+    "min-h-10 w-full rounded-md border bg-white px-3 py-2 text-ink-900",
+    "disabled:cursor-not-allowed disabled:bg-ink-100",
+    invalid ? "border-red-700" : "border-ink-500",
   );

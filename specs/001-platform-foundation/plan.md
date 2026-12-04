@@ -6,7 +6,7 @@
 
 ## Summary
 
-Construir a base do **Modelo Intranet**: um único processo Node com SQLite embutido que serve
+Construir a base do **Nexhub**: um único processo Node com SQLite embutido que serve
 o site público (`#/`, página provisória) e o painel (`#/admin`, em um bundle separado), com
 login de contas locais, matriz de permissões (ação × alcance Nenhum/Próprios/Todos × áreas),
 restrição do painel por faixas de IP, auditoria somente de inserção e backup cifrado embutido.
@@ -20,11 +20,11 @@ e jobs por contrato ([contracts/module-contract.md](contracts/module-contract.md
 **Language/Version**: TypeScript (`strict`) sobre Node.js 26 LTS (`engines >= 26`)
 
 **Primary Dependencies**: Hono 4.x + @hono/node-server 2.x; Zod 4.x; node-tar 8.x; React 19;
-Vite; vite-plugin-pwa; Tailwind CSS 4; Radix UI (primitivas); lucide-react. Ferramentas de desenvolvimento:
+Vite; service worker próprio (sem vite-plugin-pwa, decisão da US6); Tailwind CSS 4; Radix UI (primitivas); lucide-react. Ferramentas de desenvolvimento:
 Biome 2, Vitest, Playwright + axe, esbuild
 
-**Storage**: SQLite via `node:sqlite` (WAL), arquivo em `MI_DATA_DIR/db/app.sqlite`; arquivos em
-`MI_DATA_DIR/{uploads,backups,logs,tmp}`
+**Storage**: SQLite via `node:sqlite` (WAL), arquivo em `NEXHUB_DATA_DIR/db/app.sqlite`; arquivos em
+`NEXHUB_DATA_DIR/{uploads,backups,logs,tmp}`
 
 **Testing**: Vitest (unidade: serviços e criptografia; integração: rotas via `app.request()`
 com SQLite temporário; teste de varredura de autorização em todas as rotas); Playwright + axe
@@ -52,7 +52,7 @@ de servidor e cerca de 10 telas de painel nesta fase
 | Princípio | Verificação | Status |
 |---|---|---|
 | I. Segurança por padrão | Autorização no servidor por rota com varredura automática; scrypt; sessão no servidor com cookie `__Host-` HttpOnly/SameSite=Strict; CSRF por token + Origin; bloqueio de login configurável; Zod em todas as entradas; SQL só parametrizado; CSP restritiva e demais cabeçalhos; endpoints públicos mínimos (`/health`, `/public/site`); segredos só no `.env`; backup cifrado; faixas de IP no painel | ✅ |
-| II. Instalação mínima e portável | Só Node; `node:sqlite`; nenhuma dependência nativa (verificada por script no CI: falha se algum pacote tiver `binding.gyp`, `.node` ou `prebuild`); `node setup.mjs` único; WinSW/systemd; HTTPS nativo e modo proxy; backup embutido; tudo em `MI_DATA_DIR` | ✅ |
+| II. Instalação mínima e portável | Só Node; `node:sqlite`; nenhuma dependência nativa (verificada por script no CI: falha se algum pacote tiver `binding.gyp`, `.node` ou `prebuild`); `node setup.mjs` único; WinSW/systemd; HTTPS nativo e modo proxy; backup embutido; tudo em `NEXHUB_DATA_DIR` | ✅ |
 | III. Arquitetura modular | Módulos verticais com contrato; núcleo sem imports de módulos (regra de lint `noRestrictedImports` + teste); tabelas com prefixo do módulo; contratos em `packages/shared`; migrações versionadas por módulo no boot | ✅ |
 | IV. Construção visual | Fora do escopo desta fase (fase 002); o painel já é carregado só em `#/admin` com bundle separado e teste | ✅ (N/A parcial) |
 | V. Qualidade verificável | TS strict; Vitest em serviços; teste de autorização por rota; Biome; `npm run check` como gate no CI; logs JSON com redação de dados sensíveis | ✅ |
@@ -90,8 +90,8 @@ package.json                 # npm workspaces, scripts: dev, check, build, packa
 setup.mjs                    # instalador/CLI (JS puro, sem build), contrato em contracts/cli.md
 biome.json  tsconfig.base.json  .nvmrc  .editorconfig
 deploy/
-├── windows/                 # WinSW-x64.exe, WinSW-arm64.exe, modelo-intranet.xml.tpl, LICENSE-WinSW
-├── linux/                   # modelo-intranet.service.tpl
+├── windows/                 # WinSW-x64.exe, WinSW-arm64.exe, nexhub.xml.tpl, LICENSE-WinSW
+├── linux/                   # nexhub.service.tpl
 └── docker/                  # Dockerfile, compose.yaml
 scripts/                     # package.mjs, check-native-deps.mjs, bench-backup.mjs
 └── setup/                   # cli, install, env-file, service, doctor, recovery (.mjs, JS puro)
@@ -122,7 +122,7 @@ apps/
 │   │       ├── access/      # users, roles, permissions, areas
 │   │       ├── auth/        # login, logout, me, password, sessions, attempts
 │   │       ├── audit/       # events, retention, export CSV
-│   │       └── backup/      # runner, format (.mibk), restore, schedule, uploads de backup
+│   │       └── backup/      # runner, format (.nxbk), restore, schedule, uploads de backup
 │   │       # cada módulo: index.ts, migrations/, repo.ts, service.ts, routes.ts, *.test.ts
 │   └── test/                # helpers (app de teste, fixtures, recurso test.documents),
 │                            #   authz-sweep.test.ts, e2e/ (Playwright), a11y/

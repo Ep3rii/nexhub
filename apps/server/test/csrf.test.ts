@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createTestApp } from "./helpers/app.ts";
 
-/** T058: token CSRF + verificação de `Origin` contra `MI_PUBLIC_ORIGIN` (contracts/api.md). */
+/** T058: token CSRF + verificação de `Origin` contra `NEXHUB_PUBLIC_ORIGIN` (contracts/api.md). */
 
 const WRITE = { resource: "test.documents", action: "create", scope: "all" } as const;
 const BODY = { title: "Doc" };
@@ -97,7 +97,7 @@ describe("CSRF", () => {
     const s = await t.userSession({ role: [{ resource: "test.documents", action: "view", scope: "all" }] });
     const plain = await t.request("GET", "/test/documents", {
       session: s,
-      headers: { cookie: `mi_session=${s.token}` },
+      headers: { cookie: `nexhub_session=${s.token}` },
     });
     expect(plain.status).toBe(401);
     expect((await t.request("GET", "/test/documents", { session: s })).status).toBe(200);

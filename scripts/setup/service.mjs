@@ -40,8 +40,9 @@ export function serviceLayout(root = installRoot()) {
   return {
     root,
     envFile,
-    dataDir: resolve(root, env.MI_DATA_DIR || "./data"),
-    port: Number(env.MI_PORT || 8020),
+    dataDir: resolve(root, env.NEXHUB_DATA_DIR || "./data"),
+    port: Number(env.NEXHUB_PORT || 8020),
+    redirectPort: env.NEXHUB_HTTP_REDIRECT_PORT ? Number(env.NEXHUB_HTTP_REDIRECT_PORT) : undefined,
     node: process.execPath,
     server: serverEntry(root),
   };
@@ -83,7 +84,7 @@ function windowsInstall(layout) {
     winsw(layout.root, "uninstall", { optional: true });
   }
   copyFileSync(source, winswExe(layout.root));
-  const template = readFileSync(join(layout.root, "deploy", "windows", "modelo-intranet.xml.tpl"), "utf8");
+  const template = readFileSync(join(layout.root, "deploy", "windows", "nexhub.xml.tpl"), "utf8");
   const xml = render(template, {
     NODE: xmlEscape(layout.node),
     SERVER: xmlEscape(layout.server),
@@ -124,11 +125,19 @@ export function ensureServiceAccount() {
 }
 
 function linuxInstall(layout) {
+  // a unidade do systemd separa argumentos por espaço: um caminho com espaço quebraria o
+  // ExecStart e o ReadWritePaths (revisão T114)
+  const withSpace = [layout.node, layout.root, layout.dataDir].find((p) => /\s/.test(p));
+  if (withSpace) {
+    throw new SetupError(
+      `O caminho "${withSpace}" tem espaço, o que o systemd não aceita aqui. Instale numa pasta sem espaços, por exemplo /opt/nexhub.`,
+    );
+  }
   if (!linuxUserExists()) {
     throw new SetupError(`O usuário "${SERVICE_USER}" não existe. Rode "node setup.mjs install" primeiro.`);
   }
   runOrFail("chown", ["-R", `${SERVICE_USER}:${SERVICE_USER}`, layout.dataDir], `chown de ${layout.dataDir}`);
-  const template = readFileSync(join(layout.root, "deploy", "linux", "modelo-intranet.service.tpl"), "utf8");
+  const template = readFileSync(join(layout.root, "deploy", "linux", "nexhub.service.tpl"), "utf8");
   const unit = render(template, {
     NODE: layout.node,
     SERVER: layout.server,
@@ -136,7 +145,7 @@ function linuxInstall(layout) {
     ROOT: layout.root,
     DATA_DIR: layout.dataDir,
     CAPABILITIES:
-      layout.port < 1024
+      layout.port < 1024 || (layout.redirectPort !== undefined && layout.redirectPort < 1024)
         ? "AmbientCapabilities=CAP_NET_BIND_SERVICE\nCapabilityBoundingSet=CAP_NET_BIND_SERVICE"
         : "CapabilityBoundingSet=",
   });
@@ -158,6 +167,16 @@ export function startService(root = installRoot()) {
   if (IS_WINDOWS) runOrFail(winswExe(root), ["start"], "Início do serviço");
   else runOrFail("systemctl", ["restart", SERVICE_NAME], "Início do serviço");
   out.ok("Serviço iniciado.");
+}
+
+/**
+ * Reinicia o serviço para recarregar o `.env` e o certificado (o servidor não recarrega TLS
+ * sozinho). No WinSW, `start` não reinicia um serviço que já está rodando; `restart` sim.
+ */
+export function restartService(root = installRoot()) {
+  if (IS_WINDOWS) runOrFail(winswExe(root), ["restart"], "Reinício do serviço");
+  else runOrFail("systemctl", ["restart", SERVICE_NAME], "Reinício do serviço");
+  out.ok("Serviço reiniciado.");
 }
 
 export function stopService(root = installRoot()) {

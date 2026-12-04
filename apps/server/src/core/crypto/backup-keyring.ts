@@ -19,7 +19,7 @@ import {
   backupKeyringSchema,
   type WrappedKey,
   wrappedKeySchema,
-} from "@mi/shared";
+} from "@nexhub/shared";
 import { AppError } from "../http/errors.ts";
 import { DEFAULT_SCRYPT, type ScryptParams, scryptDerive } from "./password.ts";
 import { passwordProblem } from "./password-policy.ts";
@@ -27,9 +27,9 @@ import { sha256 } from "./tokens.ts";
 
 // Contrato: specs/001-platform-foundation/contracts/backup-format.md (Chaves, Cifragem, Assinatura).
 
-const WRAP_AAD = Buffer.from("mibk/wrap/v1");
-const HKDF_INFO_PREFIX = Buffer.from("mibk/v1");
-const SIG_DOMAIN = Buffer.from("mibk-sig/v1");
+const WRAP_AAD = Buffer.from("nxbk/wrap/v1");
+const HKDF_INFO_PREFIX = Buffer.from("nxbk/v1");
+const SIG_DOMAIN = Buffer.from("nxbk-sig/v1");
 const ED25519_PKCS8_PREFIX = Buffer.from("302e020100300506032b657004220420", "hex");
 const ED25519_SPKI_PREFIX = Buffer.from("302a300506032b6570032100", "hex");
 
@@ -263,10 +263,10 @@ export interface SigningKey {
   publicRaw: Buffer;
 }
 
-/** Chave Ed25519 derivada de `MI_BACKUP_SIGNING_SEED` (32 bytes base64url). */
+/** Chave Ed25519 derivada de `NEXHUB_BACKUP_SIGNING_SEED` (32 bytes base64url). */
 export function signingKeyFromSeed(seedB64url: string): SigningKey {
   const seed = Buffer.from(seedB64url, "base64url");
-  if (seed.length !== 32) throw new Error("MI_BACKUP_SIGNING_SEED deve ter 32 bytes");
+  if (seed.length !== 32) throw new Error("NEXHUB_BACKUP_SIGNING_SEED deve ter 32 bytes");
   const privateKey = createPrivateKey({
     key: Buffer.concat([ED25519_PKCS8_PREFIX, seed]),
     format: "der",

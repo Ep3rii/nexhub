@@ -1,5 +1,5 @@
-import type { DatabaseSync } from "node:sqlite";
-import type { Action, Grant, ResourceDefinition, Scope, SeedKey } from "@mi/shared";
+import type { DatabaseSync, StatementSync } from "node:sqlite";
+import type { Action, Grant, ResourceDefinition, Scope, SeedKey } from "@nexhub/shared";
 import { transaction } from "../../core/db/connection.ts";
 
 // Repositórios de usuários e perfis (T032). Só consultas parametrizadas.
@@ -78,7 +78,14 @@ function likePattern(q: string): string {
   return `%${q.replace(/[!%_]/g, (m) => `!${m}`)}%`;
 }
 
-export function createRepo(db: () => DatabaseSync) {
+/**
+ * `cached`: consultas preparadas reaproveitadas (`DbHandle.prepare`) para as leituras de toda
+ * requisição (usuário, perfil, permissões); sem ele, prepara a cada chamada.
+ */
+export function createRepo(
+  db: () => DatabaseSync,
+  cached: (sql: string) => StatementSync = (sql) => db().prepare(sql),
+) {
   return {
     // ---------------------------------------------------------------- usuários (US3)
 
@@ -281,7 +288,7 @@ export function createRepo(db: () => DatabaseSync) {
     // ---------------------------------------------------------------- base (T032)
 
     userById(id: number): UserRow | undefined {
-      return db().prepare("SELECT * FROM access_users WHERE id = ?").get(id) as UserRow | undefined;
+      return cached("SELECT * FROM access_users WHERE id = ?").get(id) as UserRow | undefined;
     },
 
     userByUsername(username: string): UserRow | undefined {
@@ -326,9 +333,9 @@ export function createRepo(db: () => DatabaseSync) {
     },
 
     roleById(id: number): RoleRow | undefined {
-      return db()
-        .prepare("SELECT id, name, description, is_system, seed_key, version FROM access_roles WHERE id = ?")
-        .get(id) as RoleRow | undefined;
+      return cached(
+        "SELECT id, name, description, is_system, seed_key, version FROM access_roles WHERE id = ?",
+      ).get(id) as RoleRow | undefined;
     },
 
     /** Administradores ativos (perfil de sistema), base da invariante FR-027. */
@@ -352,16 +359,12 @@ export function createRepo(db: () => DatabaseSync) {
 
     /** Concessões efetivas de um perfil, com `all_areas` e a lista de áreas (FR-023a). */
     grantsForRole(roleId: number): Grant[] {
-      const perms = db()
-        .prepare(
-          "SELECT resource, action, scope, all_areas FROM access_role_permissions WHERE role_id = ? ORDER BY resource, action",
-        )
-        .all(roleId) as { resource: string; action: Action; scope: Scope; all_areas: 0 | 1 }[];
-      const areas = db()
-        .prepare(
-          "SELECT resource, action, area_id FROM access_role_permission_areas WHERE role_id = ? ORDER BY area_id",
-        )
-        .all(roleId) as { resource: string; action: Action; area_id: number }[];
+      const perms = cached(
+        "SELECT resource, action, scope, all_areas FROM access_role_permissions WHERE role_id = ? ORDER BY resource, action",
+      ).all(roleId) as { resource: string; action: Action; scope: Scope; all_areas: 0 | 1 }[];
+      const areas = cached(
+        "SELECT resource, action, area_id FROM access_role_permission_areas WHERE role_id = ? ORDER BY area_id",
+      ).all(roleId) as { resource: string; action: Action; area_id: number }[];
       return perms.map((p) => ({
         resource: p.resource,
         action: p.action,

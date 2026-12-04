@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ApiError, createApiClient, describeError } from "./client.ts";
+import { ApiError, createApiClient, describeError, fileNameFromDisposition } from "./client.ts";
 
 function json(status: number, body: unknown, headers: Record<string, string> = {}) {
   return new Response(body === undefined ? null : JSON.stringify(body), {
@@ -141,5 +141,16 @@ describe("cliente HTTP", () => {
       message: "Ocorreu um erro inesperado. Tente novamente.",
       reference: undefined,
     });
+  });
+});
+
+describe("nome do arquivo baixado (revisão T118 j)", () => {
+  it("lê filename* (UTF-8) antes do nome simples", () => {
+    expect(fileNameFromDisposition('attachment; filename="a.csv"')).toBe("a.csv");
+    expect(fileNameFromDisposition("attachment; filename=b.nxbk")).toBe("b.nxbk");
+    expect(
+      fileNameFromDisposition(`attachment; filename="x.csv"; filename*=UTF-8''auditoria%20%C3%A9.csv`),
+    ).toBe("auditoria é.csv");
+    expect(fileNameFromDisposition(null)).toBeUndefined();
   });
 });

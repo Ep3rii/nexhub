@@ -13,7 +13,7 @@ em produção com dados reais.
 ## Como reportar uma vulnerabilidade
 
 **Não abra issue pública.** Use o
-[aviso privado de segurança](https://github.com/Ep3rii/modelo-intranet/security/advisories/new)
+[aviso privado de segurança](https://github.com/Ep3rii/nexhub/security/advisories/new)
 do GitHub. Ele fica visível só para os mantenedores. Inclua:
 
 - a versão (está no nome do zip instalado) e o sistema (Windows ou Linux, Docker ou não);
@@ -26,7 +26,7 @@ versão, citada no [CHANGELOG](CHANGELOG.md), seção "Segurança".
 ## O que já está no projeto
 
 - Senhas com scrypt e política de tamanho mínimo e senhas comuns.
-- Bloqueio por conta e por IP.
+- Bloqueio por conta após tentativas erradas (não por IP, para que uma rede com NAT não bloqueie todos).
 - Painel restrito a faixas de IP.
 - Cookies `HttpOnly` e `SameSite=Strict`, token CSRF, CSP com nonce e cabeçalhos de segurança.
 - HTTPS nativo.

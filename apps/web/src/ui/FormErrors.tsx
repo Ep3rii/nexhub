@@ -8,6 +8,8 @@ export interface FormErrorsProps {
   /** id do controle de cada campo, para o link levar o foco até ele; padrão = a própria chave. */
   fieldIds?: Record<string, string>;
   title?: string;
+  /** Código de referência da resposta da API (FR-052), mostrado junto do resumo. */
+  reference?: string | undefined;
 }
 
 /**
@@ -19,6 +21,7 @@ export function FormErrors({
   labels = {},
   fieldIds = {},
   title = "Corrija os campos abaixo:",
+  reference,
 }: FormErrorsProps) {
   const ref = useRef<HTMLDivElement>(null);
   const entries = Object.entries(errors ?? {});
@@ -57,6 +60,11 @@ export function FormErrors({
           );
         })}
       </ul>
+      {reference ? (
+        <p className="mt-2 text-sm">
+          Código de referência: <code className="font-mono">{reference}</code>
+        </p>
+      ) : null}
     </div>
   );
 }

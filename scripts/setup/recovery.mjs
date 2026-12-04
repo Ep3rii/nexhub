@@ -4,9 +4,15 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { recover } from "./server-call.mjs";
-import { installRoot, SetupError } from "./util.mjs";
+import { installRoot, requirePrivilege, SetupError } from "./util.mjs";
 
 export function recoveryCommand(command, flags) {
+  // o banco e o .env pertencem à conta do serviço: sem privilégio, sai com código 2 e o
+  // comando exato a repetir (contracts/cli.md). `--skip-service` (contêiner ou testes) dispensa.
+  if (!flags["skip-service"]) {
+    const user = typeof flags.user === "string" ? ` --user=${flags.user.trim()}` : "";
+    requirePrivilege(`node setup.mjs ${command}${user}`);
+  }
   const root = installRoot();
   const envFile = join(root, ".env");
   if (!existsSync(envFile)) throw new SetupError(`${envFile} não encontrado. Rode "node setup.mjs install".`);

@@ -1,8 +1,9 @@
 name: CI
 
 on:
+  # branches de trabalho rodam pelo PR; push só na main (evita o CI em dobro por commit)
   push:
-    branches: [main, "0*"]
+    branches: [main]
   pull_request:
   # a release (release.yml) roda este mesmo CI antes de publicar
   workflow_call:
@@ -10,18 +11,18 @@ on:
 permissions:
   contents: read
 
+# um commit novo na mesma branch/PR cancela a execução anterior (na main, todas terminam)
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event_name }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
+  # Linux e Windows em jobs separados (mesmos nomes de check exigidos na main): os jobs
+  # seguintes esperam só o Linux, que termina em ~1,5 min, e correm junto com o Windows.
   check:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
-    steps:
+    name: check (ubuntu-latest)
+    runs-on: ubuntu-latest
+    steps: &check-steps
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
@@ -31,6 +32,11 @@ jobs:
       - run: npm run check:native
       - run: npm run check
       - run: npm run build
+
+  check-windows:
+    name: check (windows-latest)
+    runs-on: windows-latest
+    steps: *check-steps
 
   e2e:
     needs: check
@@ -42,7 +48,30 @@ jobs:
           node-version: 26
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      # Navegador do Playwright em cache (a instalação completa chegou a levar 18 min pela rede
+      # do runner). Escolhido no lugar do contêiner mcr.microsoft.com/playwright porque mantém o
+      # job igual aos demais (mesmo runner, Node 26 do setup-node, sem imagem a baixar) e a versão
+      # continua em sincronia sozinha: a chave do cache é a versão do @playwright/test no
+      # package-lock.json. Com o cache, só as dependências do sistema são instaladas.
+      - name: Versão do Playwright
+        id: playwright
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(node -p "require('./package-lock.json').packages['node_modules/@playwright/test'].version")"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Cache do navegador do Playwright
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.version }}-chromium
+      - name: Instala o Chromium e as dependências do sistema
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+      - name: Instala só as dependências do sistema (navegador veio do cache)
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
       - run: npm run build
       # painel contra o build instalado pelo setup.mjs (quickstart 6–8)
       - run: npm run test:e2e
@@ -74,10 +103,10 @@ jobs:
         run: |
           set -euo pipefail
           dir="$(mktemp -d)"
-          unzip -q release/modelo-intranet-*.zip -d "$dir"
-          cd "$dir"/modelo-intranet-*
-          MI_SETUP_ADMIN_PASSWORD="ci-$(openssl rand -hex 12)" \
-          MI_SETUP_BACKUP_PASSWORD="ci-$(openssl rand -hex 12)" \
+          unzip -q release/nexhub-*.zip -d "$dir"
+          cd "$dir"/nexhub-*
+          NEXHUB_SETUP_ADMIN_PASSWORD="ci-$(openssl rand -hex 12)" \
+          NEXHUB_SETUP_BACKUP_PASSWORD="ci-$(openssl rand -hex 12)" \
             node setup.mjs install --non-interactive --skip-service --site-name=CI --port=18080 \
               --transport=http --public-origin=http://localhost:18080 --admin-user=admin --admin-name=Admin
           node dist/server.mjs --env=.env &
@@ -86,7 +115,7 @@ jobs:
           kill %1
       - uses: actions/upload-artifact@v4
         with:
-          name: modelo-intranet-pacote
+          name: nexhub-pacote
           path: release/*.zip
           retention-days: 14
 
@@ -105,11 +134,11 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          Expand-Archive -Path (Get-Item release\modelo-intranet-*.zip) -DestinationPath C:\mi-ci
-          $root = (Get-Item C:\mi-ci\modelo-intranet-*).FullName
+          Expand-Archive -Path (Get-Item release\nexhub-*.zip) -DestinationPath C:\nexhub-ci
+          $root = (Get-Item C:\nexhub-ci\nexhub-*).FullName
           Set-Location $root
-          $env:MI_SETUP_ADMIN_PASSWORD = "ci-" + [guid]::NewGuid().ToString('N')
-          $env:MI_SETUP_BACKUP_PASSWORD = "ci-" + [guid]::NewGuid().ToString('N')
+          $env:NEXHUB_SETUP_ADMIN_PASSWORD = "ci-" + [guid]::NewGuid().ToString('N')
+          $env:NEXHUB_SETUP_BACKUP_PASSWORD = "ci-" + [guid]::NewGuid().ToString('N')
           node setup.mjs install --non-interactive --site-name=CI --port=18080 --transport=http `
             --public-origin=http://localhost:18080 --admin-user=admin --admin-name=Admin
           if ($LASTEXITCODE -ne 0) { throw "install falhou ($LASTEXITCODE)" }
@@ -119,7 +148,7 @@ jobs:
             Start-Sleep -Seconds 1
           }
           if (-not $ok) { Get-ChildItem data\logs | ForEach-Object { Get-Content $_.FullName -Tail 40 }; throw "health não respondeu" }
-          (Get-CimInstance Win32_Service -Filter "Name='modelo-intranet'") | Format-List Name, State, StartMode, StartName
+          (Get-CimInstance Win32_Service -Filter "Name='nexhub'") | Format-List Name, State, StartMode, StartName
           $doctor = node setup.mjs doctor | Tee-Object -Variable doctorOut
           $doctorOut
           if ($LASTEXITCODE -ne 0) { throw "doctor encontrou problemas" }
@@ -128,7 +157,7 @@ jobs:
           node setup.mjs service uninstall
           if ($LASTEXITCODE -ne 0) { throw "uninstall falhou" }
           if (-not (Test-Path data\db\app.sqlite)) { throw "uninstall apagou os dados" }
-          if (Get-Service modelo-intranet -ErrorAction SilentlyContinue) { throw "serviço ainda registrado" }
+          if (Get-Service nexhub -ErrorAction SilentlyContinue) { throw "serviço ainda registrado" }
 
   docker:
     needs: check
@@ -136,28 +165,28 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build da imagem
-        run: docker build -f deploy/docker/Dockerfile -t modelo-intranet:ci .
+        run: docker build -f deploy/docker/Dockerfile -t nexhub:ci .
       - name: Bootstrap, subida e healthcheck
         run: |
           set -euo pipefail
           secret() { openssl rand -base64 32 | tr '+/' '-_' | tr -d '=\n'; }
           cat > ci.env <<ENV
-          MI_TRANSPORT=http
-          MI_PUBLIC_ORIGIN=http://localhost:18080
-          MI_SESSION_SECRET=$(secret)
-          MI_BACKUP_SIGNING_SEED=$(secret)
+          NEXHUB_TRANSPORT=http
+          NEXHUB_PUBLIC_ORIGIN=http://localhost:18080
+          NEXHUB_SESSION_SECRET=$(secret)
+          NEXHUB_BACKUP_SIGNING_SEED=$(secret)
           ENV
-          docker volume create mi-data
+          docker volume create nexhub-data
           printf '{"siteName":"CI","admin":{"username":"admin","displayName":"Admin","password":"ci-%s"},"backupPassword":"ci-%s"}' \
             "$(openssl rand -hex 12)" "$(openssl rand -hex 12)" \
-            | docker run --rm -i --env-file ci.env -v mi-data:/data modelo-intranet:ci --bootstrap
-          docker run -d --name mi --env-file ci.env -v mi-data:/data -p 18080:8020 \
-            --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true modelo-intranet:ci
+            | docker run --rm -i --env-file ci.env -v nexhub-data:/data nexhub:ci --bootstrap
+          docker run -d --name nexhub --env-file ci.env -v nexhub-data:/data -p 18080:8020 \
+            --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true nexhub:ci
           for i in $(seq 1 60); do
-            state=$(docker inspect -f '{{.State.Health.Status}}' mi)
+            state=$(docker inspect -f '{{.State.Health.Status}}' nexhub)
             [ "$state" = healthy ] && break
             sleep 2
           done
-          docker inspect -f '{{.State.Health.Status}}' mi | grep -qx healthy || { docker logs mi; exit 1; }
+          docker inspect -f '{{.State.Health.Status}}' nexhub | grep -qx healthy || { docker logs nexhub; exit 1; }
           curl -fs http://127.0.0.1:18080/api/v1/health
-          [ "$(docker exec mi id -u)" != 0 ]
+          [ "$(docker exec nexhub id -u)" != 0 ]

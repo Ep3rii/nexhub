@@ -2,7 +2,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:net";
 import { join } from "node:path";
 import { parseEnv } from "node:util";
-import type { BackupKeyring } from "@mi/shared";
+import type { BackupKeyring } from "@nexhub/shared";
 import { afterEach, describe, expect, it } from "vitest";
 import { openVault } from "../src/core/crypto/backup-keyring.ts";
 import { verifyPassword } from "../src/core/crypto/password.ts";
@@ -46,18 +46,18 @@ describe("setup.mjs install --non-interactive", () => {
     expect(run.status, run.output).toBe(0);
 
     const env = parseEnv(readFileSync(join(root, ".env"), "utf8"));
-    expect(env.MI_TRANSPORT).toBe("http");
-    expect(env.MI_PUBLIC_ORIGIN).toBe("http://intranet.test:8020");
-    expect(env.MI_DATA_DIR).toBe("./data");
-    expect(env.MI_SESSION_SECRET).toMatch(/^[A-Za-z0-9_-]{43}$/);
-    expect(env.MI_BACKUP_SIGNING_SEED).toMatch(/^[A-Za-z0-9_-]{43}$/);
-    expect(env.MI_SESSION_SECRET).not.toBe(env.MI_BACKUP_SIGNING_SEED);
+    expect(env.NEXHUB_TRANSPORT).toBe("http");
+    expect(env.NEXHUB_PUBLIC_ORIGIN).toBe("http://intranet.test:8020");
+    expect(env.NEXHUB_DATA_DIR).toBe("./data");
+    expect(env.NEXHUB_SESSION_SECRET).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(env.NEXHUB_BACKUP_SIGNING_SEED).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(env.NEXHUB_SESSION_SECRET).not.toBe(env.NEXHUB_BACKUP_SIGNING_SEED);
     if (process.platform !== "win32") expect(statSync(join(root, ".env")).mode & 0o777).toBe(0o600);
 
     // nenhum segredo nem senha na saída
     for (const secret of [
-      env.MI_SESSION_SECRET,
-      env.MI_BACKUP_SIGNING_SEED,
+      env.NEXHUB_SESSION_SECRET,
+      env.NEXHUB_BACKUP_SIGNING_SEED,
       ADMIN_PASSWORD,
       BACKUP_PASSWORD,
     ]) {
@@ -95,7 +95,7 @@ describe("setup.mjs install --non-interactive", () => {
     const root = tmp();
     const run = runSetup(root, nonInteractiveArgs(await freePort()), {
       ...PASSWORD_ENV,
-      MI_SETUP_BACKUP_PASSWORD: "curta-123",
+      NEXHUB_SETUP_BACKUP_PASSWORD: "curta-123",
     });
     expect(run.status).toBe(1);
     expect(run.output).toMatch(/mínimo 12 caracteres/);
@@ -107,7 +107,7 @@ describe("setup.mjs install --non-interactive", () => {
     const root = tmp();
     const run = runSetup(root, nonInteractiveArgs(await freePort()), {
       ...PASSWORD_ENV,
-      MI_SETUP_ADMIN_PASSWORD: "curta",
+      NEXHUB_SETUP_ADMIN_PASSWORD: "curta",
     });
     expect(run.status).toBe(1);
     expect(run.output).toMatch(/admin\.password/);
@@ -121,7 +121,7 @@ describe("setup.mjs install --non-interactive", () => {
     const run = runSetup(root, ["install", "--non-interactive", "--skip-service"]);
     expect(run.status).toBe(1);
     expect(run.output).toContain("--site-name");
-    expect(run.output).toContain("MI_SETUP_ADMIN_PASSWORD");
+    expect(run.output).toContain("NEXHUB_SETUP_ADMIN_PASSWORD");
     expect(existsSync(join(root, ".env"))).toBe(false);
   });
 
@@ -130,13 +130,13 @@ describe("setup.mjs install --non-interactive", () => {
     const port = await freePort();
     const run = runSetup(root, httpsArgs(port, [`--tls-pfx=${join(TLS_FIXTURES, "server.pfx")}`]), {
       ...PASSWORD_ENV,
-      MI_SETUP_TLS_PASSPHRASE: "teste-pfx",
+      NEXHUB_SETUP_TLS_PASSPHRASE: "teste-pfx",
     });
     expect(run.status, run.output).toBe(0);
     expect(run.output).not.toContain("teste-pfx");
     const env = parseEnv(readFileSync(join(root, ".env"), "utf8"));
-    expect(env.MI_TLS_PFX).toBe("./data/tls/server.pfx");
-    expect(env.MI_TLS_PFX_PASSPHRASE).toBe("teste-pfx");
+    expect(env.NEXHUB_TLS_PFX).toBe("./data/tls/server.pfx");
+    expect(env.NEXHUB_TLS_PFX_PASSPHRASE).toBe("teste-pfx");
     expect(readFileSync(join(root, "data/tls/server.pfx"))).toEqual(
       readFileSync(join(TLS_FIXTURES, "server.pfx")),
     );
@@ -199,14 +199,82 @@ describe("setup.mjs install --non-interactive", () => {
       root,
       ["install", "--update-tls", "--skip-service", `--tls-pfx=${join(TLS_FIXTURES, "server.pfx")}`],
       {
-        MI_SETUP_TLS_PASSPHRASE: "teste-pfx",
+        NEXHUB_SETUP_TLS_PASSPHRASE: "teste-pfx",
       },
     );
     expect(ok.status, ok.output).toBe(0);
     const after = parseEnv(readFileSync(join(root, ".env"), "utf8"));
-    expect(after.MI_TLS_PFX).toBe("./data/tls/server.pfx");
-    expect(after.MI_TLS_CERT).toBeUndefined();
-    expect(after.MI_SESSION_SECRET).toBe(before.MI_SESSION_SECRET);
-    expect(after.MI_BACKUP_SIGNING_SEED).toBe(before.MI_BACKUP_SIGNING_SEED);
+    expect(after.NEXHUB_TLS_PFX).toBe("./data/tls/server.pfx");
+    expect(after.NEXHUB_TLS_CERT).toBeUndefined();
+    expect(after.NEXHUB_SESSION_SECRET).toBe(before.NEXHUB_SESSION_SECRET);
+    expect(after.NEXHUB_BACKUP_SIGNING_SEED).toBe(before.NEXHUB_BACKUP_SIGNING_SEED);
+  });
+});
+
+describe("setup.mjs install --update-tls numa instalação http (T119)", () => {
+  it("passa para https: grava transporte, certificado, origem https e redirecionamento", async () => {
+    const root = tmp();
+    const port = await freePort();
+    const first = runSetup(root, nonInteractiveArgs(port), PASSWORD_ENV);
+    expect(first.status, first.output).toBe(0);
+    const before = parseEnv(readFileSync(join(root, ".env"), "utf8"));
+
+    const run = runSetup(
+      root,
+      [
+        "install",
+        "--update-tls",
+        "--non-interactive",
+        "--skip-service",
+        `--tls-pfx=${join(TLS_FIXTURES, "server.pfx")}`,
+        "--http-redirect-port=8081",
+      ],
+      { NEXHUB_SETUP_TLS_PASSPHRASE: "teste-pfx" },
+    );
+    expect(run.status, run.output).toBe(0);
+    expect(run.output).not.toContain("teste-pfx");
+    const after = parseEnv(readFileSync(join(root, ".env"), "utf8"));
+    expect(after.NEXHUB_TRANSPORT).toBe("https");
+    expect(after.NEXHUB_TLS_PFX).toBe("./data/tls/server.pfx");
+    expect(after.NEXHUB_TLS_PFX_PASSPHRASE).toBe("teste-pfx");
+    expect(after.NEXHUB_HTTP_REDIRECT_PORT).toBe("8081");
+    // http://intranet.test:8020 → https na porta do servidor
+    expect(after.NEXHUB_PUBLIC_ORIGIN).toBe(`https://intranet.test:${port}`);
+    expect(after.NEXHUB_SESSION_SECRET).toBe(before.NEXHUB_SESSION_SECRET);
+    expect(after.NEXHUB_BACKUP_SIGNING_SEED).toBe(before.NEXHUB_BACKUP_SIGNING_SEED);
+  });
+
+  it("aceita --public-origin https explícita e recusa certificado inválido sem gravar", async () => {
+    const root = tmp();
+    const first = runSetup(root, nonInteractiveArgs(await freePort()), PASSWORD_ENV);
+    expect(first.status, first.output).toBe(0);
+    const original = readFileSync(join(root, ".env"), "utf8");
+
+    const bad = runSetup(root, [
+      "install",
+      "--update-tls",
+      "--non-interactive",
+      "--skip-service",
+      `--tls-cert=${join(TLS_FIXTURES, "expired.crt")}`,
+      `--tls-key=${join(TLS_FIXTURES, "expired.key")}`,
+    ]);
+    expect(bad.status).toBe(1);
+    expect(readFileSync(join(root, ".env"), "utf8")).toBe(original);
+
+    const ok = runSetup(root, [
+      "install",
+      "--update-tls",
+      "--non-interactive",
+      "--skip-service",
+      `--tls-cert=${join(TLS_FIXTURES, "server.crt")}`,
+      `--tls-key=${join(TLS_FIXTURES, "server.key")}`,
+      "--public-origin=https://nexhub.test",
+    ]);
+    expect(ok.status, ok.output).toBe(0);
+    const env = parseEnv(readFileSync(join(root, ".env"), "utf8"));
+    expect(env.NEXHUB_TRANSPORT).toBe("https");
+    expect(env.NEXHUB_PUBLIC_ORIGIN).toBe("https://nexhub.test");
+    expect(env.NEXHUB_TLS_CERT).toBe("./data/tls/server.crt");
+    expect(env.NEXHUB_HTTP_REDIRECT_PORT).toBeUndefined();
   });
 });

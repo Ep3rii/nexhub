@@ -6,8 +6,9 @@
 import { spawn, spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
-import { E2E_ADMIN } from "./env.ts";
+import { E2E_ADMIN, E2E_BACKUP_PASSWORD } from "./env.ts";
 
 const repo = resolve(fileURLToPath(import.meta.url), "../../../../..");
 const [root, port] = process.argv.slice(2);
@@ -28,7 +29,7 @@ cpSync(join(repo, "setup.mjs"), join(root, "setup.mjs"));
 cpSync(join(repo, "scripts", "setup"), join(root, "scripts", "setup"), { recursive: true });
 
 const env = {};
-for (const [k, v] of Object.entries(process.env)) if (!k.startsWith("MI_")) env[k] = v;
+for (const [k, v] of Object.entries(process.env)) if (!k.startsWith("NEXHUB_")) env[k] = v;
 
 const install = spawnSync(
   process.execPath,
@@ -49,9 +50,9 @@ const install = spawnSync(
     cwd: root,
     env: {
       ...env,
-      MI_SETUP_ROOT: root,
-      MI_SETUP_ADMIN_PASSWORD: E2E_ADMIN.password,
-      MI_SETUP_BACKUP_PASSWORD: "backup-e2e-frase-longa-31",
+      NEXHUB_SETUP_ROOT: root,
+      NEXHUB_SETUP_ADMIN_PASSWORD: E2E_ADMIN.password,
+      NEXHUB_SETUP_BACKUP_PASSWORD: E2E_BACKUP_PASSWORD,
     },
     encoding: "utf8",
   },
@@ -59,6 +60,17 @@ const install = spawnSync(
 if (install.status !== 0) {
   console.error(install.stdout, install.stderr);
   process.exit(1);
+}
+
+// Sem backup automático nos testes: com o padrão (02:00, recupera atraso de até 12 h), ele
+// rodaria ao subir conforme a hora do dia e mudaria a lista de backups dos testes.
+{
+  const db = new DatabaseSync(join(root, "data", "db", "app.sqlite"));
+  db.prepare(
+    `INSERT INTO system_settings (key, value, version, updated_at) VALUES ('backup.schedule', ?, 1, ?)
+     ON CONFLICT (key) DO UPDATE SET value = json_set(value, '$.enabled', json('false')), version = version + 1`,
+  ).run(JSON.stringify({ enabled: false, time: "02:00", retentionDays: 14 }), new Date().toISOString());
+  db.close();
 }
 
 const server = spawn(process.execPath, [join("dist", "server.mjs"), "--env=.env"], {

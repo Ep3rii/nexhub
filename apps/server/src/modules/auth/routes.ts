@@ -1,18 +1,15 @@
-import { changePasswordRequestSchema, loginRequestSchema } from "@mi/shared";
+import { changePasswordRequestSchema, loginRequestSchema } from "@nexhub/shared";
 import type { Context } from "hono";
 import { passwordProblem } from "../../core/crypto/password-policy.ts";
-import { readJson } from "../../core/http/app.ts";
+import { readJson, requireSession } from "../../core/http/app.ts";
 import { AppError } from "../../core/http/errors.ts";
 import { clearSessionCookie, setSessionCookie } from "../../core/http/session-middleware.ts";
 import type { AppEnv, CoreContext, Router, SessionInfo } from "../../core/modules/types.ts";
 import type { AccessService, SessionService, SettingsService } from "../service-contracts.ts";
-import { createLoginThrottle, ipKey, userKey } from "./attempts.ts";
+import { createLoginThrottle, userKey } from "./attempts.ts";
 import type { AuthPasswords } from "./passwords.ts";
 
 /** Rotas de autenticação (T065, contracts/api.md "Autenticação"). */
-
-/** Senha definida pela fixture da varredura antes de chamar `POST /auth/password`. */
-const FIXTURE_CURRENT_PASSWORD = "Fixture-Senha-Atual-2026";
 
 const GENERIC_LOGIN_FAILURE = "Usuário ou senha inválidos.";
 
@@ -46,31 +43,32 @@ export function authRoutes(router: Router, ctx: CoreContext, passwords: AuthPass
     {
       access: { public: true },
       csrfTokenExempt: true,
-      fixture: { body: { username: "ninguem", password: "senha-qualquer-123" }, expect: 401 },
     },
     async (c) => {
       const body = await readJson(c, loginRequestSchema);
       const ip = c.get("ip");
-      const typed = body.username.trim().slice(0, 64);
-      const keys = [userKey(body.username), ipKey(ip)];
-      const audit = (outcome: "success" | "denied", userId: number | null, reason?: string) =>
+      // só por conta (decisão de 2026-12-04): sem bloqueio por endereço de origem
+      const keys = [userKey(body.username)];
+      const user = access().findForLogin(body.username);
+      // o nome digitado só vai para a auditoria quando a conta existe (com a grafia cadastrada):
+      // senão pode ser uma senha digitada no campo errado
+      const audit = (reason: string) =>
         ctx.audit.record({
-          userId,
-          username: typed || "(vazio)",
+          userId: null,
+          username: user?.username ?? "anônimo",
           action: "auth.login",
-          outcome,
+          outcome: "denied",
           ip,
-          ...(reason ? { summary: { reason } } : {}),
+          summary: { reason },
         });
 
       // bloqueado: recusa sem calcular hash e sem registrar nova tentativa (FR-013)
       const locked = throttle.lockedFor(keys);
       if (locked !== null) {
-        audit("denied", null, "locked");
+        audit("locked");
         throw lockedError(locked);
       }
 
-      const user = access().findForLogin(body.username);
       let ok = false;
       let needsRehash = false;
       if (user && user.status === "active") {
@@ -78,14 +76,22 @@ export function authRoutes(router: Router, ctx: CoreContext, passwords: AuthPass
       } else {
         await passwords.dummy(body.password); // mesmo custo: não revela se a conta existe
       }
+      // requisições simultâneas passam juntas pela checagem acima; se o bloqueio surgiu enquanto
+      // esta esperava o scrypt, a resposta é "bloqueado" mesmo com a senha certa (o atacante não
+      // ganha palpites extras) e nada é registrado (o bloqueio não se prolonga)
+      const lockedNow = throttle.lockedFor(keys);
+      if (lockedNow !== null) {
+        audit("locked");
+        throw lockedError(lockedNow);
+      }
       const authUser = ok && user ? access().getAuthUser(user.id) : null;
       if (!user || !authUser) {
         throttle.recordFailure(keys);
-        audit("denied", null, "invalid_credentials");
+        audit("invalid_credentials");
         throw new AppError("unauthenticated", { message: GENERIC_LOGIN_FAILURE });
       }
 
-      throttle.recordSuccess(keys[0] as string, keys[1] as string);
+      throttle.recordSuccess(keys[0] as string);
       if (needsRehash) {
         access().setPassword(authUser.id, await passwords.hash(body.password), {
           mustChange: authUser.mustChangePassword,
@@ -111,67 +117,47 @@ export function authRoutes(router: Router, ctx: CoreContext, passwords: AuthPass
     },
   );
 
-  router.post(
-    "/auth/logout",
-    { access: { authenticated: true }, allowDuringPasswordChange: true, fixture: { expect: 204 } },
-    (c) => {
-      const session = c.get("session") as SessionInfo;
-      sessions().destroy(session.sessionId);
-      clearSessionCookie(c, ctx.config);
-      ctx.audit.record({
-        userId: session.user.id,
-        username: session.user.username,
-        action: "auth.logout",
-        outcome: "success",
-        ip: c.get("ip"),
-      });
-      return c.body(null, 204);
-    },
-  );
+  router.post("/auth/logout", { access: { authenticated: true }, allowDuringPasswordChange: true }, (c) => {
+    const session = requireSession(c);
+    sessions().destroy(session.sessionId);
+    clearSessionCookie(c, ctx.config);
+    ctx.audit.record({
+      userId: session.user.id,
+      username: session.user.username,
+      action: "auth.logout",
+      outcome: "success",
+      ip: c.get("ip"),
+    });
+    return c.body(null, 204);
+  });
 
-  router.get(
-    "/auth/me",
-    { access: { authenticated: true }, allowDuringPasswordChange: true, fixture: { expect: 200 } },
-    async (c) => {
-      const session = c.get("session") as SessionInfo;
-      const { isAdmin, grants } = await ctx.providers.permissionProvider.grantsFor(session.user.id);
-      return c.json({
-        user: publicUser(session.user),
-        isAdmin,
-        permissions: grants.map((g) => ({
-          resource: g.resource,
-          action: g.action,
-          scope: g.scope,
-          allAreas: g.allAreas,
-          areaIds: g.allAreas ? [] : g.areaIds,
-        })),
-        csrfToken: session.csrfToken,
-        mustChangePassword: session.user.mustChangePassword,
-        passwordPolicy: { minLength: params().minPasswordLength },
-      });
-    },
-  );
+  router.get("/auth/me", { access: { authenticated: true }, allowDuringPasswordChange: true }, async (c) => {
+    const session = requireSession(c);
+    const { isAdmin, grants } = await ctx.providers.permissionProvider.grantsFor(session.user.id);
+    return c.json({
+      user: publicUser(session.user),
+      isAdmin,
+      permissions: grants.map((g) => ({
+        resource: g.resource,
+        action: g.action,
+        scope: g.scope,
+        allAreas: g.allAreas,
+        areaIds: g.allAreas ? [] : g.areaIds,
+      })),
+      csrfToken: session.csrfToken,
+      mustChangePassword: session.user.mustChangePassword,
+      passwordPolicy: { minLength: params().minPasswordLength },
+    });
+  });
 
   router.post(
     "/auth/password",
     {
       access: { authenticated: true },
       allowDuringPasswordChange: true,
-      fixture: {
-        body: { currentPassword: FIXTURE_CURRENT_PASSWORD, newPassword: "Nova-Senha-Fixture-2026" },
-        expect: 204,
-        async setup(fctx, actor) {
-          fctx
-            .service<AccessService>("access")
-            .setPassword(actor.id, await passwords.hash(FIXTURE_CURRENT_PASSWORD), {
-              mustChange: actor.mustChangePassword,
-            });
-          return undefined;
-        },
-      },
     },
     async (c) => {
-      const session = c.get("session") as SessionInfo;
+      const session = requireSession(c);
       const body = await readJson(c, changePasswordRequestSchema);
       const ip = c.get("ip");
       const deny = (field: string, message: string) => {
@@ -189,11 +175,29 @@ export function authRoutes(router: Router, ctx: CoreContext, passwords: AuthPass
         });
       };
 
+      // a senha atual errada conta como falha de login da conta: sem isso, uma sessão roubada
+      // permitiria testar senhas sem limite (o bloqueio também vale para o login)
+      const accountKey = [userKey(session.user.username)];
+      const locked = throttle.lockedFor(accountKey);
+      if (locked !== null) {
+        ctx.audit.record({
+          userId: session.user.id,
+          username: session.user.username,
+          action: "auth.password",
+          outcome: "denied",
+          ip,
+          summary: { reason: "locked" },
+        });
+        throw lockedError(locked);
+      }
       const stored = access().findForLogin(session.user.username);
       const current = stored
         ? await passwords.verify(body.currentPassword, stored.passwordHash)
         : { ok: false };
-      if (!stored || !current.ok) deny("currentPassword", "Senha atual incorreta.");
+      if (!stored || !current.ok) {
+        throttle.recordFailure(accountKey);
+        deny("currentPassword", "Senha atual incorreta.");
+      }
       const problem = passwordProblem(body.newPassword, params().minPasswordLength);
       if (problem) deny("newPassword", problem);
       if (body.newPassword === body.currentPassword) {

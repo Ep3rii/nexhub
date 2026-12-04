@@ -7,7 +7,7 @@ import { FAILED_MARKER, journalPath, recoverRestore, writeJournal } from "./rest
 
 /** Monta um data/ no meio de uma troca: `db` já trocado, `uploads` ainda não. */
 function midSwap() {
-  const data = mkdtempSync(join(tmpdir(), "mi-journal-"));
+  const data = mkdtempSync(join(tmpdir(), "nexhub-journal-"));
   const id = "r1";
   mkdirSync(join(data, `.previous-${id}`, "db"), { recursive: true });
   writeFileSync(join(data, `.previous-${id}`, "db", "app.sqlite"), "ATUAL");
@@ -29,7 +29,7 @@ const journal = (id: string, stage: "prepared" | "swapped") => ({
 
 describe("recuperação do journal no boot", () => {
   it("sem journal não faz nada", () => {
-    const data = mkdtempSync(join(tmpdir(), "mi-journal-"));
+    const data = mkdtempSync(join(tmpdir(), "nexhub-journal-"));
     expect(recoverRestore(data, silentLogger)).toBe("none");
   });
 
@@ -63,7 +63,7 @@ describe("recuperação do journal no boot", () => {
   });
 
   it("apaga sobra de restore.journal.tmp", () => {
-    const data = mkdtempSync(join(tmpdir(), "mi-journal-"));
+    const data = mkdtempSync(join(tmpdir(), "nexhub-journal-"));
     writeFileSync(`${journalPath(data)}.tmp`, "{}");
     expect(recoverRestore(data, silentLogger)).toBe("none");
     expect(existsSync(`${journalPath(data)}.tmp`)).toBe(false);

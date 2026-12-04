@@ -8,7 +8,7 @@ import type { AppEnv } from "../modules/types.ts";
  * Marcador que o build do Vite (`html.cspNonce` em apps/web/vite.config.ts) grava no
  * `index.html`; trocado a cada resposta pelo nonce da CSP desta requisição.
  */
-export const CSP_NONCE_PLACEHOLDER = "__MI_CSP_NONCE__";
+export const CSP_NONCE_PLACEHOLDER = "__NEXHUB_CSP_NONCE__";
 
 /**
  * Serve o build do frontend (`dist/public`). As rotas do site são por hash (`#/`, `#/admin`),

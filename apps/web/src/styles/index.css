@@ -1,13 +1,48 @@
 @import "tailwindcss";
+/* Inter (SIL OFL 1.1), servida pelo próprio servidor: a CSP não permite fontes de fora. */
+@import "@fontsource-variable/inter";
 
+/*
+ * Identidade Nexhub (design/marca/LEIAME.md). Duas escalas:
+ *  - brand: Índigo (#3A3FB8, botões, links, item ativo) até Navy (#1B1D5C, marca e títulos)
+ *    e Noite (#0C0E2E, fundos escuros);
+ *  - ink: neutros da marca, de Nuvem (#F4F6FB, fundo) e Névoa (#E3E8F2, bordas) até Ardósia
+ *    (#5B6483, texto secundário) e Tinta (#141634, texto).
+ * Contraste conferido (WCAG AA): texto ink-500 ou mais escuro sobre branco ≥ 4,5:1; bordas de
+ * campo ink-400 ≥ 3:1. O Ciano (#22CCEE) é só acento ou foco sobre fundo escuro: sobre branco
+ * ele não chega a 3:1.
+ */
 @theme {
-  --font-sans: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --font-sans: "Inter Variable", "Segoe UI", Ubuntu, system-ui, -apple-system, Arial, sans-serif;
+
+  --color-brand-50: #eef0fb;
+  --color-brand-100: #dde0f7;
+  --color-brand-300: #9ea3e6;
+  --color-brand-700: #3a3fb8;
+  --color-brand-800: #2e3299;
+  --color-brand-900: #1b1d5c;
+  --color-brand-950: #0c0e2e;
+  --color-accent: #22ccee;
+
+  --color-ink-50: #f4f6fb;
+  --color-ink-100: #ebeef6;
+  --color-ink-200: #e3e8f2;
+  --color-ink-300: #cbd2e1;
+  --color-ink-400: #7c85a3;
+  --color-ink-500: #646d8c;
+  --color-ink-600: #5b6483;
+  --color-ink-700: #3f4766;
+  --color-ink-800: #272d4d;
+  --color-ink-900: #141634;
 }
 
-/* Foco sempre visível para teclado (WCAG 2.4.7 / 2.4.11). */
+/* Foco sempre visível para teclado (WCAG 2.4.7 / 2.4.11): Índigo no claro, Ciano no escuro. */
 :focus-visible {
-  outline: 3px solid var(--color-blue-700);
+  outline: 3px solid var(--color-brand-700);
   outline-offset: 2px;
+}
+.surface-dark :focus-visible {
+  outline-color: var(--color-accent);
 }
 
 /* Quem pede menos movimento não vê animações (WCAG 2.3.3); !important é necessário para

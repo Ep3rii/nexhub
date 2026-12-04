@@ -1,6 +1,6 @@
 {
-  "name": "@mi/server",
-  "version": "0.1.0-alpha.1",
+  "name": "@nexhub/server",
+  "version": "0.1.0-alpha.3",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,7 +8,7 @@
   },
   "dependencies": {
     "@hono/node-server": "2.1.11",
-    "@mi/shared": "*",
+    "@nexhub/shared": "*",
     "hono": "4.13.23",
     "tar": "8.0.5",
     "zod": "^4.6.7"

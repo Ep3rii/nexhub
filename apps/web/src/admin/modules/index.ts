@@ -1,4 +1,4 @@
-import type { Action } from "@mi/shared";
+import type { Action } from "@nexhub/shared";
 import { type ComponentType, lazy } from "react";
 import type { Params } from "../../router/index.ts";
 
@@ -24,6 +24,8 @@ const UserFormPage = lazy(() => import("./users/UserFormPage.tsx"));
 const RolesPage = lazy(() => import("./roles/RolesPage.tsx"));
 const RoleEditorPage = lazy(() => import("./roles/RoleEditorPage.tsx"));
 const AreasPage = lazy(() => import("./areas/AreasPage.tsx"));
+const BackupsPage = lazy(() => import("./backup/BackupsPage.tsx"));
+const AuditPage = lazy(() => import("./audit/AuditPage.tsx"));
 
 export const MODULE_SCREENS: AdminScreen[] = [
   {
@@ -64,5 +66,19 @@ export const MODULE_SCREENS: AdminScreen[] = [
     menu: "Áreas",
     requires: { resource: "access.areas", action: "view" },
     Component: AreasPage,
+  },
+  {
+    path: "/admin/backups",
+    title: "Backups",
+    menu: "Backups",
+    requires: { adminOnly: true },
+    Component: BackupsPage,
+  },
+  {
+    path: "/admin/auditoria",
+    title: "Auditoria",
+    menu: "Auditoria",
+    requires: { resource: "audit.events", action: "view" },
+    Component: AuditPage,
   },
 ];

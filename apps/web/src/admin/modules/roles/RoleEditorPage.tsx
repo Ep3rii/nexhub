@@ -1,4 +1,5 @@
 import {
+  ACTION_LABELS,
   ACTIONS,
   type Action,
   type AreaDto,
@@ -7,14 +8,22 @@ import {
   resourceListSchema,
   roleDetailSchema,
   type Scope,
-} from "@mi/shared";
+} from "@nexhub/shared";
 import { Trash2 } from "lucide-react";
 import { type FormEvent, useCallback, useId, useMemo, useState } from "react";
 import { navigate, type Params } from "../../../router/index.ts";
-import { Alert, Button, Checkbox, Dialog, FormErrors, TextField, useToast } from "../../../ui/index.ts";
-import { ApiError, describeError } from "../../api/client.ts";
+import {
+  Alert,
+  Button,
+  Checkbox,
+  ConfirmDialog,
+  Dialog,
+  FormErrors,
+  TextField,
+  useToast,
+} from "../../../ui/index.ts";
 import { useSession } from "../../session.tsx";
-import { Loading, PageHeader, type Problem, ProblemAlert, useLoad } from "../common.tsx";
+import { Loading, PageHeader, ProblemAlert, useLoad, useSubmit } from "../common.tsx";
 
 /**
  * Editor de perfil (T080): nome, descrição e a matriz recurso × ação com alcance
@@ -22,13 +31,6 @@ import { Loading, PageHeader, type Problem, ProblemAlert, useLoad } from "../com
  * Tudo é salvo de uma vez (`PUT /roles/:id`); edição concorrente → aviso de conflito.
  */
 
-export const ACTION_LABEL: Record<Action, string> = {
-  view: "Ver",
-  create: "Criar",
-  edit: "Editar",
-  delete: "Excluir",
-  publish: "Publicar",
-};
 const SCOPE_LABEL: Record<Scope, string> = { none: "Nenhum", own: "Próprios", all: "Todos" };
 
 interface Cell {
@@ -97,10 +99,12 @@ function RoleEditor({
   const [name, setName] = useState(role.name);
   const [description, setDescription] = useState(role.description);
   const [matrix, setMatrix] = useState<Matrix>(() => toMatrix(role));
-  const [fields, setFields] = useState<Record<string, string> | undefined>();
-  const [problem, setProblem] = useState<Problem | null>(null);
   const [conflict, setConflict] = useState(false);
-  const [busy, setBusy] = useState(false);
+  // conflito: aviso próprio com o botão Recarregar (não recarrega sozinho, para não perder a edição)
+  const { fields, reference, setFields, problem, busy, run } = useSubmit({
+    onConflict: () => setConflict(true),
+    conflictProblem: false,
+  });
   const [picking, setPicking] = useState<{ resource: ResourceDto; action: Action } | null>(null);
   const [deleting, setDeleting] = useState(false);
 
@@ -136,42 +140,33 @@ function RoleEditor({
           areaIds: c.allAreas ? [] : c.areaIds,
         };
       });
-    setBusy(true);
-    setFields(undefined);
-    setProblem(null);
-    try {
-      const saved = await api.put(
+    const saved = await run(() =>
+      api.put(
         `/roles/${role.id}`,
         { name: name.trim(), description: description.trim(), permissions, version: role.version },
         roleDetailSchema,
-      );
-      toast({
-        title: "Perfil salvo",
-        description: "As permissões valem na próxima ação de cada usuário.",
-        variant: "success",
-      });
-      onSaved(saved);
-    } catch (err) {
-      if (err instanceof ApiError && err.reason === "version_mismatch") setConflict(true);
-      else if (err instanceof ApiError && err.fields) setFields(err.fields);
-      else setProblem(describeError(err));
-    } finally {
-      setBusy(false);
-    }
+      ),
+    );
+    if (!saved) return;
+    toast({
+      title: "Perfil salvo",
+      description: "As permissões valem na próxima ação de cada usuário.",
+      variant: "success",
+    });
+    onSaved(saved);
   }
 
   async function remove() {
-    setBusy(true);
-    try {
+    const done = await run(async () => {
       await api.delete(`/roles/${role.id}`);
-      toast({ title: "Perfil excluído", variant: "success" });
-      navigate("/admin/perfis");
-    } catch (err) {
+      return true;
+    });
+    if (!done) {
       setDeleting(false);
-      setProblem(describeError(err));
-    } finally {
-      setBusy(false);
+      return;
     }
+    toast({ title: "Perfil excluído", variant: "success" });
+    navigate("/admin/perfis");
   }
 
   function areaSummary(c: Cell): string {
@@ -191,7 +186,7 @@ function RoleEditor({
         ) : null}
       </PageHeader>
       <p>
-        <a className="text-blue-800 underline" href="#/admin/perfis">
+        <a className="text-brand-800 underline" href="#/admin/perfis">
           Voltar para a lista de perfis
         </a>
       </p>
@@ -206,8 +201,8 @@ function RoleEditor({
           Este é o seu perfil. Para mudar as suas próprias permissões, peça a um administrador.
         </Alert>
       ) : null}
-      {!role.isSystem && !ownRole && me && !me.isAdmin && editable ? (
-        <p className="max-w-3xl text-slate-700">
+      {editable && me && !me.isAdmin ? (
+        <p className="max-w-3xl text-ink-700">
           Você só pode conceder permissões que você também tem; reduzir o que o perfil já tinha é sempre
           permitido.
         </p>
@@ -228,6 +223,8 @@ function RoleEditor({
           <FormErrors
             errors={fields}
             labels={{ name: "Nome", description: "Descrição", permissions: "Permissões" }}
+            fieldIds={{ name: "role-name", description: "role-description", permissions: "role-permissions" }}
+            reference={reference}
           />
           <div className="flex max-w-2xl flex-col gap-4">
             <TextField
@@ -250,33 +247,33 @@ function RoleEditor({
             />
           </div>
 
-          <div className="overflow-x-auto">
+          <div id="role-permissions" tabIndex={-1} className="overflow-x-auto outline-none">
             <table className="min-w-full border-collapse text-sm">
-              <caption className="mb-2 text-left text-base font-semibold text-slate-900">
+              <caption className="mb-2 text-left text-base font-semibold text-ink-900">
                 Permissões: Próprios = só o que a pessoa criou; Todos = de qualquer pessoa.
               </caption>
               <thead>
-                <tr className="border-b border-slate-300 text-left">
+                <tr className="border-b border-ink-300 text-left">
                   <th scope="col" className="py-2 pr-4">
                     Recurso
                   </th>
                   {columns.map((a) => (
                     <th key={a} scope="col" className="px-2 py-2">
-                      {ACTION_LABEL[a]}
+                      {ACTION_LABELS[a]}
                     </th>
                   ))}
                 </tr>
               </thead>
               <tbody>
                 {resources.map((r) => (
-                  <tr key={r.id} className="border-b border-slate-200 align-top">
-                    <th scope="row" className="py-2 pr-4 text-left font-medium text-slate-900">
+                  <tr key={r.id} className="border-b border-ink-200 align-top">
+                    <th scope="row" className="py-2 pr-4 text-left font-medium text-ink-900">
                       {r.label}
                     </th>
                     {columns.map((a) => {
                       if (!r.actions.includes(a)) {
                         return (
-                          <td key={a} className="px-2 py-2 text-slate-500">
+                          <td key={a} className="px-2 py-2 text-ink-500">
                             <span aria-hidden="true">—</span>
                             <span className="sr-only">Não se aplica</span>
                           </td>
@@ -288,11 +285,11 @@ function RoleEditor({
                       return (
                         <td key={a} className="px-2 py-2">
                           <select
-                            aria-label={`${r.label}: ${ACTION_LABEL[a]}`}
+                            aria-label={`${r.label}: ${ACTION_LABELS[a]}`}
                             disabled={!editable}
                             value={c.scope}
                             onChange={(e) => setCell(r.id, a, { ...c, scope: e.target.value as Scope })}
-                            className="min-h-10 rounded-md border border-slate-400 bg-white px-2 text-slate-900 disabled:bg-slate-100"
+                            className="min-h-10 rounded-md border border-ink-400 bg-white px-2 text-ink-900 disabled:bg-ink-100"
                           >
                             {scopes.map((s) => (
                               <option key={s} value={s}>
@@ -305,8 +302,8 @@ function RoleEditor({
                               type="button"
                               disabled={!editable}
                               onClick={() => setPicking({ resource: r, action: a })}
-                              aria-label={`Áreas de ${r.label}: ${ACTION_LABEL[a]} (${areaSummary(c)})`}
-                              className="mt-1 block max-w-44 truncate text-left text-xs text-blue-800 underline disabled:text-slate-600 disabled:no-underline"
+                              aria-label={`Áreas de ${r.label}: ${ACTION_LABELS[a]} (${areaSummary(c)})`}
+                              className="mt-1 block max-w-44 truncate text-left text-xs text-brand-800 underline disabled:text-ink-600 disabled:no-underline"
                             >
                               {areaSummary(c)}
                             </button>
@@ -332,7 +329,7 @@ function RoleEditor({
 
       {picking ? (
         <AreaPicker
-          title={`Áreas de ${picking.resource.label}: ${ACTION_LABEL[picking.action]}`}
+          title={`Áreas de ${picking.resource.label}: ${ACTION_LABELS[picking.action]}`}
           areas={areas}
           value={cell(picking.resource.id, picking.action)}
           onClose={() => setPicking(null)}
@@ -344,26 +341,18 @@ function RoleEditor({
       ) : null}
 
       {deleting ? (
-        <Dialog
-          open
-          role="alertdialog"
-          onClose={() => setDeleting(false)}
+        <ConfirmDialog
           title="Excluir perfil?"
           description={
             role.userCount > 0
               ? `Há ${role.userCount} usuário(s) com este perfil. Mova-os para outro perfil antes de excluir.`
               : `O perfil ${role.name} e as permissões dele são removidos de vez.`
           }
-          footer={
-            <>
-              <Button variant="secondary" onClick={() => setDeleting(false)}>
-                Cancelar
-              </Button>
-              <Button variant="danger" loading={busy} disabled={role.userCount > 0} onClick={remove}>
-                Excluir
-              </Button>
-            </>
-          }
+          confirmLabel="Excluir"
+          busy={busy}
+          confirmDisabled={role.userCount > 0}
+          onConfirm={remove}
+          onClose={() => setDeleting(false)}
         />
       ) : null}
     </section>
@@ -423,9 +412,9 @@ function AreaPicker({
         </label>
       </fieldset>
       {!all ? (
-        <fieldset className="flex flex-col gap-2 border-t border-slate-200 pt-3">
-          <legend className="mb-1 font-medium text-slate-900">Áreas</legend>
-          {shown.length === 0 ? <p className="text-slate-700">Nenhuma área cadastrada.</p> : null}
+        <fieldset className="flex flex-col gap-2 border-t border-ink-200 pt-3">
+          <legend className="mb-1 font-medium text-ink-900">Áreas</legend>
+          {shown.length === 0 ? <p className="text-ink-700">Nenhuma área cadastrada.</p> : null}
           {shown.map((a) => (
             <Checkbox
               key={a.id}

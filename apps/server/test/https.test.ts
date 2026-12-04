@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { tmpdir } from "node:os";
@@ -20,11 +20,19 @@ const apps: RunningApp[] = [];
 const dirs: string[] = [];
 afterEach(async () => {
   for (const a of apps.splice(0)) await a.stop();
-  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+  for (const d of dirs.splice(0)) {
+    try {
+      rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    } catch (err) {
+      // diagnóstico do EPERM só visto no Windows do CI: o que ainda está na pasta
+      const left = readdirSync(d, { recursive: true });
+      throw new Error(`não foi possível apagar ${d}; restou: ${JSON.stringify(left)}`, { cause: err });
+    }
+  }
 });
 
 function httpsConfig(tls: Config["tls"], extra: Partial<Config> = {}): Config {
-  const dataDir = mkdtempSync(join(tmpdir(), "mi-https-"));
+  const dataDir = mkdtempSync(join(tmpdir(), "nexhub-https-"));
   dirs.push(dataDir);
   return testConfig({ dataDir, transport: "https", tls, publicOrigin: "https://localhost", ...extra });
 }

@@ -12,11 +12,12 @@ const apps: RunningApp[] = [];
 
 afterEach(async () => {
   for (const a of apps.splice(0)) await a.stop();
-  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+  for (const d of dirs.splice(0))
+    rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
 function tempData() {
-  const d = mkdtempSync(join(tmpdir(), "mi-main-"));
+  const d = mkdtempSync(join(tmpdir(), "nexhub-main-"));
   dirs.push(d);
   return d;
 }
@@ -40,6 +41,7 @@ describe("main: sequência de boot", () => {
       "access",
       "audit",
       "auth",
+      "backup",
       "system",
     ]);
     expect(app.core.jobs.map((j) => j.id)).toContain("auth.cleanup");
@@ -81,8 +83,15 @@ describe("main: sequência de boot", () => {
       staging: join(dataDir, "tmp", `restore-${id}`),
       previous: join(dataDir, `.previous-${id}`),
     });
-    await start(dataDir);
-    expect(existsSync(join(dataDir, FAILED_MARKER))).toBe(true);
+    const app = await start(dataDir);
+    // o módulo backup registra a falha na auditoria e consome o marcador
+    expect(existsSync(join(dataDir, FAILED_MARKER))).toBe(false);
+    const event = app.core.ctx.db
+      .get()
+      .prepare("SELECT outcome, summary FROM audit_events WHERE action = 'backup.restore'")
+      .get() as { outcome: string; summary: string };
+    expect(event.outcome).toBe("error");
+    expect(JSON.parse(event.summary)).toMatchObject({ restauracao: id });
     expect(existsSync(join(dataDir, "db", "marker"))).toBe(true);
     expect(existsSync(join(dataDir, "restore.journal"))).toBe(false);
   });

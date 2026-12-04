@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { DbClosedError, DbHandle, transaction } from "./connection.ts";
 
 function tempHandle() {
-  const dir = mkdtempSync(join(tmpdir(), "mi-db-"));
+  const dir = mkdtempSync(join(tmpdir(), "nexhub-db-"));
   return new DbHandle({ path: join(dir, "db", "app.sqlite") });
 }
 

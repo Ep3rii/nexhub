@@ -6,7 +6,7 @@
 
 **Status**: Draft
 
-**Input**: User description: "Fundação da plataforma Modelo Intranet: instalação única em Windows e Linux (comando de setup que gera configuração e segredos, cria o administrador inicial e registra o serviço), banco de dados embutido, HTTPS nativo ou atrás de proxy, painel administrativo acessível somente por #/admin com login de contas locais (bloqueio por tentativas, sessão segura, troca de senha, logout), gestão de usuários e perfis com matriz de permissões por recurso (ver/criar/editar/excluir/publicar), registro de auditoria das ações administrativas e backup embutido agendado (banco + arquivos enviados) com retenção configurável, download e restauração pelo painel. O site público em #/ nesta fase mostra apenas uma página provisória com o nome do site. Sem vínculo com o sistema legado."
+**Input**: User description: "Fundação da plataforma Nexhub: instalação única em Windows e Linux (comando de setup que gera configuração e segredos, cria o administrador inicial e registra o serviço), banco de dados embutido, HTTPS nativo ou atrás de proxy, painel administrativo acessível somente por #/admin com login de contas locais (bloqueio por tentativas, sessão segura, troca de senha, logout), gestão de usuários e perfis com matriz de permissões por recurso (ver/criar/editar/excluir/publicar), registro de auditoria das ações administrativas e backup embutido agendado (banco + arquivos enviados) com retenção configurável, download e restauração pelo painel. O site público em #/ nesta fase mostra apenas uma página provisória com o nome do site. Sem vínculo com o sistema legado."
 
 ## Clarifications
 
@@ -70,7 +70,7 @@ tentar senha errada repetidamente e confirmar o bloqueio.
 
 1. **Given** um usuário ativo, **When** informa credenciais corretas em `#/admin`, **Then** entra
    no painel e vê apenas os itens de menu que suas permissões permitem.
-2. **Given** 5 tentativas erradas para a mesma conta ou do mesmo endereço em 15 minutos,
+2. **Given** 5 tentativas erradas para a mesma conta em 15 minutos,
    **When** ocorre nova tentativa, **Then** o login é recusado por 15 minutos com mensagem
    genérica, sem revelar se o usuário existe.
 3. **Given** um usuário logado, **When** troca a senha informando a senha atual, **Then** a nova
@@ -276,8 +276,10 @@ contém link nem código do painel.
 - **FR-012**: O sistema MUST armazenar senhas apenas na forma de resumo com sal individual e
   algoritmo resistente a força bruta.
 - **FR-013**: O sistema MUST, com os parâmetros padrão (ver FR-016a), bloquear o login por
-  15 minutos contados a partir da 5ª falha ocorrida dentro de 15 minutos, por conta e por
-  endereço de origem. Durante o bloqueio, tentativas são recusadas sem verificar a senha e não
+  15 minutos contados a partir da 5ª falha ocorrida dentro de 15 minutos, por conta. Não há
+  bloqueio por endereço de origem (decisão de 2026-12-04): numa rede em que todos saem pelo mesmo
+  endereço (NAT), erros de pessoas diferentes bloqueariam o login de todos; o endereço de cada
+  tentativa continua registrado na auditoria. Durante o bloqueio, tentativas são recusadas sem verificar a senha e não
   prolongam nem reiniciam o bloqueio. Mensagens e tempo de resposta MUST NOT revelar se a
   conta existe.
 - **FR-014**: Sessões MUST ser mantidas no servidor, expirar após o tempo de inatividade e a
@@ -334,8 +336,8 @@ contém link nem código do painel.
   Administrador.
 - **FR-029**: O sistema MUST vir com dois perfis personalizados de exemplo editáveis, "Editor"
   e "Autor". Cada módulo de conteúdo futuro declara os alcances padrão desses perfis (diretriz:
-  Editor com Todos em todas as ações e áreas; Autor com ver Todos, criar, editar e excluir
-  Próprios, publicar Nenhum), aplicados conforme FR-024. Nesta fase, sem recursos de conteúdo,
+  Editor com Todos em todas as ações e áreas; Autor com ver Todos, criar Todos, editar e excluir
+  Próprios, publicar Nenhum; `create` só tem Nenhum/Todos), aplicados conforme FR-024. Nesta fase, sem recursos de conteúdo,
   eles só podem ver os próprios dados de conta e trocar a própria senha.
 
 **Auditoria**

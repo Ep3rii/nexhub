@@ -1,4 +1,4 @@
-import { settingDefaults } from "@mi/shared";
+import { settingDefaults } from "@nexhub/shared";
 import type { Migration } from "../../../core/db/migrator.ts";
 
 // data-model.md, módulo `system`: system_settings (system_migrations é do migrador do núcleo).

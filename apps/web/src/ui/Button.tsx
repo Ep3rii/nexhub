@@ -3,10 +3,10 @@ import type { ButtonHTMLAttributes, Ref } from "react";
 import { cn } from "./cn.ts";
 
 const VARIANTS = {
-  primary: "bg-blue-700 text-white hover:bg-blue-800 disabled:bg-blue-700/60",
-  secondary: "border border-slate-400 bg-white text-slate-900 hover:bg-slate-100 disabled:text-slate-500",
+  primary: "bg-brand-700 text-white hover:bg-brand-800 disabled:bg-brand-700/60",
+  secondary: "border border-ink-400 bg-white text-ink-900 hover:bg-ink-100 disabled:text-ink-500",
   danger: "bg-red-700 text-white hover:bg-red-800 disabled:bg-red-700/60",
-  ghost: "text-slate-800 hover:bg-slate-100 disabled:text-slate-500",
+  ghost: "text-ink-800 hover:bg-ink-100 disabled:text-ink-500",
 } as const;
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {

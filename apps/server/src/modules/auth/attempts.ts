@@ -5,12 +5,14 @@ import type { SettingsService } from "../service-contracts.ts";
 /**
  * Tentativas de login e bloqueio (T062, FR-013, data-model.md `auth_login_attempts`/`auth_lockouts`).
  *
- * - Chaves `u:<usuário normalizado>` e `ip:<endereço>`. A chave `u:` vale também para nomes
- *   inexistentes, então o bloqueio não revela se a conta existe.
+ * - Chave `u:<usuário normalizado>`, que vale também para nomes inexistentes: o bloqueio não
+ *   revela se a conta existe. Não há bloqueio por endereço de origem (decisão de 2026-12-04,
+ *   FR-013): numa rede atrás de NAT, erros de pessoas diferentes bloqueariam o login de todos. O
+ *   IP de cada tentativa continua na auditoria.
  * - Na falha que atinge `maxAttempts` dentro de `lockWindowMinutes`, grava `locked_until` fixo
  *   (`now + lockWindowMinutes`). Durante o bloqueio, a tentativa é recusada antes de qualquer
  *   hash e sem gravar nova tentativa: o bloqueio não se prolonga.
- * - Sucesso limpa as falhas da conta (não as do IP).
+ * - Sucesso limpa as falhas da conta.
  */
 
 type Ctx = Pick<CoreContext, "db" | "clock" | "service">;
@@ -19,17 +21,13 @@ export function userKey(username: string): string {
   return `u:${username.normalize("NFKC").trim().toLowerCase()}`;
 }
 
-export function ipKey(ip: string): string {
-  return `ip:${ip}`;
-}
-
 export interface LoginThrottle {
   /** Segundos restantes do bloqueio mais longo entre as chaves, ou `null` se livre. */
   lockedFor(keys: string[]): number | null;
   /** Registra falha em cada chave; bloqueia as que atingirem o limite. */
   recordFailure(keys: string[]): void;
   /** Registra o sucesso e apaga as falhas da conta. */
-  recordSuccess(user: string, ip: string): void;
+  recordSuccess(user: string): void;
 }
 
 export function createLoginThrottle(ctx: Ctx): LoginThrottle {
@@ -76,11 +74,11 @@ export function createLoginThrottle(ctx: Ctx): LoginThrottle {
       });
     },
 
-    recordSuccess(user, ip) {
+    recordSuccess(user) {
       const c = db();
       c.prepare("DELETE FROM auth_login_attempts WHERE key = ? AND success = 0").run(user);
       c.prepare("INSERT INTO auth_login_attempts (key, at, success) VALUES (?, ?, 1)").run(
-        ip,
+        user,
         ctx.clock().toISOString(),
       );
     },

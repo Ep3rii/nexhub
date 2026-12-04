@@ -1,8 +1,9 @@
-import type { CoreContext, RouteFixture } from "../../core/modules/types.ts";
-import type { AccessService } from "../service-contracts.ts";
+import type { CoreContext } from "../../src/core/modules/types.ts";
+import type { AccessService } from "../../src/modules/service-contracts.ts";
+import type { RouteFixtures } from "./routes.ts";
 
 /**
- * Fixtures das rotas de `access` para a varredura de autorização (T073, T035): cada rota é
+ * Fixtures das rotas de `access` para a varredura de autorização (T073, T035, T114): cada rota é
  * chamada como anônimo, sem permissão, com permissão, como administrador e com troca de senha
  * obrigatória. O `setup` roda antes de cada chamada e cria (ou libera) o que a rota precisa, para
  * que chamadas repetidas no mesmo app não esbarrem em nomes únicos nem em itens já excluídos.
@@ -67,10 +68,10 @@ function freeName(
   ctx.db.get().prepare(`DELETE FROM ${table} WHERE ${column} = ?`).run(value);
 }
 
-export const FIXTURES = {
-  listUsers: { expect: 200, query: { q: "a", status: "active" } },
-  roleOptions: { expect: 200 },
-  createUser: {
+export const ACCESS_ROUTE_FIXTURES = {
+  "GET /users": { expect: 200, query: { q: "a", status: "active" } },
+  "GET /users/role-options": { expect: 200 },
+  "POST /users": {
     expect: 201,
     body: {
       username: "fixture.nova",
@@ -83,13 +84,13 @@ export const FIXTURES = {
       return undefined;
     },
   },
-  getUser: { expect: 200, setup: newUser },
-  patchUser: { expect: 200, body: { displayName: "Nome editado", version: 1 }, setup: newUser },
-  deleteUser: { expect: 204, setup: newUser },
-  resetPassword: { expect: 200, setup: newUser },
+  "GET /users/:id": { expect: 200, setup: newUser },
+  "PATCH /users/:id": { expect: 200, body: { displayName: "Nome editado", version: 1 }, setup: newUser },
+  "DELETE /users/:id": { expect: 204, setup: newUser },
+  "POST /users/:id/reset-password": { expect: 200, setup: newUser },
 
-  listRoles: { expect: 200 },
-  createRole: {
+  "GET /roles": { expect: 200 },
+  "POST /roles": {
     expect: 201,
     body: { name: "Perfil novo da fixture", description: "Criado pela varredura" },
     setup: (ctx) => {
@@ -97,8 +98,8 @@ export const FIXTURES = {
       return undefined;
     },
   },
-  getRole: { expect: 200, setup: newRole },
-  putRole: {
+  "GET /roles/:id": { expect: 200, setup: newRole },
+  "PUT /roles/:id": {
     expect: 200,
     body: {
       name: "Perfil editado da fixture",
@@ -112,11 +113,11 @@ export const FIXTURES = {
       return newRole(ctx);
     },
   },
-  deleteRole: { expect: 204, setup: newRole },
-  listResources: { expect: 200 },
+  "DELETE /roles/:id": { expect: 204, setup: newRole },
+  "GET /resources": { expect: 200 },
 
-  listAreas: { expect: 200 },
-  createArea: {
+  "GET /areas": { expect: 200 },
+  "POST /areas": {
     expect: 201,
     body: { name: "Área nova da fixture" },
     setup: (ctx) => {
@@ -124,7 +125,7 @@ export const FIXTURES = {
       return undefined;
     },
   },
-  patchArea: {
+  "PATCH /areas/:id": {
     expect: 200,
     body: { name: "Área renomeada da fixture", version: 1 },
     setup: (ctx) => {
@@ -132,5 +133,5 @@ export const FIXTURES = {
       return newArea(ctx);
     },
   },
-  deleteArea: { expect: 204, setup: newArea },
-} satisfies Record<string, RouteFixture>;
+  "DELETE /areas/:id": { expect: 204, setup: newArea },
+} satisfies RouteFixtures;
