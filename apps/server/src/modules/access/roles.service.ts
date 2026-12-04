@@ -2,7 +2,7 @@ import type { Permission, ResourceDto, RoleCreate, RoleDetail, RolePut, RoleSumm
 import { ACTION_LABELS } from "@mi/shared";
 import { AppError } from "../../core/http/errors.ts";
 import type { CoreContext } from "../../core/modules/types.ts";
-import { uncoveredGrants } from "./delegation.ts";
+import { delegationPolicy } from "./delegation.ts";
 import { foldName } from "./names.ts";
 import type { AccessRepo, PermissionRow, RoleRow } from "./repo.ts";
 import type { Actor } from "./users.admin.ts";
@@ -24,9 +24,9 @@ import type { Actor } from "./users.admin.ts";
 
 const NAME_TAKEN = "Já existe um perfil com esse nome.";
 const SYSTEM_ROLE = "O perfil Administrador não pode ser alterado nem excluído.";
-const OWN_ROLE = "Você não pode alterar o seu próprio perfil. Peça a um administrador.";
 
 export function createRolesService(ctx: Pick<CoreContext, "clock" | "resources">, repo: AccessRepo) {
+  const delegation = delegationPolicy((roleId) => repo.grantsForRole(roleId));
   const now = () => ctx.clock().toISOString();
 
   function load(id: number): RoleRow {
@@ -138,20 +138,15 @@ export function createRolesService(ctx: Pick<CoreContext, "clock" | "resources">
     replace(id: number, input: RolePut, actor: Actor): { before: RoleDetail; after: RoleDetail } {
       const before = this.get(id);
       if (before.isSystem) throw new AppError("forbidden", { message: SYSTEM_ROLE });
-      if (!actor.isAdmin && actor.roleId === id) throw new AppError("forbidden", { message: OWN_ROLE });
       nameFree(input.name, id);
       const rows = validateMatrix(input.permissions);
-      if (!actor.isAdmin) {
-        const wider = uncoveredGrants(actor.grants, before.permissions, rows);
-        if (wider.length > 0) {
-          const labels = wider.map(
-            (c) => `${ctx.resources.get(c.resource)?.label ?? c.resource}: ${ACTION_LABELS[c.action]}`,
-          );
-          throw new AppError("forbidden", {
-            message: `Você só pode conceder permissões que você também tem. Fora do seu alcance: ${labels.join("; ")}.`,
-          });
-        }
-      }
+      delegation.assertCanEditRole(
+        actor,
+        id,
+        before.permissions,
+        rows,
+        (c) => `${ctx.resources.get(c.resource)?.label ?? c.resource}: ${ACTION_LABELS[c.action]}`,
+      );
       let ok: boolean;
       try {
         ok = repo.replaceRole(

@@ -160,7 +160,15 @@ export interface ResourceRegistry {
   all(): ResourceDefinition[];
 }
 
+/** Quem faz a requisição, do ponto de vista das permissões. */
+export interface Principal {
+  isAdmin: boolean;
+  grants: Grant[];
+}
+
 export interface Authz {
+  /** Permissões de quem faz a requisição (lidas uma vez por requisição). */
+  principal(user: AuthUser): Promise<Principal>;
   /** Lança 403 (auditado) se o usuário não tiver a ação em nenhum alcance. */
   check(session: SessionInfo, resource: string, action: Action, ip?: string): Promise<void>;
   /** Restrição a aplicar no WHERE do repositório. */

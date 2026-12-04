@@ -35,7 +35,7 @@ export function accessRoutes(r: Router, ctx: CoreContext, s: AccessRouteServices
 
   async function actor(c: C): Promise<Actor> {
     const { user, sessionId } = session(c);
-    const { isAdmin, grants } = await ctx.providers.permissionProvider.grantsFor(user.id);
+    const { isAdmin, grants } = await ctx.authz.principal(user);
     return { id: user.id, isAdmin, sessionId, roleId: user.role.id, grants };
   }
 

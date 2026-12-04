@@ -3,7 +3,7 @@ import { transaction } from "../../core/db/connection.ts";
 import { AppError } from "../../core/http/errors.ts";
 import type { CoreContext } from "../../core/modules/types.ts";
 import type { AccessService, SessionService } from "../service-contracts.ts";
-import { type Cell, uncoveredGrants } from "./delegation.ts";
+import { type Cell, delegationPolicy } from "./delegation.ts";
 import type { AccessRepo, UserChanges, UserWithRoleRow } from "./repo.ts";
 
 /**
@@ -35,9 +35,6 @@ export interface UserUpdateResult {
 }
 
 const ADMIN_ONLY = "Só um administrador pode alterar contas e o perfil de administrador.";
-const OWN_ROLE = "Você não pode trocar o seu próprio perfil. Peça a um administrador.";
-const WIDER_ROLE = "Você só pode atribuir perfis com permissões que você também tem.";
-const WIDER_TARGET = "Esta conta tem permissões que você não tem; só um administrador pode alterá-la.";
 
 export function toUserDto(u: UserWithRoleRow): UserDto {
   return {
@@ -79,26 +76,9 @@ export function createUserAdmin(
     if (touchesAdmin && !actor.isAdmin) throw new AppError("forbidden", { message: ADMIN_ONLY });
   }
 
-  /** As permissões do perfil cabem inteiras nas de quem age? */
-  const coversRole = (actor: Actor, roleId: number) =>
-    uncoveredGrants(actor.grants, [], repo.grantsForRole(roleId)).length === 0;
-
-  /** Delegação: quem não é administrador não troca o próprio perfil nem atribui perfil mais amplo que o seu. */
-  function guardDelegation(actor: Actor, roleId: number, targetId: number | null) {
-    if (actor.isAdmin) return;
-    if (targetId === actor.id) throw new AppError("forbidden", { message: OWN_ROLE });
-    if (!coversRole(actor, roleId)) throw new AppError("forbidden", { message: WIDER_ROLE });
-  }
-
-  /**
-   * Quem não é administrador só administra contas cujo perfil cabe nas suas permissões: sem isso,
-   * redefinir a senha de alguém com perfil mais amplo e entrar como essa pessoa contornaria a
-   * delegação (revisão T114).
-   */
-  function guardTargetCovered(actor: Actor, u: UserWithRoleRow) {
-    if (actor.isAdmin || u.id === actor.id) return;
-    if (!coversRole(actor, u.role_id)) throw new AppError("forbidden", { message: WIDER_TARGET });
-  }
+  const delegation = delegationPolicy((roleId) => repo.grantsForRole(roleId));
+  const manage = (actor: Actor, u: UserWithRoleRow) =>
+    delegation.assertCanManageUser(actor, { id: u.id, roleId: u.role_id });
 
   /** FR-027: chamado dentro da transação, antes de gravar. */
   function guardLastAdmin(u: UserWithRoleRow, staysActiveAdmin: boolean) {
@@ -135,7 +115,7 @@ export function createUserAdmin(
     async create(input: UserCreate, actor: Actor): Promise<UserDto> {
       const role = requireRole(input.roleId);
       guardAdminTarget(actor, role.is_system === 1);
-      guardDelegation(actor, role.id, null);
+      delegation.assertCanAssignRole(actor, role.id, null);
       const { id } = await base.createUser({
         username: input.username,
         displayName: input.displayName,
@@ -154,8 +134,8 @@ export function createUserAdmin(
         const u = load(id);
         const newRole = rest.roleId !== undefined ? requireRole(rest.roleId) : null;
         guardAdminTarget(actor, u.role_is_system === 1 || newRole?.is_system === 1);
-        guardTargetCovered(actor, u);
-        if (newRole && newRole.id !== u.role_id) guardDelegation(actor, newRole.id, u.id);
+        manage(actor, u);
+        if (newRole && newRole.id !== u.role_id) delegation.assertCanAssignRole(actor, newRole.id, u.id);
         const staysAdmin =
           (newRole ? newRole.is_system === 1 : u.role_is_system === 1) &&
           (rest.status ?? u.status) === "active";
@@ -181,7 +161,7 @@ export function createUserAdmin(
       const removed = transaction(conn, () => {
         const u = load(id);
         guardAdminTarget(actor, u.role_is_system === 1);
-        guardTargetCovered(actor, u);
+        manage(actor, u);
         guardLastAdmin(u, false);
         repo.deleteUser(id);
         return toUserDto(u);
@@ -194,7 +174,7 @@ export function createUserAdmin(
     async resetPassword(id: number, actor: Actor): Promise<{ user: UserDto; temporaryPassword: string }> {
       const u = load(id);
       guardAdminTarget(actor, u.role_is_system === 1);
-      guardTargetCovered(actor, u);
+      manage(actor, u);
       const temporaryPassword = await base.resetTemporaryPassword(id);
       // as sessões abertas da conta caem (quem redefiniu a própria senha continua nesta)
       sessions().invalidateUser(id, id === actor.id ? actor.sessionId : undefined);
