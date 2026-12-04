@@ -21,6 +21,15 @@
 - Q: Como o diretório recebe a carga inicial? → A: Importação e exportação CSV (";", UTF-8, compatível com Excel) de departamentos e sistemas, com pré-visualização e relatório de linhas recusadas antes de gravar.
 - Q: O texto deve permitir tabelas? → A: Sim, por um bloco "Tabela" próprio (título, linha de cabeçalho, até 8 colunas e 100 linhas, só texto e links nas células); o bloco de texto continua sem tabelas.
 
+### Session 2026-12-04 (aprovações do plano)
+
+- Q: O Editor pode excluir páginas e itens do diretório? → A: Sim (FR-034 emendada).
+- Q: Quantos eventos de auditoria gera uma importação CSV? → A: Um só, com as contagens (FR-035 e SC-008 emendadas).
+- Q: O rascunho tem salvamento automático? → A: Sim, no servidor, a cada 30 s de edição, com um evento de auditoria por sessão de edição (FR-017a).
+- Q: Qual motor de construtor usar? → A: Editor próprio (decisão de 2026-12-04, substitui o Puck), sem nenhuma exceção à política de segurança do site, com teclado e português nativos.
+- Q: Que cores o editor pode usar? → A: Cores do tema e qualquer cor livre, com verificação de contraste que bloqueia combinações ilegíveis.
+- Q: Quanta liberdade de aparência? → A: Estilos por bloco, opções por tamanho de tela, seções salvas, modelos de página e tema global, todos nesta fase, em duas etapas de entrega.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Montar e publicar uma página (Priority: P1)
@@ -204,6 +213,32 @@ de tela ligado, e passar na verificação automática de acessibilidade das tela
 
 ---
 
+### User Story 7 - Personalizar a aparência e reutilizar seções (Priority: P3)
+
+A responsável pelo site ajusta o tema (cores da marca e cantos) e publica; todas as páginas
+mudam juntas. Uma editora monta uma seção "Destaques" com fundo colorido, salva como seção
+reutilizável e a insere em outra página; depois cria uma página nova a partir do modelo
+"Página de serviço".
+
+**Why this priority**: dá liberdade visual sem código, mas o site funciona com a aparência
+padrão.
+
+**Independent Test**: publicar um tema novo e conferir duas páginas; salvar e reutilizar uma
+seção; criar página por modelo; tentar uma cor de texto ilegível sobre o fundo e ver o bloqueio.
+
+**Acceptance Scenarios**:
+
+1. **Given** permissão de layout, **When** a pessoa muda as cores do tema e publica, **Then**
+   todas as páginas passam a usar as cores novas.
+2. **Given** uma combinação de texto e fundo com contraste insuficiente, **When** a pessoa tenta
+   salvar, **Then** o painel bloqueia e mostra o contraste atual e o mínimo exigido.
+3. **Given** uma seção salva, **When** é inserida em outra página e alterada ali, **Then** a
+   seção original e as outras páginas não mudam.
+4. **Given** um bloco marcado para ocultar no celular, **When** o site é aberto numa tela
+   estreita, **Then** o bloco não aparece.
+
+---
+
 ### Edge Cases
 
 - Duas pessoas editam o mesmo rascunho ao mesmo tempo: a segunda gravação baseada em versão
@@ -270,8 +305,28 @@ de tela ligado, e passar na verificação automática de acessibilidade das tela
   endereços `http`, `https`, `mailto`, `tel` ou páginas internas do site; qualquer outro
   esquema MUST ser recusado. Links externos MUST abrir em nova aba e informar isso a leitores
   de tela.
-- **FR-010**: Aparência editável (cores de fundo de seção, alinhamento, espaçamento, tamanho)
-  MUST ser escolhida entre opções fechadas, nunca por valor livre.
+- **FR-010**: Cada bloco MUST permitir ajustar a aparência por controles do painel: fundo (cor ou
+  imagem enviada ao sistema), cor do texto, espaçamento interno e externo, borda, cantos
+  arredondados, sombra, tamanho de texto da escala do tema e alinhamento. Espaçamentos, cantos,
+  sombras e tamanhos de texto MUST vir de escalas fixas do tema. Cores MUST poder ser do tema ou
+  livres (código de cor), e o sistema MUST bloquear a gravação de combinações de texto e fundo
+  com contraste abaixo de 4,5:1 (3:1 para texto grande). Ninguém MUST poder escrever código de
+  estilo, HTML ou script livre.
+- **FR-010a**: Seções MUST aceitar de 1 a 4 colunas em proporções pré-definidas (ex.: 1-1, 1-2,
+  2-1, 1-2-1), grade e aninhamento (até o limite da FR-012).
+- **FR-010b**: Cada bloco MUST poder ser ocultado no celular ou no computador, e seções MUST
+  permitir escolher se as colunas empilham no celular e em que ordem. O editor MUST oferecer
+  pré-visualização nas larguras de celular, tablet e computador.
+- **FR-010c**: Quem pode editar páginas MUST poder salvar uma seção montada para reutilizá-la em
+  outras páginas (cópia independente) e criar páginas a partir de modelos; o Administrador e quem
+  tem permissão de layout MUST poder gerenciar os modelos e seções salvas compartilhadas.
+- **FR-010d**: O site MUST ter um tema global, editável por quem tem permissão de layout, com
+  cores da marca, fonte (entre as oferecidas pelo sistema), cantos e espaçamento base; o tema
+  segue o mesmo fluxo de rascunho, pré-visualização, publicação e histórico do cabeçalho e
+  rodapé.
+- **FR-010e**: O site público MUST aplicar a aparência escolhida sem aceitar nem executar código
+  vindo do conteúdo; valores de aparência inválidos MUST ser descartados (nunca exibidos como
+  vieram).
 - **FR-011**: O servidor MUST validar todo conteúdo salvo contra a lista de blocos registrados e
   seus campos, e MUST recusar blocos desconhecidos, campos extras e valores inválidos, mesmo que
   o navegador não tenha recusado.
@@ -297,6 +352,9 @@ de tela ligado, e passar na verificação automática de acessibilidade das tela
 
 - **FR-017**: Páginas, menu, cabeçalho e rodapé MUST ter rascunho separado da versão publicada;
   salvar MUST alterar só o rascunho.
+- **FR-017a**: O rascunho MUST ser salvo automaticamente no servidor a cada 30 segundos de
+  edição com alterações (e ao sair do editor), sem publicar nada; a pessoa vê quando foi o último
+  salvamento. Salvamentos automáticos seguem o controle de versão (FR-022).
 - **FR-018**: O painel MUST permitir pré-visualizar o rascunho exatamente como o visitante o
   verá, incluindo menu, cabeçalho e rodapé (rascunhos ou publicados, à escolha), sem que a
   pré-visualização fique acessível ao público.
@@ -367,11 +425,15 @@ de tela ligado, e passar na verificação automática de acessibilidade das tela
 - **FR-033**: Navegação e layout global MUST ter apenas alcance Nenhum/Todos (não há dono nem
   área).
 - **FR-034**: Os perfis padrão MUST receber permissões iniciais coerentes: Administrador com tudo;
-  Editor com ver, criar, editar e publicar em páginas (Todos), navegação, layout e diretório;
+  Editor com ver, criar, editar, publicar e excluir em páginas (Todos), ver, criar, editar e
+  excluir no diretório, e ver, editar e publicar em navegação e layout;
   Autor com ver e criar páginas e editar as próprias, sem publicar.
 - **FR-035**: Toda criação, alteração, envio para revisão, devolução, publicação, despublicação, restauração de versão e
   exclusão de página, menu, cabeçalho, rodapé, item do diretório e imagem MUST gerar exatamente
   um evento de auditoria com identificador, endereço e número de versão, sem o conteúdo inteiro.
+  Exceções: os salvamentos automáticos de uma mesma sessão de edição (FR-017a) geram um único
+  evento de alteração; uma importação CSV do diretório (FR-027a) gera um único evento com as
+  contagens de criados, atualizados e recusados.
 - **FR-036**: Toda recusa de permissão nestas operações MUST ser registrada na auditoria (mesmo
   padrão da fase 001).
 
@@ -438,6 +500,10 @@ de tela ligado, e passar na verificação automática de acessibilidade das tela
   departamento superior e área de permissão opcionais.
 - **Sistema**: link para um sistema interno ou externo exibido no diretório (campos em FR-027).
 - **Visibilidade dos campos do diretório**: para cada campo, público, só com login ou oculto.
+- **Tema**: cores da marca, fonte, cantos e espaçamento base do site, com rascunho, versão
+  publicada e histórico.
+- **Seção salva**: seção montada guardada para reutilização, com nome e autor.
+- **Modelo de página**: estrutura inicial para criar páginas, com nome e descrição.
 - **Categoria do diretório**: agrupamento de departamentos ou sistemas, com nome e ordem.
 
 ## Success Criteria *(mandatory)*
@@ -462,7 +528,7 @@ de tela ligado, e passar na verificação automática de acessibilidade das tela
 - **SC-007**: 100% das tentativas de gravar conteúdo fora da lista fechada (bloco desconhecido,
   link com esquema proibido, campo extra, HTML livre) são recusadas pelo servidor.
 - **SC-008**: 100% das operações de edição, publicação e exclusão geram exatamente um evento de
-  auditoria, e 100% das operações testadas sem permissão são recusadas.
+  auditoria (com as exceções da FR-035: sessão de salvamento automático e importação CSV), e 100% das operações testadas sem permissão são recusadas.
 - **SC-009**: Depois de restaurar um backup, páginas, menu, layout, diretório e imagens voltam
   exatamente ao estado do momento do backup.
 
@@ -481,8 +547,13 @@ de tela ligado, e passar na verificação automática de acessibilidade das tela
 - A busca desta fase cobre só o diretório (FR-029).
 - Menu e layout global têm permissões próprias, sem dono nem área.
 - Não há agendamento de publicação nesta fase (pode vir com as notícias na 003).
-- A paleta de cores segue a identidade visual do Nexhub, com opções fechadas e contraste
-  validado; não há cor primária configurável nem tema escuro nesta fase.
+- O tema inicial segue a identidade visual do Nexhub; não há tema escuro nesta fase. Ficam fora:
+  posicionamento livre por pixel, redimensionar colunas arrastando, efeitos ao passar o mouse,
+  animações personalizadas e edição de texto direto na página (o texto é editado no painel de
+  propriedades).
+- A camada de liberdade é entregue em duas etapas dentro desta fase: (1) construtor, árvore de
+  blocos, propriedades, estilos e opções por tamanho de tela; (2) tema global, seções salvas e
+  modelos.
 - Um único idioma (português do Brasil).
 - Páginas montadas não ficam disponíveis sem conexão; o cache sem conexão obrigatório é o das
   notícias (fase 003).

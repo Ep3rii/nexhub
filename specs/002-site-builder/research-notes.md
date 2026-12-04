@@ -1,5 +1,12 @@
 # Notas da pesquisa inicial (2026-12-04)
 
+> **Histórico. Superado pela D1 (2026-12-04)**: o Puck saiu do plano por completo. Tudo o que
+> abaixo trata do Puck (iframe, espelhamento de estilos, `overrides`, `usePuck`, dicionário de
+> textos, CLI, `no-external.css`) **não vale mais** e não deve orientar tarefas. As decisões
+> vigentes estão em [research.md](research.md) (R2: editor próprio sobre `@dnd-kit`; R3: CSP
+> estrita sem exceção) e no [plan.md](plan.md). Este arquivo fica só como registro dos riscos
+> levantados na primeira rodada.
+
 Insumo para o `/speckit-plan` da fase 002. Gerado por pesquisa em quatro frentes (site de
 referência, sistema legado como referência funcional, código atual do Nexhub e Puck). Os números
 de tamanho de bundle foram medidos fora do projeto e precisam ser reconfirmados no plano.
