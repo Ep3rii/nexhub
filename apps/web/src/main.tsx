@@ -10,7 +10,7 @@ const AdminApp = lazy(() => import("./admin/index.tsx"));
 
 function Loading() {
   return (
-    <p role="status" className="p-8 text-slate-700">
+    <p role="status" className="p-8 text-ink-700">
       Carregando…
     </p>
   );

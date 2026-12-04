@@ -15,7 +15,7 @@ export default function SettingsPage() {
   const setData = (next: SettingsResponse) => settings.setData(next);
 
   const trigger =
-    "rounded-t px-4 py-2 text-slate-800 hover:bg-slate-100 data-[state=active]:border-b-2 data-[state=active]:border-blue-700 data-[state=active]:font-semibold data-[state=active]:text-blue-900";
+    "rounded-t px-4 py-2 text-ink-800 hover:bg-ink-100 data-[state=active]:border-b-2 data-[state=active]:border-brand-700 data-[state=active]:font-semibold data-[state=active]:text-brand-900";
 
   return (
     <section className="flex flex-col gap-4">
@@ -23,7 +23,7 @@ export default function SettingsPage() {
       <ProblemAlert problem={error} />
       {data ? (
         <Tabs.Root defaultValue="security" className="flex flex-col gap-4">
-          <Tabs.List aria-label="Seções das configurações" className="flex gap-1 border-b border-slate-300">
+          <Tabs.List aria-label="Seções das configurações" className="flex gap-1 border-b border-ink-300">
             <Tabs.Trigger value="security" className={trigger}>
               Segurança
             </Tabs.Trigger>
@@ -67,7 +67,7 @@ export default function SettingsPage() {
           </Tabs.Content>
         </Tabs.Root>
       ) : !error ? (
-        <p role="status" className="text-slate-700">
+        <p role="status" className="text-ink-700">
           Carregando…
         </p>
       ) : null}

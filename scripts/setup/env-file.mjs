@@ -26,7 +26,7 @@ function quote(value) {
   throw new SetupError("Valor do .env com aspas simples e crase ao mesmo tempo não é suportado.");
 }
 
-const HEADER = `# Modelo Intranet — configuração (contracts/config.md).
+const HEADER = `# Nexhub — configuração (contracts/config.md).
 # Gerado pelo "node setup.mjs install". Contém segredos: não copie nem compartilhe.
 `;
 

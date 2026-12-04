@@ -83,7 +83,7 @@ function windowsInstall(layout) {
     winsw(layout.root, "uninstall", { optional: true });
   }
   copyFileSync(source, winswExe(layout.root));
-  const template = readFileSync(join(layout.root, "deploy", "windows", "modelo-intranet.xml.tpl"), "utf8");
+  const template = readFileSync(join(layout.root, "deploy", "windows", "nexhub.xml.tpl"), "utf8");
   const xml = render(template, {
     NODE: xmlEscape(layout.node),
     SERVER: xmlEscape(layout.server),
@@ -129,14 +129,14 @@ function linuxInstall(layout) {
   const withSpace = [layout.node, layout.root, layout.dataDir].find((p) => /\s/.test(p));
   if (withSpace) {
     throw new SetupError(
-      `O caminho "${withSpace}" tem espaço, o que o systemd não aceita aqui. Instale numa pasta sem espaços, por exemplo /opt/modelo-intranet.`,
+      `O caminho "${withSpace}" tem espaço, o que o systemd não aceita aqui. Instale numa pasta sem espaços, por exemplo /opt/nexhub.`,
     );
   }
   if (!linuxUserExists()) {
     throw new SetupError(`O usuário "${SERVICE_USER}" não existe. Rode "node setup.mjs install" primeiro.`);
   }
   runOrFail("chown", ["-R", `${SERVICE_USER}:${SERVICE_USER}`, layout.dataDir], `chown de ${layout.dataDir}`);
-  const template = readFileSync(join(layout.root, "deploy", "linux", "modelo-intranet.service.tpl"), "utf8");
+  const template = readFileSync(join(layout.root, "deploy", "linux", "nexhub.service.tpl"), "utf8");
   const unit = render(template, {
     NODE: layout.node,
     SERVER: layout.server,

@@ -1,4 +1,4 @@
-# Modelo Intranet com Docker Compose (opcional).
+# Nexhub com Docker Compose (opcional).
 #
 # 1. Copie deploy/docker/compose.env.example para deploy/docker/compose.env e preencha.
 # 2. Primeira vez (cria banco, administrador e chave de backup; senhas só pela entrada padrão):
@@ -10,7 +10,7 @@ services:
     build:
       context: ../..
       dockerfile: deploy/docker/Dockerfile
-    image: modelo-intranet:local
+    image: nexhub:local
     env_file: compose.env
     ports:
       - "8020:8020"

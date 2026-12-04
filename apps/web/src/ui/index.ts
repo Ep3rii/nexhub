@@ -1,4 +1,5 @@
 export { Alert, type AlertProps } from "./Alert.tsx";
+export { BrandLogo, BrandSymbol } from "./Brand.tsx";
 export { Button, type ButtonProps } from "./Button.tsx";
 export { Checkbox, type CheckboxProps } from "./Checkbox.tsx";
 export { cn } from "./cn.ts";

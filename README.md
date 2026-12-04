@@ -1,7 +1,9 @@
-# Modelo Intranet
+<img src="design/marca/01-logo/horizontal/nexhub-logo-horizontal.svg" alt="Nexhub" height="56">
 
-[![CI](https://github.com/Ep3rii/modelo-intranet/actions/workflows/ci.yml/badge.svg)](https://github.com/Ep3rii/modelo-intranet/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/release-0.1.0--alpha.2-orange)](https://github.com/Ep3rii/modelo-intranet/releases)
+# Nexhub
+
+[![CI](https://github.com/Ep3rii/nexhub/actions/workflows/ci.yml/badge.svg)](https://github.com/Ep3rii/nexhub/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/badge/release-0.1.0--alpha.2-orange)](https://github.com/Ep3rii/nexhub/releases)
 
 Intranet auto-hospedada com painel administrativo e construtor visual de páginas. Substitui o site
 WordPress legado.
@@ -36,11 +38,11 @@ Próxima etapa: validação completa da especificação 001 em servidores Window
 
 ## Instalar
 
-1. Baixe `modelo-intranet-<versão>.zip` nas [releases](https://github.com/Ep3rii/modelo-intranet/releases).
+1. Baixe `nexhub-<versão>.zip` nas [releases](https://github.com/Ep3rii/nexhub/releases).
    Confira o arquivo com o `.sha256` publicado junto.
 2. Extraia fora de pastas de perfil:
-   - Windows: `C:\ModeloIntranet` (a conta do serviço não lê `C:\Users\...`);
-   - Linux: `/opt/modelo-intranet`.
+   - Windows: `C:\Nexhub` (a conta do serviço não lê `C:\Users\...`);
+   - Linux: `/opt/nexhub`.
 3. Na pasta extraída, como **Administrador** (Windows) ou **root** (Linux):
 
    ```sh
@@ -145,7 +147,7 @@ npm run dev       # servidor (8020) + Vite (5173); na 1ª vez imprime a senha do
 npm run check     # tipos + Biome + testes (Vitest)
 npm run build && npm run test:e2e   # painel no navegador contra o build instalado (Playwright)
 npm run test:a11y                   # axe (WCAG 2.2 AA) e teclado no painel e no site público
-npm run package   # release/modelo-intranet-<versão>.zip
+npm run package   # release/nexhub-<versão>.zip
 ```
 
 | Pasta             | Conteúdo                                                                                     |
@@ -155,6 +157,7 @@ npm run package   # release/modelo-intranet-<versão>.zip
 | `packages/shared` | Esquemas Zod e tipos compartilhados entre servidor e navegador                               |
 | `scripts`         | `setup.mjs` (instalação, serviço, doctor, recuperação), empacotamento e verificações         |
 | `deploy`          | Arquivos de serviço do Windows e do Linux e a imagem Docker                                  |
+| `design/marca`    | Pacote de marca (logos, ícones, telas, guia) — fonte oficial da identidade visual            |
 | `specs`           | Especificações no fluxo [spec-kit](https://github.com/github/spec-kit): spec, plano, tarefas |
 
 Arquitetura, contrato de módulo e como criar um módulo: [docs/arquitetura.md](docs/arquitetura.md).
@@ -162,11 +165,29 @@ Arquitetura, contrato de módulo e como criar um módulo: [docs/arquitetura.md](
 O trabalho segue o spec-kit: cada etapa tem especificação, plano e tarefas em `specs/`, e a
 constituição do projeto fica em `.specify/memory/constitution.md`.
 
-O CI roda nos pushes e PRs:
+### Identidade visual
 
-- `check` no Ubuntu e no Windows;
-- os testes E2E e de acessibilidade;
-- o pacote e a instalação dele, inclusive como serviço do Windows e em Docker.
+O pacote de marca fica em [design/marca](design/marca/LEIAME.md) (cores, tipografia e usos no
+guia). No código:
+
+- cores em `apps/web/src/styles/index.css`: escala `brand-*` (Índigo → Navy) e `ink-*` (neutros);
+- fonte Inter, servida pelo próprio servidor (`@fontsource-variable/inter`);
+- logos em `apps/web/src/ui/Brand.tsx`;
+- ícones do navegador e do PWA gerados a partir do pacote com `node scripts/brand-icons.mjs`
+  (usa o Chromium do Playwright; os arquivos gerados ficam no repositório).
+
+### CI
+
+O CI roda em cada PR e em cada push na `main` (um commit novo cancela a execução anterior da
+mesma branch):
+
+- `check` no Ubuntu e no Windows, em paralelo;
+- depois do `check` do Ubuntu: testes E2E e de acessibilidade, o pacote e a instalação dele,
+  inclusive como serviço do Windows e em Docker.
+
+Os seis checks são obrigatórios para o merge na `main`; a branch não precisa estar atualizada
+com a `main`. Com o auto-merge ligado no PR, o GitHub mescla sozinho quando tudo passa, e a
+branch é apagada depois do merge.
 
 Para contribuir, siga o modelo de PR do repositório.
 

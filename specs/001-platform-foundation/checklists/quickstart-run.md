@@ -17,10 +17,10 @@ cenário segue o [quickstart](../quickstart.md).
 - [ ] Uma VM **Debian 12 ou Ubuntu 24.04**, limpa, com o Node.js 26 (pacote oficial
       `nodesource` ou binário em `/usr/local/bin`).
 - [ ] Uma terceira máquina na mesma rede, para testar o acesso de "fora" (cenário 8).
-- [ ] O pacote `modelo-intranet-0.1.0-alpha.2.zip` e o `.sha256`, baixados da página de releases.
+- [ ] O pacote `nexhub-<versão>.zip` e o `.sha256`, baixados da página de releases.
 - [ ] Conferir o hash:
-  - Windows: `Get-FileHash modelo-intranet-0.1.0-alpha.2.zip -Algorithm SHA256`;
-  - Linux: `sha256sum -c modelo-intranet-0.1.0-alpha.2.zip.sha256`.
+  - Windows: `Get-FileHash nexhub-<versão>.zip -Algorithm SHA256`;
+  - Linux: `sha256sum -c nexhub-<versão>.zip.sha256`.
 - [ ] Um cronômetro, para os cenários 1 e 9.
 - [ ] Para o cenário 5: um certificado de teste `.pfx` com senha, emitido para o nome da VM.
 
@@ -33,8 +33,8 @@ Senhas sugeridas para o teste (anote as que usar):
 
 | # | Passos | Esperado | OK? | Anotações |
 |---|---|---|---|---|
-| 1 | **Windows.** Inicie o cronômetro. Extraia o zip em `C:\ModeloIntranet`. Abra o PowerShell **como Administrador** nessa pasta e rode `node setup.mjs`. Responda ao assistente: transporte HTTP, porta 8020, endereço `http://<nome-da-vm>:8020`. Pare o cronômetro quando `http://<nome-da-vm>:8020/` mostrar o nome do site. | O serviço `modelo-intranet` aparece rodando em `services.msc`, com início automático; a página mostra o nome do site; menos de **10 min** no total | [ ] | Tempo: |
-| 2 | **Linux.** Extraia em `/opt/modelo-intranet` e rode `sudo node setup.mjs` com as mesmas respostas. Depois rode `systemctl status modelo-intranet`. | Status `active (running)`; o site responde | [ ] | |
+| 1 | **Windows.** Inicie o cronômetro. Extraia o zip em `C:\Nexhub`. Abra o PowerShell **como Administrador** nessa pasta e rode `node setup.mjs`. Responda ao assistente: transporte HTTP, porta 8020, endereço `http://<nome-da-vm>:8020`. Pare o cronômetro quando `http://<nome-da-vm>:8020/` mostrar o nome do site. | O serviço `nexhub` aparece rodando em `services.msc`, com início automático; a página mostra o nome do site; menos de **10 min** no total | [ ] | Tempo: |
+| 2 | **Linux.** Extraia em `/opt/nexhub` e rode `sudo node setup.mjs` com as mesmas respostas. Depois rode `systemctl status nexhub`. | Status `active (running)`; o site responde | [ ] | |
 | 3 | Reinicie as duas VMs. Assim que o login no sistema operacional aparecer, abra o site. | O site responde em menos de **1 min** | [ ] | Win: · Linux: |
 | 4 | Rode `node setup.mjs` de novo nas duas. Depois confira se o administrador ainda entra com a mesma senha. | Só oferece reconfigurar o serviço; não pede nem troca senhas; os dados continuam | [ ] | |
 | — | `node setup.mjs doctor` nas duas | Nada em vermelho | [ ] | |
@@ -62,7 +62,7 @@ Senhas sugeridas para o teste (anote as que usar):
 | 11 | Crie o usuário "x.teste". Em **Backups**, clique em **Gerar backup agora**. Exclua x.teste. **Troque a senha de backup**. Restaure o backup com a senha **nova**. | x.teste volta; todos precisam entrar de novo; aparece um backup "Segurança"; em **Auditoria**, a exclusão de x.teste continua registrada | [ ] | |
 | 12 | Tente restaurar com a senha errada. Depois baixe um backup, troque alguns bytes no meio do arquivo (ou use um arquivo qualquer renomeado para `.mibk`) e envie-o em **Enviar arquivo**. | Senha errada: "Senha de backup incorreta", sem manutenção. Arquivo adulterado: recusado como inválido. Nada muda | [ ] | |
 | 13 | Na máquina de desenvolvimento: `npm run bench:backup`. | Backup e restauração de 1 GB, cada um com menos de 5 min | [ ] | Backup: · Restauração: |
-| 20 | **Queda (Linux):** comece uma restauração e, assim que o site entrar em manutenção, rode `sudo systemctl kill -s KILL modelo-intranet`. Suba o serviço de novo. Repita no Windows com `taskkill /F /IM node.exe`. | O serviço volta sozinho; site e painel funcionam; usuários e arquivos são todos do mesmo momento (o de antes ou o do backup, nunca uma mistura); a auditoria registra a restauração | [ ] | |
+| 20 | **Queda (Linux):** comece uma restauração e, assim que o site entrar em manutenção, rode `sudo systemctl kill -s KILL nexhub`. Suba o serviço de novo. Repita no Windows com `taskkill /F /IM node.exe`. | O serviço volta sozinho; site e painel funcionam; usuários e arquivos são todos do mesmo momento (o de antes ou o do backup, nunca uma mistura); a auditoria registra a restauração | [ ] | |
 
 ## Auditoria e site (US5, US6)
 

@@ -5,7 +5,7 @@ Sync Impact Report
   nome da variável de proxy alinhado a `MI_TRUSTED_PROXIES`.
 - Templates: sem impacto. Código: nenhum ainda.
 -->
-# Modelo Intranet Constitution
+# Nexhub Constitution
 
 ## Core Principles
 

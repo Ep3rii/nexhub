@@ -1,8 +1,8 @@
 {
-  "name": "modelo-intranet",
+  "name": "nexhub",
   "version": "0.1.0-alpha.2",
   "private": true,
-  "description": "Modelo Intranet — intranet auto-hospedada com construtor visual",
+  "description": "Nexhub — intranet auto-hospedada com construtor visual",
   "license": "UNLICENSED",
   "type": "module",
   "engines": {

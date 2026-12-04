@@ -15,7 +15,7 @@ describe(".env: ida e volta", () => {
   it.each([
     ["simples", "abc123"],
     ["espaço", "Intranet da Prefeitura"],
-    ["caminho Windows", String.raw`C:\ModeloIntranet\certs\novo.pfx`],
+    ["caminho Windows", String.raw`C:\Nexhub\certs\novo.pfx`],
     ["apóstrofo e barras", String.raw`C:\Users\O'Neil\certs\new.pfx`],
     ["aspas duplas", 'Nome "entre aspas"'],
     ["cifrão", "a$b"],

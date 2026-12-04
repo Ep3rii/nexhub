@@ -1,11 +1,11 @@
 <!--
-  Modelo Intranet: serviço do Windows via WinSW v2.14 (https://github.com/winsw/winsw, MIT).
-  Gerado por "node setup.mjs service install" a partir de deploy/windows/modelo-intranet.xml.tpl.
+  Nexhub: serviço do Windows via WinSW v2.14 (https://github.com/winsw/winsw, MIT).
+  Gerado por "node setup.mjs service install" a partir de deploy/windows/nexhub.xml.tpl.
   Não edite a cópia gerada: rode o comando de novo.
 -->
 <service>
-  <id>modelo-intranet</id>
-  <name>Modelo Intranet</name>
+  <id>nexhub</id>
+  <name>Nexhub</name>
   <description>Intranet Modelo (Node.js). Dados em {{DATA_DIR}}.</description>
   <executable>{{NODE}}</executable>
   <arguments>"{{SERVER}}" "--env={{ENV_FILE}}"</arguments>

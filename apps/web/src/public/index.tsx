@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { BrandSymbol } from "../ui/Brand.tsx";
 
 /**
  * Site público provisório (FR-060, US6). Não importa nada do painel (FR-061; regra do Biome).
@@ -6,8 +7,8 @@ import { useEffect, useState } from "react";
  * então o app instalado (PWA) mostra o nome certo mesmo sem rede.
  */
 
-const DEFAULT_NAME = "Modelo Intranet";
-const STORAGE_KEY = "mi.site.name";
+const DEFAULT_NAME = "Nexhub";
+const STORAGE_KEY = "nexhub.site.name";
 
 function storedName(): string {
   try {
@@ -47,25 +48,33 @@ export function PublicApp({ path }: { path: string }) {
   }, [name, path]);
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-3xl flex-col justify-center gap-4 p-8">
-      {path === "/" ? (
-        <>
-          <h1 className="text-4xl font-semibold text-slate-900">{name}</h1>
-          <p className="text-lg text-slate-700">
-            Em breve, as notícias e os conteúdos da intranet estarão aqui.
-          </p>
-        </>
-      ) : (
-        <>
-          <h1 className="text-3xl font-semibold text-slate-900">Página não encontrada</h1>
-          <p className="text-slate-700">O endereço acessado não existe.</p>
-          <p>
-            <a className="text-blue-800 underline" href="#/">
-              Voltar ao início
-            </a>
-          </p>
-        </>
-      )}
-    </main>
+    <div className="flex min-h-screen flex-col bg-ink-50">
+      <header className="surface-dark bg-brand-900 text-white">
+        <div className="mx-auto flex max-w-5xl items-center gap-3 px-6 py-3">
+          <BrandSymbol />
+          <span className="text-lg font-semibold">{name}</span>
+        </div>
+      </header>
+      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center gap-4 px-6 py-12">
+        {path === "/" ? (
+          <>
+            <h1 className="text-4xl font-semibold text-brand-900">{name}</h1>
+            <p className="text-lg text-ink-700">
+              Em breve, as notícias e os conteúdos da intranet estarão aqui.
+            </p>
+          </>
+        ) : (
+          <>
+            <h1 className="text-3xl font-semibold text-brand-900">Página não encontrada</h1>
+            <p className="text-ink-700">O endereço acessado não existe.</p>
+            <p>
+              <a className="text-brand-800 underline" href="#/">
+                Voltar ao início
+              </a>
+            </p>
+          </>
+        )}
+      </main>
+    </div>
   );
 }

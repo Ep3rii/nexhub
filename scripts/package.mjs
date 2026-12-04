@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// `npm run package` (T054): build do web e do servidor → release/modelo-intranet-<versão>.zip
+// `npm run package` (T054): build do web e do servidor → release/nexhub-<versão>.zip
 // com dist/, LICENSES/ (avisos de terceiros, T113), setup.mjs, scripts/setup/ e deploy/. Um único
 // pacote para Windows e Linux.
 
@@ -13,7 +13,7 @@ import { writeZip } from "./zip.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const { version } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
-const name = `modelo-intranet-${version}`;
+const name = `nexhub-${version}`;
 
 function* files(dir) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {

@@ -47,13 +47,13 @@ export function Table<T>({
   const pages = pagination ? pageCount(pagination.total, pagination.pageSize) : 1;
   return (
     <div className="flex flex-col gap-3">
-      <div className="overflow-x-auto rounded-md border border-slate-300">
+      <div className="overflow-x-auto rounded-md border border-ink-300">
         <table className="w-full border-collapse text-left text-sm" aria-busy={busy || undefined}>
           <caption className={showCaption ? "p-3 text-left font-semibold" : "sr-only"}>{caption}</caption>
-          <thead className="bg-slate-100">
+          <thead className="bg-ink-100">
             <tr>
               {columns.map((c) => (
-                <th key={c.key} scope="col" className="px-3 py-2 font-semibold text-slate-900">
+                <th key={c.key} scope="col" className="px-3 py-2 font-semibold text-ink-900">
                   {c.header}
                 </th>
               ))}
@@ -62,13 +62,13 @@ export function Table<T>({
           <tbody>
             {rows.length === 0 ? (
               <tr>
-                <td colSpan={columns.length} className="px-3 py-6 text-center text-slate-700">
+                <td colSpan={columns.length} className="px-3 py-6 text-center text-ink-700">
                   {emptyMessage}
                 </td>
               </tr>
             ) : (
               rows.map((row) => (
-                <tr key={rowKey(row)} className="border-t border-slate-200">
+                <tr key={rowKey(row)} className="border-t border-ink-200">
                   {columns.map((c) =>
                     c.rowHeader ? (
                       <th key={c.key} scope="row" className={c.className ?? "px-3 py-2 font-medium"}>
@@ -91,7 +91,7 @@ export function Table<T>({
           aria-label={`Paginação de ${caption}`}
           className="flex flex-wrap items-center justify-between gap-2"
         >
-          <p className="text-sm text-slate-700" aria-live="polite">
+          <p className="text-sm text-ink-700" aria-live="polite">
             Página {pagination.page} de {pages} · {pagination.total}{" "}
             {pagination.total === 1 ? "registro" : "registros"}
           </p>

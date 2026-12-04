@@ -13,7 +13,7 @@ em produção com dados reais.
 ## Como reportar uma vulnerabilidade
 
 **Não abra issue pública.** Use o
-[aviso privado de segurança](https://github.com/Ep3rii/modelo-intranet/security/advisories/new)
+[aviso privado de segurança](https://github.com/Ep3rii/nexhub/security/advisories/new)
 do GitHub. Ele fica visível só para os mantenedores. Inclua:
 
 - a versão (está no nome do zip instalado) e o sistema (Windows ou Linux, Docker ou não);

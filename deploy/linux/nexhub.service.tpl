@@ -1,15 +1,15 @@
-# Modelo Intranet: unit do systemd.
-# Gerado por "node setup.mjs service install" a partir de deploy/linux/modelo-intranet.service.tpl.
+# Nexhub: unit do systemd.
+# Gerado por "node setup.mjs service install" a partir de deploy/linux/nexhub.service.tpl.
 # Não edite a cópia gerada: rode o comando de novo.
 [Unit]
-Description=Modelo Intranet
+Description=Nexhub
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 Type=simple
-User=modelo-intranet
-Group=modelo-intranet
+User=nexhub
+Group=nexhub
 WorkingDirectory={{ROOT}}
 ExecStart={{NODE}} {{SERVER}} --env={{ENV_FILE}}
 Restart=on-failure

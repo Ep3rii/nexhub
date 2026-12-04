@@ -117,13 +117,13 @@ export default function AuditPage() {
         <a
           href={exportHref}
           download
-          className="inline-flex min-h-10 items-center gap-2 rounded-md border border-slate-400 bg-white px-4 text-sm font-medium text-slate-900 hover:bg-slate-100"
+          className="inline-flex min-h-10 items-center gap-2 rounded-md border border-ink-400 bg-white px-4 text-sm font-medium text-ink-900 hover:bg-ink-100"
         >
           <Download aria-hidden="true" className="size-4" />
           Exportar CSV
         </a>
       </PageHeader>
-      <p className="max-w-3xl text-slate-700">
+      <p className="max-w-3xl text-ink-700">
         Registro somente leitura de todas as ações administrativas e de acesso, guardado por 365 dias. A
         exportação usa os filtros aplicados (até 100 mil linhas).
       </p>
@@ -231,7 +231,7 @@ export default function AuditPage() {
           title={actionLabel(detail.action)}
           footer={<Button onClick={() => setDetail(null)}>Fechar</Button>}
         >
-          <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm text-slate-800">
+          <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm text-ink-800">
             <dt className="font-medium">Quando</dt>
             <dd>{formatDateTime(detail.at)}</dd>
             <dt className="font-medium">Usuário</dt>
@@ -240,7 +240,7 @@ export default function AuditPage() {
             <dd>{detail.ip || "—"}</dd>
             <dt className="font-medium">Ação</dt>
             <dd>
-              {actionLabel(detail.action)} <code className="text-xs text-slate-600">({detail.action})</code>
+              {actionLabel(detail.action)} <code className="text-xs text-ink-600">({detail.action})</code>
             </dd>
             <dt className="font-medium">Recurso</dt>
             <dd>{detail.resource ? resourceLabel(detail.resource) : "—"}</dd>
@@ -249,13 +249,13 @@ export default function AuditPage() {
             <dt className="font-medium">Resultado</dt>
             <dd className={OUTCOME_CLASS[detail.outcome]}>{OUTCOME_LABEL[detail.outcome]}</dd>
           </dl>
-          <h3 className="mt-4 font-medium text-slate-900">Resumo</h3>
+          <h3 className="mt-4 font-medium text-ink-900">Resumo</h3>
           {Object.keys(detail.summary).length ? (
-            <pre className="mt-1 max-h-72 overflow-auto rounded bg-slate-100 p-3 text-xs text-slate-900">
+            <pre className="mt-1 max-h-72 overflow-auto rounded bg-ink-100 p-3 text-xs text-ink-900">
               {JSON.stringify(detail.summary, null, 2)}
             </pre>
           ) : (
-            <p className="text-slate-700">Sem detalhes.</p>
+            <p className="text-ink-700">Sem detalhes.</p>
           )}
         </Dialog>
       ) : null}

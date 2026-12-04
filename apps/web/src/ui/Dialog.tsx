@@ -24,11 +24,11 @@ export interface DialogProps {
 const FOCUSABLE =
   'input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
 
-const overlayClass = "fixed inset-0 z-40 bg-slate-900/55";
+const overlayClass = "fixed inset-0 z-40 bg-ink-900/55";
 const contentClass =
   "fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100vh-2rem)] w-[min(32rem,calc(100vw-2rem))] " +
   "-translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-y-auto rounded-lg bg-white p-6 " +
-  "text-slate-900 shadow-xl focus:outline-none";
+  "text-ink-900 shadow-xl focus:outline-none";
 
 /**
  * Diálogo modal sobre a Radix: prende o foco, trava a rolagem do fundo (via `<style>` com o
@@ -81,7 +81,7 @@ export function Dialog({
           >
             <RadixAlertDialog.Title className="text-lg font-semibold">{title}</RadixAlertDialog.Title>
             {description ? (
-              <RadixAlertDialog.Description className="text-slate-700">
+              <RadixAlertDialog.Description className="text-ink-700">
                 {description}
               </RadixAlertDialog.Description>
             ) : null}
@@ -107,13 +107,13 @@ export function Dialog({
             <RadixDialog.Title className="text-lg font-semibold">{title}</RadixDialog.Title>
             <RadixDialog.Close
               aria-label="Fechar"
-              className="flex min-h-10 min-w-10 items-center justify-center rounded-md text-slate-700 hover:bg-slate-100"
+              className="flex min-h-10 min-w-10 items-center justify-center rounded-md text-ink-700 hover:bg-ink-100"
             >
               <X aria-hidden="true" className="size-5" />
             </RadixDialog.Close>
           </div>
           {description ? (
-            <RadixDialog.Description className="text-slate-700">{description}</RadixDialog.Description>
+            <RadixDialog.Description className="text-ink-700">{description}</RadixDialog.Description>
           ) : null}
           {children}
           {footer && <div className="flex flex-wrap justify-end gap-2">{footer}</div>}

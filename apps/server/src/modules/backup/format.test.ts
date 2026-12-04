@@ -144,7 +144,7 @@ describe(".mibk", () => {
     expect(result.sha256).toMatch(/^[0-9a-f]{64}$/);
     const opened = readBackupHeader(target);
     expect(opened.header).toMatchObject({
-      app: "modelo-intranet",
+      app: "nexhub",
       originKind: "manual",
       paths: ["db", "uploads"],
     });
@@ -219,7 +219,7 @@ describe(".mibk", () => {
       ["magic", (b) => b.write("XXXX", 0)],
       ["versão", (b) => b.writeUInt16BE(2, 4)],
       ["header grande", (b) => b.writeUInt32BE(MAX_HEADER_LENGTH + 1, 6)],
-      ["app", (b) => b.write("modelo-outrosis", b.indexOf("modelo-intranet"))],
+      ["app", (b) => b.write("outro!", b.indexOf("nexhub"))],
     ];
     for (const [label, mutate] of cases) {
       const b = Buffer.from(bytes);

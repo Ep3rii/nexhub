@@ -115,7 +115,7 @@ function answersFromFlags(flags) {
 }
 
 async function answersInteractive(ask, flags) {
-  out.title("Modelo Intranet — instalação");
+  out.title("Nexhub — instalação");
   const siteName = await ask.text("Nome do site", str(flags["site-name"]) ?? "Intranet", (v) =>
     v ? null : "Informe um nome.",
   );

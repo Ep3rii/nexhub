@@ -141,10 +141,10 @@ export default function BackupsPage() {
       header: "Situação",
       render: (r) => (
         <span
-          className={r.status === "failed" ? "text-red-800" : r.status === "running" ? "text-blue-900" : ""}
+          className={r.status === "failed" ? "text-red-800" : r.status === "running" ? "text-brand-900" : ""}
         >
           {STATUS_LABEL[r.status]}
-          {r.error ? <span className="block text-xs text-slate-700">{r.error}</span> : null}
+          {r.error ? <span className="block text-xs text-ink-700">{r.error}</span> : null}
         </span>
       ),
     },
@@ -176,7 +176,7 @@ export default function BackupsPage() {
             <a
               href={`${API_BASE}/backups/${r.id}/download`}
               download
-              className="inline-flex min-h-10 items-center gap-1 rounded-md border border-slate-400 px-3 text-sm text-slate-900 hover:bg-slate-100"
+              className="inline-flex min-h-10 items-center gap-1 rounded-md border border-ink-400 px-3 text-sm text-ink-900 hover:bg-ink-100"
               aria-label={`Baixar backup de ${formatDateTime(r.startedAt)}`}
             >
               <Download aria-hidden="true" className="size-4" />
@@ -428,9 +428,9 @@ function ScheduleForm({ data, onSaved }: { data: BackupListResponse; onSaved: ()
   return (
     <section
       aria-labelledby="agendamento"
-      className="flex max-w-2xl flex-col gap-4 border-t border-slate-300 pt-6"
+      className="flex max-w-2xl flex-col gap-4 border-t border-ink-300 pt-6"
     >
-      <h2 id="agendamento" className="text-lg font-semibold text-slate-900">
+      <h2 id="agendamento" className="text-lg font-semibold text-ink-900">
         Backup automático
       </h2>
       <form onSubmit={save} noValidate className="flex flex-col gap-4">
@@ -515,13 +515,13 @@ function BackupPasswordForm() {
   return (
     <section
       aria-labelledby="senha-backup"
-      className="flex max-w-2xl flex-col gap-4 border-t border-slate-300 pt-6"
+      className="flex max-w-2xl flex-col gap-4 border-t border-ink-300 pt-6"
     >
-      <h2 id="senha-backup" className="text-lg font-semibold text-slate-900">
+      <h2 id="senha-backup" className="text-lg font-semibold text-ink-900">
         Senha de backup
       </h2>
       <Alert variant="warning">{LOST_PASSWORD_WARNING}</Alert>
-      <p className="text-slate-700">
+      <p className="text-ink-700">
         Ao trocar, todos os backups desta instalação passam a abrir com a senha nova. Quem tiver um arquivo
         antigo e a senha antiga não consegue abrir os backups gerados depois da troca.
       </p>

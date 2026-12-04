@@ -10,6 +10,11 @@ A release no GitHub usa a seção da versão como notas (ver `.github/workflows/
 
 ### Alterado
 
+- **O produto agora se chama Nexhub.** Repositório `Ep3rii/nexhub`; pacote `nexhub-<versão>.zip`; serviço `nexhub` no Windows e no Linux (usuário `nexhub`); imagem Docker `nexhub`. Nome padrão do site: "Nexhub".
+- Nova identidade visual: logo, ícones do navegador e do app instalado (PWA), cores e fonte Inter no site e no painel.
+- **Incompatível:** backups gerados até a 0.1.0-alpha.2 (do "Modelo Intranet") não podem ser restaurados nesta versão. Uma instalação anterior precisa ser reinstalada (o serviço tem outro nome): desinstale o serviço antigo com o `setup.mjs` da versão anterior antes de instalar esta.
+- Encerrar o serviço durante um backup automático espera o backup terminar antes de fechar o banco.
+
 - O bloqueio de login passa a ser só por conta (5 falhas em 15 minutos). Não há mais bloqueio por endereço de origem: numa rede em que todos saem pelo mesmo endereço, erros de pessoas diferentes bloqueavam o login de todos. O endereço de cada tentativa continua na auditoria.
 
 - Downloads e exportações em andamento são interrompidos de forma limpa quando uma restauração começa, em qualquer tela.
@@ -94,6 +99,6 @@ Primeira pré-release da especificação 001 (Fundação), para testes em ambien
   - Quem não é administrador só concede permissões que já tem e não altera o próprio perfil.
 - Alterações administrativas registradas na auditoria, com o resumo do que mudou.
 
-[Não lançado]: https://github.com/Ep3rii/modelo-intranet/compare/v0.1.0-alpha.2...HEAD
-[0.1.0-alpha.2]: https://github.com/Ep3rii/modelo-intranet/releases/tag/v0.1.0-alpha.2
-[0.1.0-alpha.1]: https://github.com/Ep3rii/modelo-intranet/releases/tag/v0.1.0-alpha.1
+[Não lançado]: https://github.com/Ep3rii/nexhub/compare/v0.1.0-alpha.2...HEAD
+[0.1.0-alpha.2]: https://github.com/Ep3rii/nexhub/releases/tag/v0.1.0-alpha.2
+[0.1.0-alpha.1]: https://github.com/Ep3rii/nexhub/releases/tag/v0.1.0-alpha.1

@@ -27,7 +27,7 @@ export function isDiskLow({ freeBytes, totalBytes }: DiskInfo): boolean {
  * números). Durante a troca da restauração responde `503` sem tocar no banco.
  */
 /** Cor do tema do PWA (a mesma do painel). */
-export const THEME_COLOR = "#1e3a8a";
+export const THEME_COLOR = "#1B1D5C"; // Nexhub Navy (design/marca)
 
 /** Nome curto para a tela inicial do celular (o manifest recomenda até 12 caracteres). */
 export function shortName(name: string): string {
@@ -62,7 +62,7 @@ export function systemRoutes(r: Router, ctx: CoreContext, diskProbe: DiskProbe):
           start_url: "/#/",
           scope: "/",
           display: "standalone",
-          background_color: "#ffffff",
+          background_color: "#F4F6FB",
           theme_color: THEME_COLOR,
           icons: [
             { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },

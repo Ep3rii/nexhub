@@ -6,7 +6,7 @@
 
 **Status**: Draft
 
-**Input**: User description: "Fundação da plataforma Modelo Intranet: instalação única em Windows e Linux (comando de setup que gera configuração e segredos, cria o administrador inicial e registra o serviço), banco de dados embutido, HTTPS nativo ou atrás de proxy, painel administrativo acessível somente por #/admin com login de contas locais (bloqueio por tentativas, sessão segura, troca de senha, logout), gestão de usuários e perfis com matriz de permissões por recurso (ver/criar/editar/excluir/publicar), registro de auditoria das ações administrativas e backup embutido agendado (banco + arquivos enviados) com retenção configurável, download e restauração pelo painel. O site público em #/ nesta fase mostra apenas uma página provisória com o nome do site. Sem vínculo com o sistema legado."
+**Input**: User description: "Fundação da plataforma Nexhub: instalação única em Windows e Linux (comando de setup que gera configuração e segredos, cria o administrador inicial e registra o serviço), banco de dados embutido, HTTPS nativo ou atrás de proxy, painel administrativo acessível somente por #/admin com login de contas locais (bloqueio por tentativas, sessão segura, troca de senha, logout), gestão de usuários e perfis com matriz de permissões por recurso (ver/criar/editar/excluir/publicar), registro de auditoria das ações administrativas e backup embutido agendado (banco + arquivos enviados) com retenção configurável, download e restauração pelo painel. O site público em #/ nesta fase mostra apenas uma página provisória com o nome do site. Sem vínculo com o sistema legado."
 
 ## Clarifications
 

@@ -1,7 +1,7 @@
 import { LogOut, ShieldAlert } from "lucide-react";
 import { lazy, type ReactNode, Suspense, useEffect, useRef } from "react";
 import { navigate, resolveRoute } from "../../router/index.ts";
-import { Alert, Button, cn } from "../../ui/index.ts";
+import { Alert, BrandLogo, Button, cn } from "../../ui/index.ts";
 import { type AdminScreen, MODULE_SCREENS, type Requirement } from "../modules/index.ts";
 import { useSession } from "../session.tsx";
 import { ChangePasswordPage } from "./ChangePasswordPage.tsx";
@@ -19,8 +19,8 @@ function Home() {
   const name = state.status === "ready" ? state.me.user.displayName : "";
   return (
     <section className="flex flex-col gap-2">
-      <h1 className="text-2xl font-semibold text-slate-900">Olá, {name}</h1>
-      <p className="text-slate-700">Use o menu para administrar a intranet.</p>
+      <h1 className="text-2xl font-semibold text-ink-900">Olá, {name}</h1>
+      <p className="text-ink-700">Use o menu para administrar a intranet.</p>
     </section>
   );
 }
@@ -56,7 +56,7 @@ function InsecureBanner() {
 
 function Loading() {
   return (
-    <p role="status" className="p-8 text-slate-700">
+    <p role="status" className="p-8 text-ink-700">
       Carregando…
     </p>
   );
@@ -135,9 +135,9 @@ export function AdminShell({ path }: { path: string }) {
   else if (!screen) {
     content = (
       <section>
-        <h1 className="text-2xl font-semibold text-slate-900">Página não encontrada</h1>
+        <h1 className="text-2xl font-semibold text-ink-900">Página não encontrada</h1>
         <p className="mt-2">
-          <a className="text-blue-800 underline" href="#/admin">
+          <a className="text-brand-800 underline" href="#/admin">
             Ir para o início do painel
           </a>
         </p>
@@ -155,7 +155,7 @@ export function AdminShell({ path }: { path: string }) {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50">
+    <div className="flex min-h-screen flex-col bg-ink-50">
       {/* botão, não link: o roteamento usa o hash da URL e "#conteudo" trocaria a rota */}
       <button
         type="button"
@@ -165,14 +165,17 @@ export function AdminShell({ path }: { path: string }) {
         Pular para o conteúdo
       </button>
       <InsecureBanner />
-      <header className="flex items-center justify-between gap-4 border-b border-slate-300 bg-white px-6 py-3">
-        <span className="font-semibold text-slate-900">Painel da intranet</span>
+      <header className="flex items-center justify-between gap-4 border-b border-ink-300 bg-white px-6 py-3">
+        <span className="flex items-center gap-3">
+          <BrandLogo className="h-7" />
+          <span className="border-l border-ink-300 pl-3 font-semibold text-brand-900">Painel</span>
+        </span>
         <div className="flex items-center gap-3 text-sm">
-          <span className="text-slate-800">
-            {me.user.displayName} <span className="text-slate-600">({me.user.role.name})</span>
+          <span className="text-ink-800">
+            {me.user.displayName} <span className="text-ink-600">({me.user.role.name})</span>
           </span>
           {!me.mustChangePassword ? (
-            <a className="text-blue-800 underline" href="#/admin/senha">
+            <a className="text-brand-800 underline" href="#/admin/senha">
               Trocar senha
             </a>
           ) : null}
@@ -184,7 +187,7 @@ export function AdminShell({ path }: { path: string }) {
       </header>
       <div className="flex flex-1">
         {!me.mustChangePassword ? (
-          <nav aria-label="Menu do painel" className="w-56 shrink-0 border-r border-slate-300 bg-white p-4">
+          <nav aria-label="Menu do painel" className="w-56 shrink-0 border-r border-ink-300 bg-white p-4">
             <ul className="flex flex-col gap-1">
               {menu.map((s) => {
                 const current = screen?.path === s.path;
@@ -198,8 +201,8 @@ export function AdminShell({ path }: { path: string }) {
                         navigate(s.path);
                       }}
                       className={cn(
-                        "block rounded px-3 py-2 text-slate-800 hover:bg-slate-100",
-                        current && "bg-blue-50 font-semibold text-blue-900",
+                        "block rounded px-3 py-2 text-ink-800 hover:bg-ink-100",
+                        current && "bg-brand-50 font-semibold text-brand-900",
                       )}
                     >
                       {s.menu}

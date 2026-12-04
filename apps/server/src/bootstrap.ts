@@ -164,7 +164,7 @@ export async function readStdinJson(): Promise<unknown> {
  * Quando executado como root no Linux, troca para a conta do serviço antes de abrir `data/`
  * (contracts/cli.md), para que nenhum arquivo fique com outro dono.
  */
-export function dropToServiceUser(user = "modelo-intranet"): void {
+export function dropToServiceUser(user = "nexhub"): void {
   if (process.platform === "win32" || typeof process.getuid !== "function") return;
   if (process.getuid() !== 0) return;
   if (typeof process.setgid !== "function" || typeof process.setuid !== "function") return;

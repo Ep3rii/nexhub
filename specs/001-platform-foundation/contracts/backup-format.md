@@ -90,7 +90,7 @@ Header JSON (sem dados sensíveis):
 
 ```json
 {
-  "app": "modelo-intranet",
+  "app": "nexhub",
   "appVersion": "1.0.0",
   "createdAt": "2026-12-02T05:00:00Z",
   "snapshotAt": "2026-12-02T05:00:01.234Z",

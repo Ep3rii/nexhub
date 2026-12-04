@@ -80,8 +80,8 @@ jobs:
         run: |
           set -euo pipefail
           dir="$(mktemp -d)"
-          unzip -q release/modelo-intranet-*.zip -d "$dir"
-          cd "$dir"/modelo-intranet-*
+          unzip -q release/nexhub-*.zip -d "$dir"
+          cd "$dir"/nexhub-*
           MI_SETUP_ADMIN_PASSWORD="ci-$(openssl rand -hex 12)" \
           MI_SETUP_BACKUP_PASSWORD="ci-$(openssl rand -hex 12)" \
             node setup.mjs install --non-interactive --skip-service --site-name=CI --port=18080 \
@@ -92,7 +92,7 @@ jobs:
           kill %1
       - uses: actions/upload-artifact@v4
         with:
-          name: modelo-intranet-pacote
+          name: nexhub-pacote
           path: release/*.zip
           retention-days: 14
 
@@ -111,8 +111,8 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          Expand-Archive -Path (Get-Item release\modelo-intranet-*.zip) -DestinationPath C:\mi-ci
-          $root = (Get-Item C:\mi-ci\modelo-intranet-*).FullName
+          Expand-Archive -Path (Get-Item release\nexhub-*.zip) -DestinationPath C:\mi-ci
+          $root = (Get-Item C:\mi-ci\nexhub-*).FullName
           Set-Location $root
           $env:MI_SETUP_ADMIN_PASSWORD = "ci-" + [guid]::NewGuid().ToString('N')
           $env:MI_SETUP_BACKUP_PASSWORD = "ci-" + [guid]::NewGuid().ToString('N')
@@ -125,7 +125,7 @@ jobs:
             Start-Sleep -Seconds 1
           }
           if (-not $ok) { Get-ChildItem data\logs | ForEach-Object { Get-Content $_.FullName -Tail 40 }; throw "health não respondeu" }
-          (Get-CimInstance Win32_Service -Filter "Name='modelo-intranet'") | Format-List Name, State, StartMode, StartName
+          (Get-CimInstance Win32_Service -Filter "Name='nexhub'") | Format-List Name, State, StartMode, StartName
           $doctor = node setup.mjs doctor | Tee-Object -Variable doctorOut
           $doctorOut
           if ($LASTEXITCODE -ne 0) { throw "doctor encontrou problemas" }
@@ -134,7 +134,7 @@ jobs:
           node setup.mjs service uninstall
           if ($LASTEXITCODE -ne 0) { throw "uninstall falhou" }
           if (-not (Test-Path data\db\app.sqlite)) { throw "uninstall apagou os dados" }
-          if (Get-Service modelo-intranet -ErrorAction SilentlyContinue) { throw "serviço ainda registrado" }
+          if (Get-Service nexhub -ErrorAction SilentlyContinue) { throw "serviço ainda registrado" }
 
   docker:
     needs: check
@@ -142,7 +142,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build da imagem
-        run: docker build -f deploy/docker/Dockerfile -t modelo-intranet:ci .
+        run: docker build -f deploy/docker/Dockerfile -t nexhub:ci .
       - name: Bootstrap, subida e healthcheck
         run: |
           set -euo pipefail
@@ -156,9 +156,9 @@ jobs:
           docker volume create mi-data
           printf '{"siteName":"CI","admin":{"username":"admin","displayName":"Admin","password":"ci-%s"},"backupPassword":"ci-%s"}' \
             "$(openssl rand -hex 12)" "$(openssl rand -hex 12)" \
-            | docker run --rm -i --env-file ci.env -v mi-data:/data modelo-intranet:ci --bootstrap
+            | docker run --rm -i --env-file ci.env -v mi-data:/data nexhub:ci --bootstrap
           docker run -d --name mi --env-file ci.env -v mi-data:/data -p 18080:8020 \
-            --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true modelo-intranet:ci
+            --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true nexhub:ci
           for i in $(seq 1 60); do
             state=$(docker inspect -f '{{.State.Health.Status}}' mi)
             [ "$state" = healthy ] && break

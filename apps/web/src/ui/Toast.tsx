@@ -19,7 +19,7 @@ const ToastContext = createContext<((t: ToastMessage) => void) | null>(null);
 const VARIANT = {
   success: "border-green-300 bg-green-50 text-green-950",
   error: "border-red-300 bg-red-50 text-red-950",
-  info: "border-slate-300 bg-white text-slate-900",
+  info: "border-ink-300 bg-white text-ink-900",
 } as const;
 
 /** Notificações curtas, anunciadas pelo leitor de tela (Radix Toast). */

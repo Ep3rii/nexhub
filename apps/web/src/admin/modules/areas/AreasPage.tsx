@@ -68,7 +68,7 @@ export default function AreasPage() {
       key: "status",
       header: "Situação",
       render: (a) => (
-        <span className={a.active ? "text-green-800" : "text-slate-600"}>
+        <span className={a.active ? "text-green-800" : "text-ink-600"}>
           {a.active ? "Ativa" : "Desativada"}
         </span>
       ),
@@ -113,7 +113,7 @@ export default function AreasPage() {
   return (
     <section className="flex flex-col gap-4">
       <PageHeader title="Áreas" />
-      <p className="max-w-3xl text-slate-700">
+      <p className="max-w-3xl text-ink-700">
         Áreas separam o conteúdo por setor (ex.: RH, Comunicação). Nos perfis, cada permissão pode valer para
         todas as áreas ou só para algumas. Uma área em uso não pode ser excluída: desative-a para tirá-la das
         opções.

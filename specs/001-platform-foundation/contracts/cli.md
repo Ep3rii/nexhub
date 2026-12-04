@@ -19,7 +19,7 @@ Comandos que abrem o banco (`reset-*`, `install` em reexecução) são executado
 servidor empacotado (`node dist/server.mjs --bootstrap` / `--recover <comando>`), reaproveitando
 módulos, política de senha e auditoria; recusam rodar enquanto existir `data/restore.journal`;
 e **rodam como a conta do serviço**:
-no Linux, quando executados como root, o processo troca para o usuário `modelo-intranet`
+no Linux, quando executados como root, o processo troca para o usuário `nexhub`
 (`process.setgid`/`setuid`) antes de abrir `data/`; ao final, `doctor` confirma que nenhum arquivo
 de `data/` ficou com outro dono. No Windows, os arquivos herdam a ACL de `data/` (LocalService +
 Administradores).
@@ -32,7 +32,7 @@ Administradores).
    (mínimo 12 caracteres, com confirmação e aviso de irrecuperabilidade).
 3. Se `.env` já existe: não altera segredos nem dados; oferece apenas reconfigurar serviço.
 4. Cria (se não existir) a conta de serviço sem privilégios: usuário de sistema
-   `modelo-intranet` no Linux (`useradd --system`); `NT AUTHORITY\LocalService` no Windows. A
+   `nexhub` no Linux (`useradd --system`); `NT AUTHORITY\LocalService` no Windows. A
    conta existe antes de qualquer arquivo ser gravado, para que `chown`/ACL e a troca de usuário
    dos comandos que abrem o banco funcionem já na primeira instalação.
 5. Gera `MI_SESSION_SECRET` e `MI_BACKUP_SIGNING_SEED`, grava `.env` com permissões restritas, cria `data/` (e copia o
@@ -44,11 +44,11 @@ Administradores).
 
 ## Serviço
 
-- **Windows**: `deploy/windows/modelo-intranet.xml` (WinSW v2.14) — `serviceaccount` =
+- **Windows**: `deploy/windows/nexhub.xml` (WinSW v2.14) — `serviceaccount` =
   `NT AUTHORITY\LocalService`, `executable` = `node.exe` detectado,
   `arguments` = `dist/server.mjs`, `onfailure action="restart" delay="10 sec"`,
   `startmode=Automatic`, logs em `data/logs/`.
-- **Linux**: `deploy/linux/modelo-intranet.service` — `User=modelo-intranet`,
+- **Linux**: `deploy/linux/nexhub.service` — `User=nexhub`,
   `Restart=on-failure`, `NoNewPrivileges=yes`, `ProtectSystem=strict`,
   `ReadWritePaths=<data dir>`, `PrivateTmp=yes`, `AmbientCapabilities=CAP_NET_BIND_SERVICE`
   só se porta < 1024.

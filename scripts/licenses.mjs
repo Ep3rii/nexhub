@@ -90,7 +90,7 @@ export function writeLicenses(root, outDir) {
   const index = entries.map((e) => `- ${e.id} — ${e.license} — ${safeFile(e.id)}.txt`).join("\n");
   writeFileSync(
     join(outDir, "LEIA-ME.txt"),
-    "Componentes de terceiros incluídos no Modelo Intranet e suas licenças.\n" +
+    "Componentes de terceiros incluídos no Nexhub e suas licenças.\n" +
       `O texto completo de cada licença está no arquivo indicado.\n\n${index}\n`,
   );
   const missing = entries.filter((e) => e.text.startsWith("(sem arquivo"));

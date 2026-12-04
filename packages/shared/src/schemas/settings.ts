@@ -126,7 +126,7 @@ export function isSettingKey(key: string): key is SettingKey {
 
 /** Padrões das chaves que têm valor inicial. */
 export const settingDefaults: Partial<{ [K in SettingKey]: SettingValue<K> }> = {
-  "site.name": "Modelo Intranet",
+  "site.name": "Nexhub",
   "security.params": DEFAULT_SECURITY_PARAMS,
   "access.ipRanges": DEFAULT_IP_RANGES,
   "backup.schedule": backupScheduleSchema.parse({}),

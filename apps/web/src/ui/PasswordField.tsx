@@ -43,7 +43,7 @@ export function PasswordField({
           />
           <button
             type="button"
-            className="absolute inset-y-0 right-0 flex min-w-10 items-center justify-center rounded-r-md text-slate-700 hover:text-slate-900"
+            className="absolute inset-y-0 right-0 flex min-w-10 items-center justify-center rounded-r-md text-ink-700 hover:text-ink-900"
             aria-label={visible ? "Ocultar senha" : "Mostrar senha"}
             aria-pressed={visible}
             aria-controls={inputId}

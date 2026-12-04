@@ -97,7 +97,7 @@ function TemporaryPasswordDialog({ password, onClose }: { password: string; onCl
       footer={<Button onClick={() => onClose()}>Já anotei</Button>}
     >
       <p className="flex items-center gap-2">
-        <code className="rounded bg-slate-100 px-3 py-2 font-mono text-lg tracking-wide text-slate-900">
+        <code className="rounded bg-ink-100 px-3 py-2 font-mono text-lg tracking-wide text-ink-900">
           {password}
         </code>
         <Button
@@ -267,12 +267,12 @@ function UserForm({
     <section className="flex max-w-2xl flex-col gap-4">
       <PageHeader title={title} />
       <p>
-        <a className="text-blue-800 underline" href="#/admin/usuarios">
+        <a className="text-brand-800 underline" href="#/admin/usuarios">
           Voltar para a lista de usuários
         </a>
       </p>
       {user ? (
-        <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm text-slate-800">
+        <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm text-ink-800">
           <dt className="font-medium">Usuário</dt>
           <dd>{user.username}</dd>
           <dt className="font-medium">Situação</dt>
@@ -358,7 +358,7 @@ function UserForm({
       </form>
 
       {user && !locked && (canEdit || canDelete) ? (
-        <div className="flex flex-wrap gap-2 border-t border-slate-300 pt-4">
+        <div className="flex flex-wrap gap-2 border-t border-ink-300 pt-4">
           {canEdit && !self ? (
             user.status === "active" ? (
               <Button variant="secondary" onClick={() => setConfirm("disable")}>

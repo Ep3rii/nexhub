@@ -2,7 +2,7 @@
 
 import { EXIT, PrivilegeError, parseArgs, SetupError } from "./util.mjs";
 
-const HELP = `Modelo Intranet — instalação e operação
+const HELP = `Nexhub — instalação e operação
 
 Uso: node setup.mjs <comando> [opções]
 

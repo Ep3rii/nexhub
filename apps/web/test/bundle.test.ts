@@ -79,8 +79,8 @@ describe("PWA (T107a/T107b)", () => {
   it("o HTML aponta o manifest servido pelo servidor, os ícones e a cor do tema", () => {
     const html = readFileSync(join(outDir, "index.html"), "utf8");
     expect(html).toContain('<link rel="manifest" href="/api/v1/public/manifest.webmanifest"');
-    expect(html).toContain('href="/icons/icon.svg"');
-    expect(html).toContain('<meta name="theme-color" content="#1e3a8a"');
+    expect(html).toContain('href="/icons/favicon.svg"');
+    expect(html).toContain('<meta name="theme-color" content="#1B1D5C"');
   });
 
   it("o service worker é gerado e o pré-cache tem só o casco público e os ícones", () => {

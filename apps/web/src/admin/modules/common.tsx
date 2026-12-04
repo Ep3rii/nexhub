@@ -13,7 +13,7 @@ export type Problem = ReturnType<typeof describeError>;
 export function PageHeader({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <h1 tabIndex={-1} className="text-2xl font-semibold text-slate-900 outline-none">
+      <h1 tabIndex={-1} className="text-2xl font-semibold text-ink-900 outline-none">
         {title}
       </h1>
       {children ? <div className="flex flex-wrap gap-2">{children}</div> : null}
@@ -32,7 +32,7 @@ export function ProblemAlert({ problem }: { problem: Problem | null }) {
 
 export function Loading() {
   return (
-    <p role="status" className="text-slate-700">
+    <p role="status" className="text-ink-700">
       Carregando…
     </p>
   );
@@ -106,5 +106,5 @@ export { formatDateTime } from "@mi/shared";
 
 /** Botão com aparência de link para navegar pelo hash sem recarregar. */
 export function linkClass(): string {
-  return "text-blue-800 underline underline-offset-2 hover:text-blue-950";
+  return "text-brand-800 underline underline-offset-2 hover:text-brand-950";
 }

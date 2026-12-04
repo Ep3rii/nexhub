@@ -15,7 +15,7 @@ npm ci
 npm run dev          # servidor (8020) + Vite (5173, proxy /api → 8020)
 npm run check        # typecheck + lint (Biome) + testes (Vitest)
 npm run build        # gera dist/ (web + dist/server.mjs)
-npm run package      # gera o pacote release/modelo-intranet-<versão>.zip
+npm run package      # gera o pacote release/nexhub-<versão>.zip
 npm run bench:backup # mede backup e restauração com 1 GB de dados fictícios (SC-006/007)
 ```
 
@@ -53,8 +53,8 @@ MI_SETUP_ADMIN_PASSWORD=... MI_SETUP_BACKUP_PASSWORD=... MI_SETUP_TLS_PASSPHRASE
 
 | # | Cenário | Como validar | Resultado esperado |
 |---|---|---|---|
-| 1 | Instalação Windows (US1, SC-001) | VM Windows Server limpa + Node 26; extrair zip; `node setup.mjs` como Administrador | Serviço `modelo-intranet` rodando; `http(s)://host:8020/` mostra o nome do site; < 10 min |
-| 2 | Instalação Linux (US1) | VM Debian/Ubuntu limpa + Node 26; mesmo zip; `sudo node setup.mjs` | `systemctl status modelo-intranet` ativo; mesmo resultado |
+| 1 | Instalação Windows (US1, SC-001) | VM Windows Server limpa + Node 26; extrair zip; `node setup.mjs` como Administrador | Serviço `nexhub` rodando; `http(s)://host:8020/` mostra o nome do site; < 10 min |
+| 2 | Instalação Linux (US1) | VM Debian/Ubuntu limpa + Node 26; mesmo zip; `sudo node setup.mjs` | `systemctl status nexhub` ativo; mesmo resultado |
 | 3 | Reinício (SC-002) | Reiniciar a VM | Site responde em < 1 min |
 | 4 | Idempotência (FR-005) | Rodar `node setup.mjs` de novo | Nenhum segredo/dado alterado; só oferece reconfigurar serviço |
 | 5 | HTTPS (FR-050) | `--transport=https` com PFX de teste; acessar via HTTP na porta de redirecionamento | Redireciona para HTTPS; cookie `__Host-mi_session` com `Secure` |

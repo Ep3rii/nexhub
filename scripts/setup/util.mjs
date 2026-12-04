@@ -9,8 +9,8 @@ import { dirname, join, resolve, sep } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 
-export const SERVICE_NAME = "modelo-intranet";
-export const SERVICE_USER = "modelo-intranet";
+export const SERVICE_NAME = "nexhub";
+export const SERVICE_USER = "nexhub";
 export const MIN_NODE_MAJOR = 26;
 export const IS_WINDOWS = process.platform === "win32";
 
@@ -68,7 +68,7 @@ export function assertServiceReadable(root = installRoot()) {
     [
       "O serviço roda como LocalService, que não lê pastas de perfil de usuário:",
       ...bad.map((p) => `  ${p}`),
-      String.raw`Extraia o pacote em C:\ModeloIntranet (ou outra pasta fora de C:\Users) e instale o Node.js`,
+      String.raw`Extraia o pacote em C:\Nexhub (ou outra pasta fora de C:\Users) e instale o Node.js`,
       String.raw`para todos os usuários (C:\Program Files\nodejs).`,
     ].join("\n"),
   );

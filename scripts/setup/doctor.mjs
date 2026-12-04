@@ -102,7 +102,7 @@ export async function doctor(_flags) {
     failures++;
     out.fail(s);
   };
-  out.title("Modelo Intranet — diagnóstico");
+  out.title("Nexhub — diagnóstico");
 
   // Node
   if (nodeMajor() >= MIN_NODE_MAJOR) out.ok(`Node ${process.versions.node}.`);

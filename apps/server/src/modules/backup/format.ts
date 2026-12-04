@@ -98,7 +98,7 @@ const pathName = z.string().regex(/^[a-z][a-z0-9_-]{0,39}$/);
 
 export const backupHeaderSchema = z
   .object({
-    app: z.literal("modelo-intranet"),
+    app: z.literal("nexhub"),
     appVersion: z.string().min(1).max(64),
     createdAt: z.iso.datetime(),
     snapshotAt: z.iso.datetime(),
@@ -284,7 +284,7 @@ export async function sealPayload(
   const enc = deriveForEncrypt(key.publicKey);
   const noncePrefix = randomBytes(7);
   const header: BackupHeader = backupHeaderSchema.parse({
-    app: "modelo-intranet",
+    app: "nexhub",
     ...opts.header,
     keyId: key.keyId,
     wrappedPrivateKey: key.exportWrap,

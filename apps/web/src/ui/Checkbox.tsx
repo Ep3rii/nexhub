@@ -37,9 +37,9 @@ export function Checkbox({
         aria-describedby={hintId}
         onCheckedChange={(v) => onCheckedChange(v === true)}
         className={cn(
-          "mt-0.5 flex size-5 shrink-0 items-center justify-center rounded border-2 border-slate-600 bg-white",
-          "data-[state=checked]:border-blue-700 data-[state=checked]:bg-blue-700",
-          "data-[state=indeterminate]:border-blue-700 data-[state=indeterminate]:bg-blue-700",
+          "mt-0.5 flex size-5 shrink-0 items-center justify-center rounded border-2 border-ink-600 bg-white",
+          "data-[state=checked]:border-brand-700 data-[state=checked]:bg-brand-700",
+          "data-[state=indeterminate]:border-brand-700 data-[state=indeterminate]:bg-brand-700",
           "disabled:cursor-not-allowed disabled:opacity-60",
         )}
       >
@@ -52,11 +52,11 @@ export function Checkbox({
         </RadixCheckbox.Indicator>
       </RadixCheckbox.Root>
       <div className="flex flex-col">
-        <label htmlFor={boxId} className="text-sm font-medium text-slate-900">
+        <label htmlFor={boxId} className="text-sm font-medium text-ink-900">
           {label}
         </label>
         {hint && (
-          <p id={hintId} className="text-sm text-slate-700">
+          <p id={hintId} className="text-sm text-ink-700">
             {hint}
           </p>
         )}

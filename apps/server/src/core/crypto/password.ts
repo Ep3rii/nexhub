@@ -130,7 +130,7 @@ export async function verifyPassword(password: string, stored: string): Promise<
   return { ok, needsRehash };
 }
 
-const DUMMY_SALT = Buffer.from("modelo-intranet-dummy-salt", "utf8");
+const DUMMY_SALT = Buffer.from("nexhub-dummy-salt", "utf8");
 
 /**
  * Calcula um hash com o mesmo custo de um login real, para que usuário inexistente ou

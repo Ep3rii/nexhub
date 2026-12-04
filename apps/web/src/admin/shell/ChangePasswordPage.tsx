@@ -59,7 +59,7 @@ export function ChangePasswordPage({ mandatory }: { mandatory: boolean }) {
 
   return (
     <section className="mx-auto flex max-w-md flex-col gap-4">
-      <h1 tabIndex={-1} className="text-2xl font-semibold text-slate-900">
+      <h1 tabIndex={-1} className="text-2xl font-semibold text-ink-900">
         {mandatory ? "Defina uma nova senha" : "Trocar senha"}
       </h1>
       {mandatory ? (
@@ -91,7 +91,7 @@ export function ChangePasswordPage({ mandatory }: { mandatory: boolean }) {
           hint={`No mínimo ${min} caracteres. Senhas muito comuns são recusadas. Uma frase longa é uma boa escolha.`}
           onChange={(e) => setNew(e.target.value)}
         />
-        <p className={longEnough ? "text-sm text-green-800" : "text-sm text-slate-700"} aria-live="polite">
+        <p className={longEnough ? "text-sm text-green-800" : "text-sm text-ink-700"} aria-live="polite">
           {longEnough ? "Tamanho mínimo atingido." : `${length} de ${min} caracteres.`}
         </p>
         <PasswordField

@@ -61,7 +61,7 @@ export default function UsersPage() {
       key: "status",
       header: "Situação",
       render: (u) => (
-        <span className={u.status === "active" ? "text-green-800" : "text-slate-600"}>
+        <span className={u.status === "active" ? "text-green-800" : "text-ink-600"}>
           {STATUS_LABEL[u.status]}
         </span>
       ),

@@ -194,7 +194,7 @@ function RoleEditor({
         ) : null}
       </PageHeader>
       <p>
-        <a className="text-blue-800 underline" href="#/admin/perfis">
+        <a className="text-brand-800 underline" href="#/admin/perfis">
           Voltar para a lista de perfis
         </a>
       </p>
@@ -210,7 +210,7 @@ function RoleEditor({
         </Alert>
       ) : null}
       {editable && me && !me.isAdmin ? (
-        <p className="max-w-3xl text-slate-700">
+        <p className="max-w-3xl text-ink-700">
           Você só pode conceder permissões que você também tem; reduzir o que o perfil já tinha é sempre
           permitido.
         </p>
@@ -255,11 +255,11 @@ function RoleEditor({
 
           <div className="overflow-x-auto">
             <table className="min-w-full border-collapse text-sm">
-              <caption className="mb-2 text-left text-base font-semibold text-slate-900">
+              <caption className="mb-2 text-left text-base font-semibold text-ink-900">
                 Permissões: Próprios = só o que a pessoa criou; Todos = de qualquer pessoa.
               </caption>
               <thead>
-                <tr className="border-b border-slate-300 text-left">
+                <tr className="border-b border-ink-300 text-left">
                   <th scope="col" className="py-2 pr-4">
                     Recurso
                   </th>
@@ -272,14 +272,14 @@ function RoleEditor({
               </thead>
               <tbody>
                 {resources.map((r) => (
-                  <tr key={r.id} className="border-b border-slate-200 align-top">
-                    <th scope="row" className="py-2 pr-4 text-left font-medium text-slate-900">
+                  <tr key={r.id} className="border-b border-ink-200 align-top">
+                    <th scope="row" className="py-2 pr-4 text-left font-medium text-ink-900">
                       {r.label}
                     </th>
                     {columns.map((a) => {
                       if (!r.actions.includes(a)) {
                         return (
-                          <td key={a} className="px-2 py-2 text-slate-500">
+                          <td key={a} className="px-2 py-2 text-ink-500">
                             <span aria-hidden="true">—</span>
                             <span className="sr-only">Não se aplica</span>
                           </td>
@@ -295,7 +295,7 @@ function RoleEditor({
                             disabled={!editable}
                             value={c.scope}
                             onChange={(e) => setCell(r.id, a, { ...c, scope: e.target.value as Scope })}
-                            className="min-h-10 rounded-md border border-slate-400 bg-white px-2 text-slate-900 disabled:bg-slate-100"
+                            className="min-h-10 rounded-md border border-ink-400 bg-white px-2 text-ink-900 disabled:bg-ink-100"
                           >
                             {scopes.map((s) => (
                               <option key={s} value={s}>
@@ -309,7 +309,7 @@ function RoleEditor({
                               disabled={!editable}
                               onClick={() => setPicking({ resource: r, action: a })}
                               aria-label={`Áreas de ${r.label}: ${ACTION_LABELS[a]} (${areaSummary(c)})`}
-                              className="mt-1 block max-w-44 truncate text-left text-xs text-blue-800 underline disabled:text-slate-600 disabled:no-underline"
+                              className="mt-1 block max-w-44 truncate text-left text-xs text-brand-800 underline disabled:text-ink-600 disabled:no-underline"
                             >
                               {areaSummary(c)}
                             </button>
@@ -418,9 +418,9 @@ function AreaPicker({
         </label>
       </fieldset>
       {!all ? (
-        <fieldset className="flex flex-col gap-2 border-t border-slate-200 pt-3">
-          <legend className="mb-1 font-medium text-slate-900">Áreas</legend>
-          {shown.length === 0 ? <p className="text-slate-700">Nenhuma área cadastrada.</p> : null}
+        <fieldset className="flex flex-col gap-2 border-t border-ink-200 pt-3">
+          <legend className="mb-1 font-medium text-ink-900">Áreas</legend>
+          {shown.length === 0 ? <p className="text-ink-700">Nenhuma área cadastrada.</p> : null}
           {shown.map((a) => (
             <Checkbox
               key={a.id}

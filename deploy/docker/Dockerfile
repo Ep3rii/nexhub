@@ -1,6 +1,6 @@
-# Modelo Intranet: imagem opcional (contracts/cli.md, "Docker").
+# Nexhub: imagem opcional (contracts/cli.md, "Docker").
 # Build a partir da raiz do repositório:
-#   docker build -f deploy/docker/Dockerfile -t modelo-intranet .
+#   docker build -f deploy/docker/Dockerfile -t nexhub .
 # Configuração por variáveis de ambiente equivalentes ao .env (contracts/config.md).
 
 FROM node:26-slim AS build

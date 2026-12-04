@@ -6,7 +6,7 @@
 
 ## Summary
 
-Construir a base do **Modelo Intranet**: um único processo Node com SQLite embutido que serve
+Construir a base do **Nexhub**: um único processo Node com SQLite embutido que serve
 o site público (`#/`, página provisória) e o painel (`#/admin`, em um bundle separado), com
 login de contas locais, matriz de permissões (ação × alcance Nenhum/Próprios/Todos × áreas),
 restrição do painel por faixas de IP, auditoria somente de inserção e backup cifrado embutido.
@@ -90,8 +90,8 @@ package.json                 # npm workspaces, scripts: dev, check, build, packa
 setup.mjs                    # instalador/CLI (JS puro, sem build), contrato em contracts/cli.md
 biome.json  tsconfig.base.json  .nvmrc  .editorconfig
 deploy/
-├── windows/                 # WinSW-x64.exe, WinSW-arm64.exe, modelo-intranet.xml.tpl, LICENSE-WinSW
-├── linux/                   # modelo-intranet.service.tpl
+├── windows/                 # WinSW-x64.exe, WinSW-arm64.exe, nexhub.xml.tpl, LICENSE-WinSW
+├── linux/                   # nexhub.service.tpl
 └── docker/                  # Dockerfile, compose.yaml
 scripts/                     # package.mjs, check-native-deps.mjs, bench-backup.mjs
 └── setup/                   # cli, install, env-file, service, doctor, recovery (.mjs, JS puro)
