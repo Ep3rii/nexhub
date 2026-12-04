@@ -5,7 +5,7 @@ Base: `/api/v1`. JSON UTF-8. Toda entrada é validada por esquemas do pacote `sh
 
 ## Convenções
 
-- **Origem pública**: `NEXHUB_PUBLIC_ORIGIN` (ex.: `https://intranet.org.local`) é a origem que o
+- **Origem pública**: `NEXHUB_PUBLIC_ORIGIN` (ex.: `https://nexhub.org.local`) é a origem que o
   navegador usa. Obrigatória em todos os modos (perguntada pelo instalador; em desenvolvimento
   `http://localhost:5173`). O painel só funciona pela origem configurada. Uma requisição é "segura" quando `NEXHUB_TRANSPORT=https`, ou quando
   `NEXHUB_TRANSPORT=proxy` e `NEXHUB_PUBLIC_ORIGIN` começa com `https://`.

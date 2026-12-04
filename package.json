@@ -2,7 +2,7 @@
   "name": "nexhub",
   "version": "0.1.0-alpha.3",
   "private": true,
-  "description": "Nexhub — intranet auto-hospedada com construtor visual",
+  "description": "Nexhub — portal interno auto-hospedado com construtor visual",
   "license": "UNLICENSED",
   "type": "module",
   "engines": {

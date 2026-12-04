@@ -61,7 +61,7 @@ function originProblem(v) {
     if ((u.protocol === "http:" || u.protocol === "https:") && u.pathname === "/" && !u.search && !u.hash)
       return null;
   } catch {}
-  return "Informe uma origem como https://intranet.org.local (sem caminho).";
+  return "Informe uma origem como https://nexhub.org.local (sem caminho).";
 }
 
 function backupProblem(v) {

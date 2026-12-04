@@ -5,7 +5,7 @@
 [![CI](https://github.com/Ep3rii/nexhub/actions/workflows/ci.yml/badge.svg)](https://github.com/Ep3rii/nexhub/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/badge/release-0.1.0--alpha.3-orange)](https://github.com/Ep3rii/nexhub/releases)
 
-Intranet auto-hospedada com painel administrativo e construtor visual de páginas. Substitui o site
+Portal interno auto-hospedado com painel administrativo e construtor visual de páginas. Substitui o site
 WordPress legado.
 
 - Roda com **Node.js 26** e **SQLite embutido** (`node:sqlite`).
@@ -218,13 +218,13 @@ Versões com sufixo (`-alpha`, `-beta`, `-rc`) saem como pré-release.
 
 ## Roteiro
 
-| Spec | Conteúdo                                                                                    | Situação        |
-| ---- | ------------------------------------------------------------------------------------------- | --------------- |
-| 001  | Fundação: instalação, serviço, login, usuários e perfis, backup, auditoria, site mínimo/PWA | US1–US6 prontas |
+| Spec | Conteúdo                                                                                      | Situação        |
+| ---- | --------------------------------------------------------------------------------------------- | --------------- |
+| 001  | Fundação: instalação, serviço, login, usuários e perfis, backup, auditoria, site mínimo/PWA   | US1–US6 prontas |
 | 002  | Construtor visual (editor próprio) e site público com várias páginas, menu e cabeçalho/rodapé | Planejada       |
-| 003  | Notícias (grade e destaque)                                                                 | Planejada       |
-| 004  | Aniversariantes e datas comemorativas                                                       | Planejada       |
-| 005  | Biblioteca de mídia e tutoriais                                                             | Planejada       |
+| 003  | Notícias (grade e destaque)                                                                   | Planejada       |
+| 004  | Aniversariantes e datas comemorativas                                                         | Planejada       |
+| 005  | Biblioteca de mídia e tutoriais                                                               | Planejada       |
 
 ## Segurança e licença
 

@@ -97,7 +97,7 @@ describe("HTTPS nativo", () => {
     await start(
       httpsConfig(
         { cert: fixture("server.crt"), key: fixture("server.key") },
-        { httpRedirectPort: redirectPort, publicOrigin: "https://intranet.test" },
+        { httpRedirectPort: redirectPort, publicOrigin: "https://nexhub.test" },
       ),
     );
     const res = await new Promise<{ status: number; location: string | undefined }>((resolve, reject) => {
@@ -109,6 +109,6 @@ describe("HTTPS nativo", () => {
       req.end();
     });
     expect(res.status).toBe(308);
-    expect(res.location).toBe("https://intranet.test/noticias?p=2");
+    expect(res.location).toBe("https://nexhub.test/noticias?p=2");
   });
 });

@@ -120,7 +120,10 @@ describe("cobertura da auditoria (SC-008)", () => {
       { action: "system.settings.site", outcome: "success", username: "chefe" },
       async () =>
         ok(
-          await asAdmin("PATCH", "/settings/site", { name: "Intranet", version: settings.versions.site }),
+          await asAdmin("PATCH", "/settings/site", {
+            name: "Portal Nexhub",
+            version: settings.versions.site,
+          }),
           200,
         ),
     );

@@ -23,8 +23,8 @@ describe("settings", () => {
 
   it("grava com controle otimista e registra quem alterou", () => {
     const { settings, db } = setup();
-    expect(settings.set("site.name", "Intranet ACME", { expectedVersion: 1, updatedBy: 7 })).toBe(2);
-    expect(settings.get("site.name")).toEqual({ value: "Intranet ACME", version: 2 });
+    expect(settings.set("site.name", "Nexhub ACME", { expectedVersion: 1, updatedBy: 7 })).toBe(2);
+    expect(settings.get("site.name")).toEqual({ value: "Nexhub ACME", version: 2 });
     expect(db.get().prepare("SELECT updated_by FROM system_settings WHERE key='site.name'").get()).toEqual({
       updated_by: 7,
     });

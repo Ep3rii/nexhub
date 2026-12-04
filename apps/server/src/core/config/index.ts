@@ -21,7 +21,7 @@ const originSchema = z
       }
       return u.origin;
     } catch {
-      ctx.addIssue({ code: "custom", message: "deve ser uma origem como https://intranet.org.local" });
+      ctx.addIssue({ code: "custom", message: "deve ser uma origem como https://nexhub.org.local" });
       return z.NEVER;
     }
   });

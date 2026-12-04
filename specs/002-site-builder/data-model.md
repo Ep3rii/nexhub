@@ -341,7 +341,7 @@ versão publicada é sempre a de maior número, então nunca é podada.
 - página com o endereço `pagina-inicial` (`inicio` é reservado), `is_home = 1`,
   `owner_id = NULL` e título "Página inicial";
 - documento: uma `Section` de 1 coluna com um `SiteLogo` (mostra o nome do site lido na
-  exibição, FR-026) e um `Text` com "Bem-vindo à intranet. Em breve, mais conteúdo por aqui.";
+  exibição, FR-026) e um `Text` com "Bem-vindo ao Nexhub. Em breve, mais conteúdo por aqui.";
 - versão 1 publicada com o mesmo conteúdo;
 - `nav` vazio; `header` com `SiteLogo`; `footer` com um `Text` neutro;
 - `theme` com a identidade Nexhub (contracts/blocks.md, "Tema");

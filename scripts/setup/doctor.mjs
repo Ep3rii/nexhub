@@ -62,7 +62,7 @@ function windowsSids(path) {
   };
 }
 
-/** `GET /api/v1/health` local; `null` se não for a intranet respondendo. */
+/** `GET /api/v1/health` local; `null` se não for o Nexhub respondendo. */
 async function probeHealth(env, port) {
   const scheme = env.NEXHUB_TRANSPORT === "https" ? "https" : "http";
   const { request } = await import(`node:${scheme}`);
@@ -151,7 +151,7 @@ export async function doctor(_flags) {
   const free = await portFree(port);
   const health = free ? null : await probeHealth(env, port);
   if (health) {
-    const where = state === "running" ? "pelo serviço" : "pela intranet, fora do serviço";
+    const where = state === "running" ? "pelo serviço" : "pelo Nexhub, fora do serviço";
     const report = `banco ${health.db}, disco ${health.disk}`;
     if (health.status === "ok") out.ok(`Porta ${port} atendida ${where} (${report}).`);
     else out.warn(`Porta ${port} atendida ${where}, com alerta: ${report}.`);
@@ -159,7 +159,7 @@ export async function doctor(_flags) {
     fail(
       free
         ? `O serviço está em execução, mas nada escuta na porta ${port}. Veja data/logs.`
-        : `A porta ${port} responde, mas não é a intranet.`,
+        : `A porta ${port} responde, mas não é o Nexhub.`,
     );
   } else if (!free) {
     fail(`A porta ${port} está ocupada por outro programa.`);

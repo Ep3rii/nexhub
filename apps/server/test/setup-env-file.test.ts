@@ -14,7 +14,7 @@ afterAll(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retry
 describe(".env: ida e volta", () => {
   it.each([
     ["simples", "abc123"],
-    ["espaço", "Intranet da Prefeitura"],
+    ["espaço", "Nexhub da Prefeitura"],
     ["caminho Windows", String.raw`C:\Nexhub\certs\novo.pfx`],
     ["apóstrofo e barras", String.raw`C:\Users\O'Neil\certs\new.pfx`],
     ["aspas duplas", 'Nome "entre aspas"'],

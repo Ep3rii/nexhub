@@ -73,7 +73,7 @@ publicar e conferir que o público a vê no endereço escolhido.
 
 ### User Story 2 - Navegar pelo site público (Priority: P1)
 
-Um servidor abre a intranet no navegador. Vê o cabeçalho com o logo e o nome do site, o menu
+Um servidor abre o Nexhub no navegador. Vê o cabeçalho com o logo e o nome do site, o menu
 de navegação e a página inicial montada pela equipe. Pelo menu, chega a outras páginas; no
 celular, o menu fica atrás de um botão. Links externos abrem em nova aba, avisando quem usa
 leitor de tela. O rodapé mostra endereço, telefones e links úteis. Se a rede cair, o site
@@ -144,7 +144,7 @@ editor insere o bloco "Diretório", que mostra a lista organizada por categoria 
 busca. Um visitante digita "protocolo" ou um número de ramal e encontra o departamento ou o
 sistema na hora.
 
-**Why this priority**: é o conteúdo mais procurado de uma intranet e o único bloco v1 com dados
+**Why this priority**: é o conteúdo mais procurado de um portal interno e o único bloco v1 com dados
 próprios e busca. Pode ser entregue depois das páginas sem bloqueá-las.
 
 **Independent Test**: cadastrar departamentos e sistemas no painel, inserir o bloco Diretório em

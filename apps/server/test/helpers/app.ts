@@ -39,7 +39,7 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
     transport: "http",
     tls: {},
     trustedProxies: [],
-    publicOrigin: "http://intranet.test",
+    publicOrigin: "http://nexhub.test",
     secure: false,
     sessionSecret: "s".repeat(64),
     backupSigningSeed: "A".repeat(43), // 32 bytes em base64url

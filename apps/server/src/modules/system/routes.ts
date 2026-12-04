@@ -54,7 +54,7 @@ export function systemRoutes(r: Router, ctx: CoreContext, diskProbe: DiskProbe):
       JSON.stringify({
         name,
         short_name: shortName(name),
-        description: `Intranet — ${name}`,
+        description: `Nexhub — ${name}`,
         lang: "pt-BR",
         start_url: "/#/",
         scope: "/",

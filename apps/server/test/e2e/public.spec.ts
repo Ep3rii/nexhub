@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 // rota inexistente mostra "não encontrada"; o site é instalável (manifest, ícones, service
 // worker) e abre sem rede depois da primeira visita.
 
-const SITE = "Intranet E2E";
+const SITE = "Nexhub E2E";
 
 /** `navigator.serviceWorker` no navegador (o tsconfig do servidor não traz os tipos de DOM). */
 interface SwNavigator {

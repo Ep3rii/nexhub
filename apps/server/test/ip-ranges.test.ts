@@ -40,7 +40,7 @@ describe("faixas de IP", () => {
   it("atrás de proxy confiável usa o X-Forwarded-For", async () => {
     const t = await createTestApp({
       remoteAddress: "10.9.9.9",
-      config: { transport: "proxy", trustedProxies: ["10.9.9.9/32"], publicOrigin: "https://intranet.test" },
+      config: { transport: "proxy", trustedProxies: ["10.9.9.9/32"], publicOrigin: "https://nexhub.test" },
     });
     const session = await t.userSession({ role: "admin" });
     const outside = await t.request("GET", "/test/whoami", {
@@ -58,7 +58,7 @@ describe("faixas de IP", () => {
   it("ignora X-Forwarded-For vindo de fora de NEXHUB_TRUSTED_PROXIES", async () => {
     const t = await createTestApp({
       remoteAddress: "203.0.113.50",
-      config: { transport: "proxy", trustedProxies: ["10.9.9.9/32"], publicOrigin: "https://intranet.test" },
+      config: { transport: "proxy", trustedProxies: ["10.9.9.9/32"], publicOrigin: "https://nexhub.test" },
     });
     const session = await t.userSession({ role: "admin" });
     const res = await t.request("GET", "/test/whoami", {

@@ -84,7 +84,7 @@ Senhas sugeridas para o teste (anote as que usar):
 | # | Passos | Esperado | OK? | Anotações |
 |---|---|---|---|---|
 | 17 | **Docker:** siga `deploy/docker/README.md` (`compose.env`, bootstrap, `up -d`). | Mesmo comportamento do cenário 1; `docker ps` mostra `healthy` | [ ] | |
-| 19 | **Atrás de proxy:** reinstale com `--transport=proxy --public-origin=https://intranet.local --trusted-proxies=<IP do proxy>`. Coloque um nginx ou IIS com TLS na frente. Entre pelo proxy. Depois envie direto ao servidor uma requisição com `X-Forwarded-For: 10.9.9.9`. | O login funciona; o cookie é `__Host-nexhub_session`, com `Secure`; o HSTS está presente; o `X-Forwarded-For` enviado direto é ignorado (a auditoria mostra o IP real) | [ ] | |
+| 19 | **Atrás de proxy:** reinstale com `--transport=proxy --public-origin=https://nexhub.local --trusted-proxies=<IP do proxy>`. Coloque um nginx ou IIS com TLS na frente. Entre pelo proxy. Depois envie direto ao servidor uma requisição com `X-Forwarded-For: 10.9.9.9`. | O login funciona; o cookie é `__Host-nexhub_session`, com `Secure`; o HSTS está presente; o `X-Forwarded-For` enviado direto é ignorado (a auditoria mostra o IP real) | [ ] | |
 
 ## Resultado
 

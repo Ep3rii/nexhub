@@ -24,7 +24,7 @@ describe("site público", () => {
       (
         await t.request("PATCH", "/settings/site", {
           session: admin,
-          body: { name: "Intranet da Prefeitura", version },
+          body: { name: "Portal da Prefeitura", version },
         })
       ).status,
     ).toBe(200);
@@ -33,8 +33,8 @@ describe("site público", () => {
     expect(res.headers.get("content-type")).toMatch(/application\/manifest\+json/);
     const m = await json(res);
     expect(m).toMatchObject({
-      name: "Intranet da Prefeitura",
-      short_name: "Intranet",
+      name: "Portal da Prefeitura",
+      short_name: "Portal",
       start_url: "/#/",
       scope: "/",
       display: "standalone",
@@ -42,7 +42,7 @@ describe("site público", () => {
     });
     expect(m.icons.map((i: Json) => i.sizes)).toEqual(expect.arrayContaining(["192x192", "512x512"]));
     expect(m.icons.some((i: Json) => i.purpose === "maskable")).toBe(true);
-    expect((await json(await t.request("GET", "/public/site"))).name).toBe("Intranet da Prefeitura");
+    expect((await json(await t.request("GET", "/public/site"))).name).toBe("Portal da Prefeitura");
   });
 
   it("PATCH /settings/site: só administrador, com versão, auditado, nome validado", async () => {
@@ -81,8 +81,8 @@ describe("site público", () => {
   });
 
   it.each([
-    ["Intranet", "Intranet"],
-    ["Intranet da Prefeitura", "Intranet"],
+    ["Nexhub", "Nexhub"],
+    ["Nexhub da Prefeitura", "Nexhub"],
     ["Superintendência Regional", "Superintend…"],
   ])("nome curto de %s", (name, short) => expect(shortName(name)).toBe(short));
 });

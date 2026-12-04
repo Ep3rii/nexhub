@@ -66,12 +66,12 @@ describe("config", () => {
         ...base,
         NEXHUB_TRANSPORT: "proxy",
         NEXHUB_TRUSTED_PROXIES: "10.0.0.5/32, ::1/128",
-        NEXHUB_PUBLIC_ORIGIN: "https://intranet.org.local/",
+        NEXHUB_PUBLIC_ORIGIN: "https://nexhub.org.local/",
       },
       "/i",
     );
     expect(https.secure).toBe(true);
-    expect(https.publicOrigin).toBe("https://intranet.org.local");
+    expect(https.publicOrigin).toBe("https://nexhub.org.local");
     expect(https.trustedProxies).toEqual(["10.0.0.5/32", "::1/128"]);
   });
 

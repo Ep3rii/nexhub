@@ -194,7 +194,7 @@ describe("sessão encerrada com várias requisições em andamento", () => {
 
 describe("configurações", () => {
   const settings = {
-    site: { name: "Intranet" },
+    site: { name: "Portal Nexhub" },
     security: {
       idleMinutes: 480,
       maxSessionHours: 168,
@@ -290,7 +290,7 @@ describe("configurações", () => {
       tab?.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
     });
     await until(() => !!byId(el, "site-name"));
-    expect(byId(el, "site-name").value).toBe("Intranet");
+    expect(byId(el, "site-name").value).toBe("Portal Nexhub");
 
     type(byId(el, "site-name"), "   ");
     act(() => (byId(el, "site-name").form as HTMLFormElement).requestSubmit());
