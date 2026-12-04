@@ -6,7 +6,7 @@ import { AppError } from "../../core/http/errors.ts";
 import { clearSessionCookie, setSessionCookie } from "../../core/http/session-middleware.ts";
 import type { AppEnv, CoreContext, Router, SessionInfo } from "../../core/modules/types.ts";
 import type { AccessService, SessionService, SettingsService } from "../service-contracts.ts";
-import { createLoginThrottle, ipKey, userKey } from "./attempts.ts";
+import { createLoginThrottle, userKey } from "./attempts.ts";
 import type { AuthPasswords } from "./passwords.ts";
 
 /** Rotas de autenticação (T065, contracts/api.md "Autenticação"). */
@@ -52,7 +52,8 @@ export function authRoutes(router: Router, ctx: CoreContext, passwords: AuthPass
       const body = await readJson(c, loginRequestSchema);
       const ip = c.get("ip");
       const typed = body.username.trim().slice(0, 64);
-      const keys = [userKey(body.username), ipKey(ip)];
+      // só por conta (decisão de 2026-12-04): sem bloqueio por endereço de origem
+      const keys = [userKey(body.username)];
       const audit = (outcome: "success" | "denied", userId: number | null, reason?: string) =>
         ctx.audit.record({
           userId,
@@ -93,7 +94,7 @@ export function authRoutes(router: Router, ctx: CoreContext, passwords: AuthPass
         throw new AppError("unauthenticated", { message: GENERIC_LOGIN_FAILURE });
       }
 
-      throttle.recordSuccess(keys[0] as string, keys[1] as string);
+      throttle.recordSuccess(keys[0] as string);
       if (needsRehash) {
         access().setPassword(authUser.id, await passwords.hash(body.password), {
           mustChange: authUser.mustChangePassword,

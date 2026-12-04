@@ -308,7 +308,7 @@ reinício, idempotência, HTTPS)
       - caminho com espaço no systemd;
       - CSV durante restauração.
 
-      Fica como decisão do usuário: o bloqueio por IP com o limite da conta, que é o previsto em FR-013.
+      Decisão do usuário (2026-12-04): o bloqueio por IP foi desligado (só por conta); FR-013, data-model e testes atualizados.
     - `/simplify`: 4 revisões. Aplicados:
       - auxiliares compartilhados;
       - casts e exportações mortas;

@@ -8,6 +8,12 @@ A release no GitHub usa a seção da versão como notas (ver `.github/workflows/
 
 ## [Não lançado]
 
+### Alterado
+
+- O bloqueio de login passa a ser só por conta (5 falhas em 15 minutos). Não há mais bloqueio por endereço de origem: numa rede em que todos saem pelo mesmo endereço, erros de pessoas diferentes bloqueavam o login de todos. O endereço de cada tentativa continua na auditoria.
+
+### Próximas etapas
+
 - Validação manual completa da especificação 001 em servidores Windows e Linux (T115).
 
 ## [0.1.0-alpha.2] - 2026-12-03

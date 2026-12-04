@@ -115,8 +115,7 @@ test("fora das faixas o painel é recusado e o site continua; reset-ip-ranges re
 });
 
 test("bloqueio após tentativas erradas, com contagem e auditoria (cenário 6)", async ({ page }) => {
-  // começa do zero: falhas por IP dos testes anteriores continuam contando (o sucesso só limpa
-  // as da conta), e o cenário conta 5 erradas seguidas
+  // começa do zero: o cenário conta 5 erradas seguidas
   withDb("e2e", (db) => db.exec("DELETE FROM auth_login_attempts; DELETE FROM auth_lockouts;"));
   await page.goto("/#/admin");
   for (let i = 1; i <= 5; i++) {
@@ -141,7 +140,6 @@ test("bloqueio após tentativas erradas, com contagem e auditoria (cenário 6)",
   expect(locked.n).toBe(1);
 
   // recuperação local: senha temporária desfaz o bloqueio da conta e exige troca no login
-  withDb("e2e", (db) => db.prepare("DELETE FROM auth_lockouts WHERE key LIKE 'ip:%'").run());
   const reset = runSetup("e2e", ["reset-admin-password", `--user=${E2E_ADMIN.username}`, "--skip-service"]);
   expect(reset.status, reset.output).toBe(0);
   const temporary = /Senha temporária de "admin": (\S+)/.exec(reset.output)?.[1] ?? "";

@@ -107,12 +107,12 @@ describe("POST /auth/login", () => {
     expect((await login(t, "fantasma", "x")).status).toBe(429);
   });
 
-  it("bloqueia por IP, mesmo alternando contas", async () => {
+  it("não bloqueia por IP: erros em outras contas do mesmo endereço não afetam ninguém (decisão 2026-12-04)", async () => {
     const t = await createTestApp();
     await t.createUser({ username: "bia" });
-    for (let i = 0; i < 5; i++) await login(t, `conta${i}`, "senha-errada-qualquer");
+    for (let i = 0; i < 12; i++) await login(t, `conta${i}`, "senha-errada-qualquer");
     const res = await login(t, "bia", TEST_PASSWORD);
-    expect(res.status).toBe(429);
+    expect(res.status).toBe(200);
   });
 
   it("falhas fora da janela não somam; sucesso zera as falhas da conta", async () => {
@@ -120,7 +120,7 @@ describe("POST /auth/login", () => {
     await t.createUser({ username: "caio" });
     for (let i = 0; i < 4; i++) await login(t, "caio", "senha-errada-xxxx");
     expect((await login(t, "caio", TEST_PASSWORD)).status).toBe(200);
-    // depois do sucesso, mais 4 falhas da conta ainda não bloqueiam (o IP já tem 4: espaça)
+    // depois do sucesso, mais 4 falhas da conta ainda não bloqueiam
     t.clock.advance(16 * 60_000);
     for (let i = 0; i < 4; i++) await login(t, "caio", "senha-errada-xxxx");
     expect((await login(t, "caio", TEST_PASSWORD)).status).toBe(200);

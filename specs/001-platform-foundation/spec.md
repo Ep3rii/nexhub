@@ -276,8 +276,10 @@ contém link nem código do painel.
 - **FR-012**: O sistema MUST armazenar senhas apenas na forma de resumo com sal individual e
   algoritmo resistente a força bruta.
 - **FR-013**: O sistema MUST, com os parâmetros padrão (ver FR-016a), bloquear o login por
-  15 minutos contados a partir da 5ª falha ocorrida dentro de 15 minutos, por conta e por
-  endereço de origem. Durante o bloqueio, tentativas são recusadas sem verificar a senha e não
+  15 minutos contados a partir da 5ª falha ocorrida dentro de 15 minutos, por conta. Não há
+  bloqueio por endereço de origem (decisão de 2026-12-04): numa rede em que todos saem pelo mesmo
+  endereço (NAT), erros de pessoas diferentes bloqueariam o login de todos; o endereço de cada
+  tentativa continua registrado na auditoria. Durante o bloqueio, tentativas são recusadas sem verificar a senha e não
   prolongam nem reiniciam o bloqueio. Mensagens e tempo de resposta MUST NOT revelar se a
   conta existe.
 - **FR-014**: Sessões MUST ser mantidas no servidor, expirar após o tempo de inatividade e a

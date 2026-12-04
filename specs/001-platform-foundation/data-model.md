@@ -156,7 +156,7 @@ de senha (outras sessões), na desativação e em toda restauração (FR-014).
 | Campo | Tipo | Regras |
 |---|---|---|
 | id | INTEGER PK | |
-| key | TEXT | `u:<username normalizado>` ou `ip:<endereço>` |
+| key | TEXT | `u:<username normalizado>` (`ip:<endereço>` deixou de ser usado em 2026-12-04; o CHECK ainda aceita linhas antigas) |
 | at | TEXT | |
 | success | INTEGER | |
 
