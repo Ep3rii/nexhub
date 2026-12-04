@@ -6,10 +6,11 @@ import {
   renameSync,
   rmSync,
   statSync,
+  type WriteStream,
 } from "node:fs";
 import { join } from "node:path";
 import { Readable } from "node:stream";
-import { pipeline } from "node:stream/promises";
+import { finished, pipeline } from "node:stream/promises";
 import type { ReadableStream as WebReadableStream } from "node:stream/web";
 import { backupPasswordRequestSchema, backupScheduleRequestSchema, restoreRequestSchema } from "@mi/shared";
 import type { Context } from "hono";
@@ -176,7 +177,9 @@ export function backupRoutes(r: Router, ctx: CoreContext, s: BackupService): voi
       const tmp = join(s.runner.dirs.tmp, `upload-${randomToken(8)}.partial`);
       let received = 0;
       const counted = Readable.fromWeb(body as unknown as WebReadableStream<Uint8Array>);
+      let out: WriteStream | null = null;
       try {
+        out = createWriteStream(tmp, { flags: "wx", mode: 0o600 });
         await pipeline(
           counted,
           async function* (source: AsyncIterable<Buffer>) {
@@ -186,7 +189,7 @@ export function backupRoutes(r: Router, ctx: CoreContext, s: BackupService): voi
               yield chunk;
             }
           },
-          createWriteStream(tmp, { flags: "wx", mode: 0o600 }),
+          out,
         );
         const opened = readBackupHeader(tmp);
         const signature = await signatureStatus(opened, s.runner.signingKey.publicRaw);
@@ -214,6 +217,12 @@ export function backupRoutes(r: Router, ctx: CoreContext, s: BackupService): voi
         );
         return c.json({ id, signature }, 201);
       } catch (err) {
+        // a abertura do arquivo é assíncrona: apagar antes de o stream fechar deixaria um
+        // .partial vazio recriado depois do rmSync
+        if (out) {
+          out.destroy();
+          await finished(out).catch(() => {});
+        }
         rmSync(tmp, { force: true });
         throw err;
       }
