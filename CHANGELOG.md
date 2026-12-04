@@ -12,6 +12,11 @@ A release no GitHub usa a seção da versão como notas (ver `.github/workflows/
 
 - O bloqueio de login passa a ser só por conta (5 falhas em 15 minutos). Não há mais bloqueio por endereço de origem: numa rede em que todos saem pelo mesmo endereço, erros de pessoas diferentes bloqueavam o login de todos. O endereço de cada tentativa continua na auditoria.
 
+- Downloads e exportações em andamento são interrompidos de forma limpa quando uma restauração começa, em qualquer tela.
+- Ao trocar de tela no painel, o foco vai para o título da tela nova (leitores de tela anunciam a troca), também nas telas carregadas sob demanda.
+- Respostas mais rápidas: permissões e configurações lidas uma vez por requisição e consultas do banco reaproveitadas.
+- A inicialização não espera mais a verificação de backups encontrados no disco sem registro (verificados em segundo plano).
+
 ### Próximas etapas
 
 - Validação manual completa da especificação 001 em servidores Windows e Linux (T115).
