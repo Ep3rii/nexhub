@@ -1,17 +1,23 @@
 <!--
 Sync Impact Report
-- Version: 1.0.3 → 1.0.4 (PATCH, troca de ferramenta; nenhum princípio muda de sentido)
+- Version: 1.0.3 → 1.1.0 (MINOR, alteração material de uma exigência; nenhum princípio é removido
+  nem redefinido). Publicada primeiro como 1.0.4 (PATCH) e reclassificada no mesmo dia, na 2ª
+  análise da especificação 002: trocar a ferramenta exigida não é um simples esclarecimento.
 - Princípio IV e Restrições Técnicas: o construtor visual deixa de ser o Puck e passa a ser um
   editor próprio sobre `@dnd-kit` (decisão D1 da especificação 002, 2026-12-04, após protótipos
   medidos sob a CSP real: o Puck exigia contornos internos para respeitar a CSP e não tinha
   arrastar pelo teclado).
+- Governança: o versionamento passa a dizer que alteração material de uma exigência também é
+  MINOR.
+- Impacto: código nenhum (o Puck nunca foi instalado; a especificação 002 ainda não foi
+  implementada); templates sem impacto.
 - Histórico: 1.0.2 → 1.0.3 (PATCH, renomeação; nenhum princípio muda)
 - Título da constituição e variáveis de ambiente com o prefixo `NEXHUB_` (ex.:
   `NEXHUB_TRUSTED_PROXIES` no princípio II).
 - Histórico: 1.0.1 → 1.0.2 (PATCH) — snapshot de backup aceita `VACUUM INTO` ou a API online
   `backup()` do SQLite.
-- Templates: sem impacto. Código: implementado na especificação 001 (fundação da plataforma);
-  o rename já está aplicado ao código, à CLI (`setup.mjs`) e ao Docker.
+- Impacto da 1.0.3: templates sem impacto; código da especificação 001 (fundação da plataforma)
+  com o rename aplicado ao código, à CLI (`setup.mjs`) e ao Docker.
 -->
 # Nexhub Constitution
 
@@ -135,7 +141,7 @@ segurança é o requisito explícito do produto.
 - Emendas exigem: proposta escrita, aprovação do responsável pelo projeto, atualização da
   versão e do Sync Impact Report, e plano de migração quando houver impacto em código.
 - Versionamento semântico: MAJOR para remoção ou redefinição de princípio; MINOR para
-  princípio ou seção novos; PATCH para esclarecimentos.
+  princípio ou seção novos ou alteração material de uma exigência; PATCH para esclarecimentos.
 - Toda revisão de código MUST verificar conformidade com os princípios I a VII.
 
-**Version**: 1.0.4 | **Ratified**: 2026-12-02 | **Last Amended**: 2026-12-04
+**Version**: 1.1.0 | **Ratified**: 2026-12-02 | **Last Amended**: 2026-12-04

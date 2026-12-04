@@ -58,7 +58,7 @@ manutenção. Aqui ficam só as rotas e regras novas.
   | `rev_mismatch` | 409 `conflict` | publicar com `draftRev` diferente do rascunho atual (o rascunho mudou desde a pré-visualização) |
   | `review_state` | 409 `conflict` | enviar uma página já em revisão, ou devolver uma que não está |
   | `content_invalid` | 400 `validation` | documento fora da lista fechada; `fields` traz o caminho do bloco e a mensagem (SC-007) |
-  | `content_limits` | 400 `validation` | mais de 200 nós, mais de 4 níveis ou mais de 1 MiB (FR-012) |
+  | `content_limits` | 400 `validation` | mais de 200 nós, mais de 4 níveis, mais de 1 MiB ou mais de 48 filhos numa `Grid` (FR-012) |
   | `contrast_insufficient` | 400 `validation` | par de texto e fundo abaixo de 4,5:1 (3:1 para texto grande), no documento, no tema, ou num documento guardado ao publicar o tema; `fields: [{ path, ratio, minimum, foreground, background, doc? }]` (research R24) |
   | `contrast_image_overlay` | 400 `validation` | texto sobre imagem de fundo sem véu (P18); `fields` com o caminho do nó |
   | `section_root` | 400 `validation` | seção salva cuja raiz não é exatamente um nó `Section` |
@@ -75,7 +75,7 @@ manutenção. Aqui ficam só as rotas e regras novas.
   | `category_kind` | 400 `validation` | categoria de outro tipo (departamento × sistema) |
   | `department_cycle` | 400 `validation` | departamento superior que forma ciclo |
   | `acronym_taken` / `name_taken` | 409 `conflict` | sigla duplicada (`acronym_taken`); nome de sistema, de modelo de página ou de categoria do mesmo tipo duplicado, sem diferenciar maiúsculas (`name_taken`) |
-  | `csv_invalid` | 422 `unprocessable` | arquivo ilegível, cabeçalho errado ou codificação inválida (csv-diretorio.md) |
+  | `csv_invalid` | 422 `unprocessable` | arquivo ilegível, cabeçalho errado, codificação inválida ou bytes iniciais que não são de texto (arquivo binário, byte NUL, caracteres de controle fora de TAB, CR e LF, assinaturas de xlsx/zip, xls antigo, PDF, MZ, PNG ou JPEG) (csv-diretorio.md, "Bytes iniciais") |
   | `csv_too_large` | 413 `payload_too_large` | mais de 2 MiB ou mais de 2.000 linhas |
   | `plan_changed` | 409 `conflict` | o resultado da importação mudou entre a pré-visualização e a confirmação |
   | `order_mismatch` | 409 `conflict` | a lista de ids da reordenação não é o conjunto atual |
@@ -309,7 +309,7 @@ Leitura com `site.pages: create`; gestão com `site.layout: edit`.
 | GET/POST/GET/PATCH/DELETE | `/directory/systems…` | idem | mesma forma, com os campos de sistema |
 | PUT | `/directory/:collection/order` | edit | `:collection` ∈ `categories`, `departments`, `systems`. `{ scope: { kind? , categoryId? }, ids: number[] }` → `204`. Grava `position` numa transação. `409 order_mismatch` se `ids` não é o conjunto atual do escopo. Auditoria `directory.reorder`. |
 | GET | `/directory/area-options` | view | `{ items: [{ id, name }] }`: áreas ativas, para o vínculo opcional |
-| GET | `/directory/template.csv?kind=departments\|systems` | view | modelo com o cabeçalho e uma linha de exemplo (csv-diretorio.md) |
+| GET | `/directory/template.csv?kind=departments\|systems` | view | planilha de exemplo com o cabeçalho e uma linha de exemplo (csv-diretorio.md, "Planilha de exemplo para download") |
 | GET | `/directory/export.csv?kind=departments\|systems` | view | exportação completa (ativos e inativos), com proteção contra fórmulas; `X-Total-Rows`; auditada (`directory.export`) |
 | POST | `/directory/import/preview?kind=` | view + serviço | Corpo bruto `text/csv` (stream, até 2 MiB) → `200 { totals: { rows, create, update, unchanged, rejected }, categoriesToCreate: [name], items: [{ line, action: "create" \| "update" \| "unchanged", key, changes?: [campo] }], rejected: [{ line, key?, reasons: [string] }], planHash }`. Não grava nada. Permissões: a rota declara `directory.entries: view`; depois de montar o plano, o serviço chama `ctx.authz.check(session, "directory.entries", "create")` se há criações (inclusive categorias novas) e `ctx.authz.check(…, "edit")` se há atualizações. O `authz.check` grava o `denied` com a ação certa (`directory.entries.create` ou `.edit`). Regra completa em csv-diretorio.md, item 10. |
 | POST | `/directory/import/commit?kind=&planHash=` | view + serviço | Mesmo corpo, mesmas permissões da pré-visualização, conferidas de novo sobre o plano refeito. O servidor refaz o plano. Se o hash diverge, `409 plan_changed`. Senão, grava tudo numa transação: se algo falha, nada muda. Resposta `{ created, updated, rejected, categoriesCreated }`. Auditoria `directory.import`. |

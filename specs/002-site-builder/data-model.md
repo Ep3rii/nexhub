@@ -229,7 +229,7 @@ as origens e confere que o CHECK recusa combinações trocadas.
 |---|---|---|
 | id | INTEGER PK | |
 | name | TEXT | 1–120 |
-| acronym | TEXT UNIQUE COLLATE NOCASE | 1–20; letras, números, `-`, `.`, `/`; chave do CSV |
+| acronym | TEXT UNIQUE COLLATE NOCASE | 1–20; letras, números, `-`, `.`, `/`; chave do CSV; duplicada → `409 acronym_taken` (conferido no serviço antes da gravação, sem diferenciar maiúsculas) |
 | parent_id | INTEGER NULL → directory_departments.id **ON DELETE SET NULL** | ciclos recusados no serviço (`department_cycle`) |
 | category_id | INTEGER NULL → directory_categories.id **ON DELETE RESTRICT** | categoria do tipo `department` (serviço) |
 | area_id | INTEGER NULL | área de permissão opcional (FR-027); **sem FK** |
@@ -249,7 +249,7 @@ as origens e confere que o CHECK recusa combinações trocadas.
 | Campo | Tipo | Regras |
 |---|---|---|
 | id | INTEGER PK | |
-| name | TEXT UNIQUE COLLATE NOCASE | 1–120; chave do CSV |
+| name | TEXT UNIQUE COLLATE NOCASE | 1–120; chave do CSV; duplicado → `409 name_taken` (conferido no serviço antes da gravação, sem diferenciar maiúsculas) |
 | url | TEXT | até 2.048; só `http:`/`https:` (`linkSchema` `url`) |
 | category_id | INTEGER NULL → directory_categories.id **ON DELETE RESTRICT** | categoria do tipo `system` |
 | description | TEXT NULL | até 500; texto simples |
@@ -363,7 +363,7 @@ Isso roda tanto numa instalação nova quanto num banco restaurado de um backup 
                    author: [view:all, create:all, edit:own] } }
 { id: "site.navigation", label: "Menu do site", actions: [view, edit, publish],
   ownable: false, areaScoped: false, defaultGrants: { editor: [view:all, edit:all, publish:all] } }
-{ id: "site.layout", label: "Cabeçalho, rodapé, tema e modelos", actions: [view, edit, publish],
+{ id: "site.layout", label: "Cabeçalho, rodapé, tema, modelos e seções compartilhadas", actions: [view, edit, publish],
   ownable: false, areaScoped: false, defaultGrants: { editor: [view:all, edit:all, publish:all] } }
 { id: "directory.entries", label: "Diretório", actions: [view, create, edit, delete],
   ownable: false, areaScoped: false,

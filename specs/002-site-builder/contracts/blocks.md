@@ -50,7 +50,7 @@ type Node = {
 | Nós no documento, contagem recursiva (`Column` não conta) | 200 | `content_limits` |
 | Níveis de aninhamento: nível de um nó = 1 + quantidade de `Section` e `Grid` acima dele | 4 | `content_limits` |
 | Tamanho do JSON do documento (`Buffer.byteLength`, UTF-8) | 1 MiB (1.048.576 bytes) | `content_limits` |
-| Filhos de uma `Grid` | 48 | `content_invalid` |
+| Filhos de uma `Grid` | 48 | `content_limits` |
 | Itens do menu | 50, em até 2 níveis | `content_invalid` |
 
 A mensagem de erro diz qual limite foi ultrapassado e o valor encontrado.
@@ -86,7 +86,7 @@ A mensagem de erro diz qual limite foi ultrapassado e o valor encontrado.
 | `layout` | `"1"` \| `"1-1"` \| `"1-2"` \| `"2-1"` \| `"1-3"` \| `"3-1"` \| `"1-1-1"` \| `"1-2-1"` \| `"1-1-1-1"`. `"2-1"` aparece como "Conteúdo + barra lateral" (FR-007) |
 | `width` | `"contained"` (largura de leitura, centralizada) \| `"full"` (largura total) |
 | `gap` | token de espaçamento (`Space`) |
-| `stackOn` | `"mobile"` (padrão) \| `"tablet"` \| `"never"`: abaixo de qual largura as colunas empilham (FR-010b) |
+| `stackOn` | `"mobile"` (padrão) \| `"tablet"` \| `"never"`: abaixo de qual largura as colunas empilham (FR-010b). `"never"` só é aceito em layouts de até 2 colunas (`"1"`, `"1-1"`, `"1-2"`, `"2-1"`, `"1-3"`, `"3-1"`); com 3 ou 4 colunas, a gravação é recusada (`content_invalid`: "com 3 ou 4 colunas, as colunas precisam empilhar em telas estreitas") e, ao servir, o valor é descartado e vale o padrão `"mobile"` |
 | `mobileOrder` | opcional: permutação dos índices das colunas (ex.: `[1, 0]`) usada quando empilhadas; padrão, a ordem natural |
 | `label` | string 0–80 opcional; nome da região para leitores de tela (`<section aria-label>`); sem rótulo, vira `<div>` |
 
@@ -108,7 +108,7 @@ coluna, por exemplo). Não é arrastável no canvas; a ordem das colunas muda pe
 | `gap` | token de espaçamento |
 | `label` | string 0–80 opcional |
 
-`children`: até 48 nós, sem `Column`.
+`children`: até 48 nós, sem `Column` (acima disso, `content_limits`, FR-012).
 
 ## Blocos
 
@@ -242,7 +242,9 @@ type Responsive = { hide?: { mobile?: true; tablet?: true; desktop?: true } };
   conjuntos acima é recusado ao gravar (`content_invalid`) e **descartado** ao servir (o nó
   continua, sem aquele estilo).
 - Larguras de contêiner (`@container nx`): celular < 640 px, tablet 640–1023 px, computador
-  ≥ 1024 px.
+  ≥ 1024 px. São as faixas normativas da FR-010b; "tela estreita" é a faixa celular, testada a
+  partir de 360 px. As larguras da prévia do editor (390, 768 e 1280 px) e dos testes do site
+  (360, 800 e 1280 px) caem dentro dessas faixas.
 - Um nó com `hide` nos três tamanhos é recusado (`content_invalid`: "o bloco ficaria oculto em
   todas as telas").
 
