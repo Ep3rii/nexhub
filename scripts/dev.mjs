@@ -5,7 +5,7 @@
 
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { newSecret } from "./setup/env-file.mjs";
@@ -35,6 +35,15 @@ if (!existsSync(envFile)) {
     { mode: 0o600 },
   );
   console.log("Criado .env.development.");
+} else {
+  // arquivos gerados antes da troca de nome (2026-12-04) usam o prefixo antigo MI_: renomeia as
+  // chaves e mantém os valores (segredos e banco de desenvolvimento continuam valendo)
+  const current = readFileSync(envFile, "utf8");
+  const migrated = current.replace(/^MI_(?=[A-Z])/gm, "NEXHUB_");
+  if (migrated !== current) {
+    writeFileSync(envFile, migrated, { mode: 0o600 });
+    console.log("Atualizado .env.development: variáveis MI_* renomeadas para NEXHUB_*.");
+  }
 }
 
 // idempotente: na primeira vez cria admin e keyring; depois só aplica migrações
@@ -46,7 +55,7 @@ const result = bootstrap({
   entry: serverSource,
   noDrop: true,
   input: {
-    siteName: "Intranet (desenvolvimento)",
+    siteName: "Nexhub (desenvolvimento)",
     admin: { username: "admin", displayName: "Administrador", password: adminPassword },
     backupPassword,
   },
