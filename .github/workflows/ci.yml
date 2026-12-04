@@ -1,8 +1,9 @@
 name: CI
 
 on:
+  # branches de trabalho rodam pelo PR; push só na main (evita o CI em dobro por commit)
   push:
-    branches: [main, "0*"]
+    branches: [main]
   pull_request:
   # a release (release.yml) roda este mesmo CI antes de publicar
   workflow_call:
@@ -10,18 +11,18 @@ on:
 permissions:
   contents: read
 
+# um commit novo na mesma branch/PR cancela a execução anterior (na main, todas terminam)
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event_name }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
+  # Linux e Windows em jobs separados (mesmos nomes de check exigidos na main): os jobs
+  # seguintes esperam só o Linux, que termina em ~1,5 min, e correm junto com o Windows.
   check:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
-    steps:
+    name: check (ubuntu-latest)
+    runs-on: ubuntu-latest
+    steps: &check-steps
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
@@ -31,6 +32,11 @@ jobs:
       - run: npm run check:native
       - run: npm run check
       - run: npm run build
+
+  check-windows:
+    name: check (windows-latest)
+    runs-on: windows-latest
+    steps: *check-steps
 
   e2e:
     needs: check
