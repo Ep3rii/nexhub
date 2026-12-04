@@ -265,10 +265,12 @@ contém link nem código do painel.
 
 - **FR-010**: O painel MUST ser oferecido apenas na rota de interface `#/admin`; o site público
   MUST NOT conter link para ele.
-- **FR-010a**: O login e todas as operações do painel MUST ser aceitos apenas de origens dentro
-  das faixas de endereços permitidas, configuráveis pelo administrador (padrão: faixas de redes
-  privadas e a própria máquina). Fora delas, a resposta é recusa genérica, registrada na
-  auditoria; o site público e a verificação de saúde não são afetados.
+- **FR-010a**: O login do painel e todas as operações do painel MUST ser aceitos apenas de
+  origens dentro das faixas de endereços permitidas, configuráveis pelo administrador (padrão:
+  faixas de redes privadas e a própria máquina). Fora delas, a resposta é recusa genérica,
+  registrada na auditoria; o site público (inclusive o login do site para páginas "somente com
+  login", que não dá acesso ao painel, ver especificação 002, FR-037b) e a verificação de saúde
+  não são afetados. (Emenda documental de 2026-12-04, decorrente da P10 da especificação 002.)
 - **FR-010b**: Ao alterar as faixas permitidas, o sistema MUST recusar uma configuração que
   bloqueie a origem do próprio administrador que está salvando, e MUST oferecer pelo
   instalador um meio local de redefinir as faixas para o padrão em caso de bloqueio.

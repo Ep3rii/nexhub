@@ -1,6 +1,11 @@
 <!--
 Sync Impact Report
-- Version: 1.0.2 → 1.0.3 (PATCH, renomeação; nenhum princípio muda)
+- Version: 1.0.3 → 1.0.4 (PATCH, troca de ferramenta; nenhum princípio muda de sentido)
+- Princípio IV e Restrições Técnicas: o construtor visual deixa de ser o Puck e passa a ser um
+  editor próprio sobre `@dnd-kit` (decisão D1 da especificação 002, 2026-12-04, após protótipos
+  medidos sob a CSP real: o Puck exigia contornos internos para respeitar a CSP e não tinha
+  arrastar pelo teclado).
+- Histórico: 1.0.2 → 1.0.3 (PATCH, renomeação; nenhum princípio muda)
 - O produto passa a se chamar Nexhub (antes "Modelo Intranet"): título da constituição e
   variáveis de ambiente com o prefixo `NEXHUB_` (ex.: `NEXHUB_TRUSTED_PROXIES` no princípio II).
   Essas trocas entraram com o rename de 2026-12-04 e ficam registradas aqui.
@@ -65,7 +70,8 @@ segurança é o requisito explícito do produto.
 
 ### IV. Construção Visual Orientada a Componentes
 
-- O site público MUST ser montado pelo construtor visual (Puck) do painel; nenhum conteúdo
+- O site público MUST ser montado pelo construtor visual do painel (editor próprio sobre
+  `@dnd-kit`); nenhum conteúdo
   institucional (links, departamentos, contatos, destaques) fica fixo no código.
 - Cada bloco do construtor MUST ser um componente React tipado, com esquema de campos e
   versão; o mesmo componente renderiza no editor e no site público.
@@ -109,7 +115,7 @@ segurança é o requisito explícito do produto.
 - Banco: SQLite via `node:sqlite`, modo WAL, chaves estrangeiras ativas.
 - Frontend: React 19, Vite, Tailwind CSS 4, roteamento por hash (`#/` público, `#/admin`
   painel), PWA.
-- Construtor visual: Puck (licença MIT).
+- Construtor visual: editor próprio sobre `@dnd-kit` (licença MIT), sem exceção à CSP.
 - Porta padrão: 8020. Diretório de dados: `data/` (banco, uploads, backups, logs).
 - Sistemas suportados: Windows Server 2019+ e Linux x64/arm64 com systemd.
 
@@ -133,4 +139,4 @@ segurança é o requisito explícito do produto.
   princípio ou seção novos; PATCH para esclarecimentos.
 - Toda revisão de código MUST verificar conformidade com os princípios I a VII.
 
-**Version**: 1.0.3 | **Ratified**: 2026-12-02 | **Last Amended**: 2026-12-04
+**Version**: 1.0.4 | **Ratified**: 2026-12-02 | **Last Amended**: 2026-12-04

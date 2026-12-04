@@ -168,24 +168,24 @@ Firefox nos roteiros do editor no CI, Safari só no roteiro manual).
 | I. Segurança por padrão | Toda rota nova declara acesso e tem fixture na varredura de autorização. Zod em toda entrada; o documento é validado recursivamente ao gravar **e** ao servir (FR-011, FR-047). Sem HTML gravado: texto é AST e links têm tipo, então o "HTML sanitizado" é atendido por construção (R6, R8). Estilo só por tokens e hex validados; o gerador descarta valor desconhecido e tem fuzz (R4). **CSP global inalterada, sem `'unsafe-inline'` e sem exceção por rota**: o dnd-kit usa o nonce nativo e o canvas um `<style nonce>` (R3). Uploads verificados pelos bytes, SVG proibido, metadados removidos (R11). Imagens e folhas com cabeçalhos próprios; as de páginas restritas, rascunhos e histórico só com sessão e `no-store` (R4, R12). Endpoints públicos mínimos (R15, R17). Login do site com limite de tentativas, bloqueio, `Origin` e CSRF; Administrador recusado no site | ✅ |
 | II. Instalação mínima e portável | Nenhuma dependência nativa nem nova no servidor; dnd-kit e ProseMirror são JS puro e só entram no build do web. Dados em `data/` (`uploads/site`). Backup e restauração cobrem tudo; folhas regeneradas de forma determinística | ✅ |
 | III. Arquitetura modular | Dois módulos verticais (`site` e `directory`), tabelas com prefixo, sem FK entre módulos. Validador do bloco Diretório registrado pelo `directory` no `site`. Extensões do núcleo genéricas: `publicFiles` (variantes `dir` e `generated`), `bodyLimitBytes`, `sessionChannels`; provedores de demanda de login no `SessionService`. Formato, gerador e contraste no `shared`, fonte única para servidor e cliente. Migrações versionadas e idempotentes, inclusive a semente | ✅ |
-| IV. Construção visual por componentes | Site montado pelo construtor do painel; nada institucional fixo no código (SC-003). Cada bloco é um componente React tipado, com esquema Zod e versão; **o mesmo componente e o mesmo `renderDoc` aparecem no editor e no site**. JSON validado no servidor contra o registro fechado. Rascunho, publicação e histórico com restauração. O site não carrega o editor (teste do bundle). **O texto da constituição ainda cita o Puck** (Princípio IV e Restrições Técnicas): a D1 o substitui pelo editor próprio, e a emenda PATCH 1.0.4 é a pendência P16 | ✅ no mérito; ⚠️ emenda textual pendente (P16, gate 1) |
+| IV. Construção visual por componentes | Site montado pelo construtor do painel; nada institucional fixo no código (SC-003). Cada bloco é um componente React tipado, com esquema Zod e versão; **o mesmo componente e o mesmo `renderDoc` aparecem no editor e no site**. JSON validado no servidor contra o registro fechado. Rascunho, publicação e histórico com restauração. O site não carrega o editor (teste do bundle). O texto da constituição citava o Puck (Princípio IV e Restrições Técnicas): a D1 o substitui pelo editor próprio, e a emenda PATCH 1.0.4 foi feita em 2026-12-04 (P16, gate 1) | ✅ |
 | V. Qualidade verificável | TS strict; Vitest nos serviços e no modelo do editor; teste de autorização de toda rota; Biome com `noRestrictedImports` para `src/site/**`, `editor/dnd/` e `editor/richtext/`; e2e e axe; logs sem conteúdo de página nem dados pessoais | ✅ |
 | VI. Simplicidade e independência | Nada do legado. Dependências novas justificadas na tabela acima, com versões exatas; a superfície cai de ≈ 141 pacotes (Puck) para 19 no construtor (8 do arrastar e 11 do texto). Sem biblioteca de estado, sem FTS, sem miniaturas no servidor, sem histórico de seções salvas e modelos (YAGNI). O editor próprio é a maior peça nova e está justificado na tabela de complexidade | ✅ |
 | VII. Acessível e pt-BR | WCAG 2.2 AA no site e no construtor, **com o canvas** na porta do axe; Estrutura em árvore ARIA com comandos de teclado e arrasto por teclado no canvas; anúncios em pt-BR montados do nosso modelo; `prefers-reduced-motion`; contraste bloqueante (R9, R10, R24). Site responsivo com menu "disclosure", tabela com rolagem própria. Continua instalável como PWA | ✅ |
 
 **Gates para começar a implementação**:
 
-1. **P16** aprovada e a constituição emendada (1.0.3 → 1.0.4, PATCH: Princípio IV e Restrições
+1. **Feito (2026-12-04).** **P16** aprovada e a constituição emendada (1.0.3 → 1.0.4, PATCH: Princípio IV e Restrições
    Técnicas trocam "Puck" pelo editor próprio sobre `@dnd-kit`), com o Sync Impact Report. Sem
    isso, o código contrariaria o texto da constituição.
-2. P17, P18, P19 e P20 aprovadas (ou recusadas com alternativa).
-3. A emenda documental da FR-010a da spec 001 ("login **do painel** só nas faixas de IP"),
+2. **Feito (2026-12-04).** P17, P18, P19 e P20 aprovadas (P20: opção (a)).
+3. **Feito (2026-12-04).** A emenda documental da FR-010a da spec 001 ("login **do painel** só nas faixas de IP"),
    decorrente da P10 aprovada, é registrada na spec 001.
-4. `NEXHUB_IMAGE_MAX_BYTES` entra em `contracts/config.md` da 001; `publicFiles` (variantes `dir`
+4. **Primeira tarefa da implementação** (`/speckit-tasks`): `NEXHUB_IMAGE_MAX_BYTES` entra em `contracts/config.md` da 001; `publicFiles` (variantes `dir`
    com `lookup(name, session)` e `generated` com `produce(name, session)`), `bodyLimitBytes`,
    `sessionChannels` e `registerPublicLoginDemand`/`publicLoginAvailable` entram em
    `contracts/module-contract.md` da 001 e em `docs/arquitetura.md`.
-5. As referências ao Puck fora desta pasta são atualizadas junto com a P16: `README.md:213`
+5. **Feito (2026-12-04).** As referências ao Puck fora desta pasta são atualizadas junto com a P16: `README.md:213`
    (linha da fase 002); a constituição (`.specify/memory/constitution.md:68` e `:112`, pela
    própria emenda do gate 1); e notas de "superado pela D1 da 002" em
    `specs/001-platform-foundation/plan.md:68` (P2 do Princípio VI), em

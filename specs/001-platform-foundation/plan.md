@@ -66,7 +66,8 @@ de servidor e cerca de 10 telas de painel nesta fase
 - **P3 (resolvida)**: snapshot de backup via `sqlite.backup()` (online, não bloqueia o site,
   SC-007); constituição emendada para 1.0.2 para aceitar `VACUUM INTO` ou `backup()`.
 - **P2 (Princípio VI)**: Puck continua 0.x (0.24). Mitigação na fase 002 com versão fixa e
-  camada de adaptação. Não afeta a fase 001.
+  camada de adaptação. Não afeta a fase 001. **Superado (2026-12-04)**: a fase 002 trocou o Puck
+  por um editor próprio sobre `@dnd-kit` (decisão D1, `specs/002-site-builder/research.md`).
 
 ## Project Structure
 

@@ -150,6 +150,9 @@ Pesquisa de 2026-12-02. Cada item: Decisão / Justificativa / Alternativas.
 
 ## R9. Construtor visual (preparação para a fase 002)
 
+> **Superado em 2026-12-04** pela decisão D1 da especificação 002: editor próprio sobre
+> `@dnd-kit`, sem Puck (ver `specs/002-site-builder/research.md`). Mantido como histórico.
+
 - **Decisão**: **`@puckeditor/core` 0.24.x** com versão fixa (exata, sem `^`). A fase 001 só
   reserva o espaço do módulo `site`.
 - **Justificativa**: MIT, React 19, dados em JSON (`content`/`root`, slots). **Não valida no

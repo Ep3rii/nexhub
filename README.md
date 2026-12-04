@@ -210,7 +210,7 @@ Versões com sufixo (`-alpha`, `-beta`, `-rc`) saem como pré-release.
 | Spec | Conteúdo                                                                                    | Situação        |
 | ---- | ------------------------------------------------------------------------------------------- | --------------- |
 | 001  | Fundação: instalação, serviço, login, usuários e perfis, backup, auditoria, site mínimo/PWA | US1–US6 prontas |
-| 002  | Construtor visual (Puck) e site público com várias páginas, menu e cabeçalho/rodapé         | Planejada       |
+| 002  | Construtor visual (editor próprio) e site público com várias páginas, menu e cabeçalho/rodapé | Planejada       |
 | 003  | Notícias (grade e destaque)                                                                 | Planejada       |
 | 004  | Aniversariantes e datas comemorativas                                                       | Planejada       |
 | 005  | Biblioteca de mídia e tutoriais                                                             | Planejada       |
