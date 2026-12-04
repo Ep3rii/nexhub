@@ -289,7 +289,8 @@ reinício, idempotência, HTTPS)
 
 ## Phase 9: Polish & Cross-Cutting Concerns
 
-- [ ] T110 [P] Testes de acessibilidade (axe + navegação por teclado) em todas as telas desta fase (SC-009) em `apps/server/test/a11y/admin.spec.ts`
+- [X] T110 [P] Testes de acessibilidade (axe + navegação por teclado) em todas as telas desta fase (SC-009) em `apps/server/test/a11y/admin.spec.ts`
+  - Concluído na Phase 9: axe com as regras WCAG 2.2 AA (`wcag22aa`) em todas as telas do painel e do site público; fluxo só de teclado (menu, diálogo com foco preso, foco devolvido ao fechar), que revelou e corrigiu duas falhas reais: o foco não entrava nas confirmações (`AlertDialog` sem `Cancel` da Radix) e o Tab escapava para as notificações. Histórico:
   - Iniciado no checkpoint da US2: login, início, troca de senha (voluntária e obrigatória), configurações e página não encontrada já cobertos; nas US4–US6 entraram backups, auditoria e o site público (início e não encontrada); no checkpoint da US3 entraram usuários (lista, ficha, formulário com erros, confirmação), perfis (lista, editor de matriz) e áreas. As telas das US4–US5 entram na mesma suíte; o seletor de áreas da matriz, quando houver recurso separado por área. E2E dos cenários 6–8 em `apps/server/test/e2e/auth.spec.ts` e do checkpoint da US3 em `apps/server/test/e2e/users.spec.ts`.
 - [ ] T111 [P] Revisar todas as mensagens de erro e textos da interface em pt-BR e formatar datas em pt-BR, em `packages/shared/src/i18n/pt-BR.ts`
 - [ ] T112 [P] Escrever `README.md` (visão geral, requisitos, instalação Windows/Linux/Docker, operação, backup e restauração, solução de problemas) e `docs/arquitetura.md` (núcleo, contrato de módulo, como criar um módulo)

@@ -1,7 +1,8 @@
 import { X } from "lucide-react";
 import { AlertDialog as RadixAlertDialog, Dialog as RadixDialog } from "radix-ui";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { cn } from "./cn.ts";
+import { useModalLayer } from "./modal-layer.ts";
 
 export interface DialogProps {
   open: boolean;
@@ -18,6 +19,9 @@ export interface DialogProps {
   role?: "dialog" | "alertdialog";
   className?: string;
 }
+
+const FOCUSABLE =
+  'input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
 
 const overlayClass = "fixed inset-0 z-40 bg-slate-900/55";
 const contentClass =
@@ -39,6 +43,19 @@ export function Dialog({
   role = "dialog",
   className,
 }: DialogProps) {
+  useModalLayer(open);
+  const alertRef = useRef<HTMLDivElement>(null);
+  // quem tinha o foco ao abrir (lido no 1º render, antes de a Radix mover o foco): recebe o foco
+  // de volta ao fechar. A Radix só faz isso sozinha com o `Trigger` dela; aqui abrimos por estado.
+  const opener = useRef<Element | null>(typeof document === "undefined" ? null : document.activeElement);
+  useEffect(() => {
+    if (!open) return;
+    const el = opener.current;
+    return () => {
+      if (el instanceof HTMLElement && el.isConnected) setTimeout(() => el.focus({ preventScroll: true }), 0);
+    };
+  }, [open]);
+  const keepFocus = (e: Event) => e.preventDefault(); // o efeito acima devolve o foco
   const onOpenChange = (next: boolean) => {
     if (!next) onClose();
   };
@@ -48,7 +65,19 @@ export function Dialog({
       <RadixAlertDialog.Root open={open} onOpenChange={onOpenChange}>
         <RadixAlertDialog.Portal>
           <RadixAlertDialog.Overlay className={overlayClass} />
-          <RadixAlertDialog.Content className={cn(contentClass, className)}>
+          <RadixAlertDialog.Content
+            ref={alertRef}
+            className={cn(contentClass, className)}
+            // a Radix foca o `AlertDialog.Cancel`, que não usamos: sem isto o foco ficaria na página
+            // atrás do diálogo. Vai para o primeiro controle (o "Cancelar", nas confirmações).
+            onOpenAutoFocus={(e) => {
+              e.preventDefault();
+              const first = alertRef.current?.querySelector<HTMLElement>(FOCUSABLE);
+              (first ?? alertRef.current)?.focus({ preventScroll: true });
+            }}
+            onCloseAutoFocus={keepFocus}
+            tabIndex={-1}
+          >
             <RadixAlertDialog.Title className="text-lg font-semibold">{title}</RadixAlertDialog.Title>
             {description ? (
               <RadixAlertDialog.Description className="text-slate-700">
@@ -69,6 +98,7 @@ export function Dialog({
         <RadixDialog.Overlay className={overlayClass} />
         <RadixDialog.Content
           className={cn(contentClass, className)}
+          onCloseAutoFocus={keepFocus}
           // sem descrição, avisa a Radix de que é intencional (senão ela registra um aviso)
           {...(description ? {} : { "aria-describedby": undefined })}
         >

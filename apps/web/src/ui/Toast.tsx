@@ -2,6 +2,7 @@ import { X } from "lucide-react";
 import { Toast as RadixToast } from "radix-ui";
 import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from "react";
 import { cn } from "./cn.ts";
+import { useAnyModalOpen } from "./modal-layer.ts";
 
 export interface ToastMessage {
   title: string;
@@ -28,6 +29,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     setItems((list) => [...list.slice(-4), { ...t, id: Date.now() + Math.random() }]);
   }, []);
   const remove = (id: number) => setItems((list) => list.filter((i) => i.id !== id));
+  const modalOpen = useAnyModalOpen();
 
   return (
     <ToastContext.Provider value={push}>
@@ -58,7 +60,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             </RadixToast.Close>
           </RadixToast.Root>
         ))}
-        <RadixToast.Viewport className="fixed right-0 bottom-0 z-50 flex w-full max-w-sm flex-col gap-2 p-4 outline-none" />
+        {/* com um diálogo aberto, a região inteira (inclusive os elementos auxiliares de foco da Radix)
+            sai da ordem do Tab: ver modal-layer.ts */}
+        <div inert={modalOpen}>
+          <RadixToast.Viewport className="fixed right-0 bottom-0 z-50 flex w-full max-w-sm flex-col gap-2 p-4 outline-none" />
+        </div>
       </RadixToast.Provider>
     </ToastContext.Provider>
   );
