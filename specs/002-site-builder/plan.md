@@ -407,8 +407,8 @@ O release continua sendo um zip com `dist/server.mjs` e `dist/public/`, sem `nod
 ## Constitution Check (pós-design)
 
 Reavaliação depois do data-model e dos contratos: **todos os princípios ✅ no mérito, sem
-nenhuma exceção de segurança**. A única pendência é textual: a constituição ainda cita o Puck
-(P16, gate 1). O que a implementação precisa garantir para manter o resultado:
+nenhuma exceção de segurança**. A pendência textual (a constituição citava o Puck)
+foi resolvida pela emenda 1.0.4 (P16, gate 1, 2026-12-04). O que a implementação precisa garantir para manter o resultado:
 
 1. **I**: o e2e `editor-csp` falha com qualquer violação de CSP e com qualquer `'unsafe-inline'`
    no cabeçalho; o teste estático (sobre os módulos-fonte, não o texto dos chunks) proíbe
