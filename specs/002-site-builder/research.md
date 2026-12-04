@@ -728,10 +728,51 @@ substituídas pela D1. As pendências novas, P16 a P20, estão no fim do documen
   - **Página restrita para quem não entrou**: `401 unauthenticated/login_required`, sem título nem
     blocos. **Inexistente, rascunho ou despublicada**: `404` para todos (FR-038).
   - **Emenda documental**: a FR-010a da spec 001 ganha a ressalva "login do painel".
+  - **Token CSRF no login**: `POST /public/auth/login` exige o token CSRF pré-sessão, como o
+    `POST /auth/login` do painel (R15a); não há isenção do token em nenhuma rota.
 - **Justificativa**: a FR-037b diz "MUST NOT conceder acesso a nada além das páginas somente com
   login". Sem o canal, quem entra pelo site de dentro da rede já estaria logado no painel.
 - **Alternativas**: abrir `/auth/*` fora das faixas (expõe o login do painel); sessão única
   confiando nas faixas (não atende a FR-037b); bloqueio por IP (rejeitado por causa de NAT).
+
+## R15a. Token CSRF pré-sessão nos dois logins (Princípio I)
+
+- **Decisão** (do responsável, 2026-12-04; substitui a isenção do token no login, antes
+  registrada na Complexity Tracking): os dois logins exigem um token CSRF **pré-sessão**, além do
+  `Origin`/`Sec-Fetch-Site` e do `SameSite=Strict` que já existiam. Double-submit assinado, sem
+  estado no servidor e sem dependência nova (`node:crypto`):
+  - cada `GET` gera um par novo (sem reaproveitar o anterior): grava `issuedAt.nonce` (segundos
+    desde a época e 32 bytes aleatórios) no cookie `__Host-nexhub_precsrf` (HttpOnly, `Secure` com
+    HTTPS e prefixo `__Host-` só nesse caso, como o cookie de sessão; SameSite=Strict, Path=/,
+    Max-Age 2 h) e devolve
+    `csrfToken = HMAC-SHA256(NEXHUB_SESSION_SECRET, "precsrf:" + issuedAt + "." + nonce)`;
+  - o login manda `X-CSRF-Token`; o núcleo recalcula o HMAC a partir do cookie, compara em tempo
+    constante e **recusa pares com mais de 2 h** (ou `issuedAt` no futuro): o prazo vale no
+    servidor, não só no navegador; sem cookie, sem cabeçalho, diferente ou vencido →
+    `403 forbidden/csrf`, auditado `auth.csrf`;
+  - no sucesso, o cookie pré-sessão é apagado e o token da sessão assume (`logout` e `password`
+    seguem com ele). A opção de rota `preSessionCsrf` substitui `csrfTokenExempt`, que sai do
+    núcleo (só os logins a usavam).
+- **Rotas**: **duas**, `GET /auth/csrf` (painel, sob as faixas de IP) e `GET /public/auth/csrf`
+  (site, fora das faixas), sobre a **mesma função** do núcleo e o mesmo cookie. Uma rota única
+  pública obrigaria o painel a depender de uma rota `/public/*` e abriria um pedaço de `/auth/*`
+  fora das faixas; com duas, cada superfície fica inteira no seu canal (R15: "as rotas `/auth/*`
+  do painel continuam sob as faixas de IP"), e o custo é uma linha de rota a mais.
+- **Justificativa**: o Princípio I diz "requisições que alteram estado MUST validar um token
+  CSRF", sem exceção; o `Origin` cobre o mesmo ataque, mas o token dá a segunda camada exigida
+  (por exemplo, contra um proxy ou navegador que omita `Origin` e `Sec-Fetch-Site`) e tira a
+  única exceção do Princípio I do plano. O que barra a requisição entre sites é o `Origin` e o
+  cabeçalho próprio `X-CSRF-Token`, que outro site não consegue enviar (o servidor não habilita
+  CORS) nem ler a partir da resposta do `GET`. O HMAC não impede que alguém obtenha um par válido
+  no próprio navegador; ele só garante que o servidor aceita apenas pares que ele emitiu e que
+  vencem em 2 h. Contra cookie plantado por subdomínio, a proteção é o prefixo `__Host-`, que só
+  existe com HTTPS; em instalação sem HTTPS (`nexhub_precsrf`) um subdomínio pode sobrescrever o
+  cookie, mas sem conseguir mandar o cabeçalho a partir de outra origem isso só invalida o login
+  (o usuário busca outro par), como já acontece com o cookie de sessão nessas instalações.
+- **Alternativas**: manter a isenção (rejeitada pelo responsável); guardar o token pré-sessão no
+  banco (estado e limpeza a mais, sem ganho sobre o HMAC); double-submit sem assinatura (aceita
+  qualquer valor que o cliente escolha e não tem prazo no servidor); HMAC só do nonce (o par
+  valeria para sempre, porque o Max-Age só limita o navegador).
 
 ## R16. Cache, PWA e conteúdo restrito (FR-037c, FR-041)
 

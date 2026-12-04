@@ -57,8 +57,9 @@
 - Q: Que páginas a SC-005 cobre e as imagens contam nos 2 s? → A: As páginas de referência: a página inicial da semente (`#/`) e a página de referência "todos os blocos" usada nos testes. Os 2 s são medidos sem as imagens do conteúdo: evento `load` com as imagens do conteúdo (`/media/site/*`) fora da medida (bloqueadas no e2e), seguido de 500 ms sem requisição pendente. O orçamento de 500 KiB não muda.
 - Q: Quando a cópia local das alterações não salvas é apagada? → A: Quando o salvamento é confirmado, ao sair da conta, ao entrar com outra conta, quando a pessoa descarta a recuperação e depois de 7 dias (FR-017a, normativo).
 - Q: Que cenários validam o MVP (US1 + US2)? → A: Só os que não dependem da US4 nem da US7; cenários mistos são divididos e as partes da US4 e da US7 ficam marcadas (tasks.md, "MVP First"; quickstart 8, 14 e 49).
-- Q: Se a etapa 2 sair da 002 (regra da T151), o que acontece com as tabelas e a semente? → A: As tabelas `site_sections` e `site_templates` e a semente do modelo "Página de serviço" ficam na 002 (já estão na Foundational); só as telas e as rotas da etapa 2 mudam de spec.
-- Q: O plano cumpre a constituição "sem exceção"? → A: Não: cumpre com duas exceções justificadas na Complexity Tracking (isenção do token CSRF no login do site; bloco Diretório na pasta neutra); os Princípios I e III ficam "✅ com exceção justificada".
+- Q: Se a etapa 2 sair da 002 (regra da T152), o que acontece com as tabelas e a semente? → A: As tabelas `site_sections` e `site_templates` e a semente do modelo "Página de serviço" ficam na 002 (já estão na Foundational); só as telas e as rotas da etapa 2 mudam de spec.
+- Q: O plano cumpre a constituição "sem exceção"? → A: Não: cumpre com uma exceção justificada na Complexity Tracking (bloco Diretório na pasta neutra); o Princípio III fica "✅ com exceção justificada" e o I fica ✅ sem exceção, porque a isenção do token CSRF no login caiu (pergunta seguinte).
+- Q: Os logins (do painel, da 001, e do site) continuam isentos do token CSRF? → A: Não (decisão do responsável, 2026-12-04): os dois exigem um token CSRF **pré-sessão**, além do `Origin`. Um `GET` (`/auth/csrf` no painel, `/public/auth/csrf` no site) grava um nonce com a hora de emissão no cookie `__Host-nexhub_precsrf` e devolve o HMAC-SHA256 dos dois com o segredo da instalação; o login manda esse valor em `X-CSRF-Token`, e a falta, a divergência ou um par com mais de 2 h (prazo conferido no servidor) dá `403 csrf` auditado (`auth.csrf`). Toda recusa de token CSRF, da sessão ou pré-sessão, responde com `reason: "csrf"`. No sucesso o cookie é apagado e o token da sessão assume; `logout` e a troca de senha continuam com o token da sessão (research R15a).
 - Q: Como a pré-visualização escolhe o visitante (FR-018)? → A: A pessoa escolhe "visitante sem login" (padrão) ou "visitante com login".
 - Q: Quando o visitante vê um menu, cabeçalho ou rodapé recém-publicado (SC-002, FR-037)? → A: O casco busca `/public/chrome` ao carregar e a cada navegação dentro do site, então a mudança aparece na navegação seguinte, sem recarregar a aba.
 - Q: O que a restauração da versão n copia para o rascunho? → A: Documento, título e "somente com login" (data-model.md `site_page_versions.doc`/`title`/`login_only` → `site_pages.draft_doc`/`draft_title`/`draft_login_only`). Na página inicial, uma versão "somente com login" é recusada com `409 home_login_only`.
@@ -567,7 +568,8 @@ esperada da pessoa; nos limites, diz também qual limite foi ultrapassado e o va
   (mesma resposta e mesmo tempo) e MUST ser auditada (P10). Entrar e trocar a senha pelo site
   MUST ficar desligados enquanto nenhum módulo declara demanda (nenhuma página publicada
   "somente com login" e nenhum campo do diretório com visibilidade "só com login"); sair fica
-  sempre disponível (P10).
+  sempre disponível (P10). Entrar pelo site MUST exigir o token CSRF pré-sessão, como o login do
+  painel (research R15a).
 - **FR-037c**: Itens de menu que apontam para páginas "somente com login" MUST aparecer só para
   quem entrou. O conteúdo dessas páginas MUST NOT ser guardado no app instalado nem em cache
   compartilhado, e MUST deixar de ser exibido: ao sair explicitamente, em até 1 segundo em todas
