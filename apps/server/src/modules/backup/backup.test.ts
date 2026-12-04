@@ -225,7 +225,7 @@ describe("backup e restauração", () => {
     // keyring corrompido: o backup da noite falha
     t.db.get().prepare("UPDATE system_settings SET value = '{}' WHERE key = 'backup.keyring'").run();
     const job = t.core.jobs.find((j) => j.id === "backup.daily");
-    await expect(job?.run()).rejects.toThrow();
+    await expect(job?.run(new AbortController().signal)).rejects.toThrow();
     expect(svc.repo.get(old.id)?.status).toBe("completed");
   });
 

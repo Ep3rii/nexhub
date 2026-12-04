@@ -118,6 +118,39 @@ describe("Scheduler", () => {
     expect(calls).toEqual(["x"]);
     s.stop();
   });
+
+  it("encerrar espera o job em andamento e avisa pelo sinal (o banco só fecha depois)", async () => {
+    const env = fakeEnv(new Date(2026, 11, 2, 2, 30, 0)); // atraso pequeno: roda ao subir
+    const s = new Scheduler({ logger: silentLogger, store: memoryStore(), ...env });
+    let finish = () => {};
+    let seen: AbortSignal | undefined;
+    let finished = false;
+    s.add({
+      id: "lento",
+      dailyAt: "02:00",
+      run: async (signal) => {
+        seen = signal;
+        await new Promise<void>((r) => {
+          finish = r;
+        });
+        finished = true;
+      },
+    });
+    s.start();
+    await env.advance(0);
+    expect(seen?.aborted).toBe(false);
+
+    let stopped = false;
+    const stopping = s.stop().then(() => {
+      stopped = true;
+    });
+    await new Promise((r) => setTimeout(r, 10));
+    expect(seen?.aborted).toBe(true);
+    expect(stopped).toBe(false);
+    finish();
+    await stopping;
+    expect(finished).toBe(true);
+  });
 });
 
 describe("mudança de horário (revisão T114)", () => {

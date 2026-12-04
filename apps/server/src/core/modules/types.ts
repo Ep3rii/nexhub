@@ -131,7 +131,8 @@ export interface JobDefinition {
   id: string;
   /** Horário local diário "HH:MM", ou função lida a cada agendamento (null = desativado). */
   dailyAt: string | (() => string | null);
-  run(): Promise<void> | void;
+  /** `signal` é abortado quando o servidor está encerrando: esperas longas devem desistir. */
+  run(signal: AbortSignal): Promise<void> | void;
 }
 
 // ---------------------------------------------------------------- módulo

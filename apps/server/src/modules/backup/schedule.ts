@@ -57,10 +57,14 @@ export function backupJobs(
         const s = ctx.service<SettingsService>("system").get("backup.schedule").value;
         return s.enabled ? s.time : null;
       },
-      async run() {
-        // um backup manual em andamento não cancela o automático: espera terminar
-        for (let waited = 0; lock.busy && waited < BUSY_MAX_MS; waited += BUSY_POLL_MS)
+      async run(signal) {
+        // um backup manual em andamento não cancela o automático: espera terminar (mas não
+        // segura o encerramento do servidor)
+        for (let waited = 0; lock.busy && waited < BUSY_MAX_MS; waited += BUSY_POLL_MS) {
+          if (signal.aborted) return;
           await sleep(BUSY_POLL_MS);
+        }
+        if (signal.aborted) return;
         const { done } = runner().start("scheduled", null);
         // retenção só depois de um backup bem-sucedido: se os backups começarem a falhar, os
         // antigos não somem um a um até não sobrar nenhum (revisão T114)

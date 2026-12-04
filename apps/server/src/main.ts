@@ -86,7 +86,8 @@ export async function startApp(opts: StartOptions): Promise<RunningApp> {
       scheduler,
       stop() {
         stopping ??= (async () => {
-          scheduler.stop();
+          // espera um job em andamento (ex.: backup) antes de fechar o banco
+          await scheduler.stop();
           await server.close();
           db.close();
           logger.info("servidor encerrado");
