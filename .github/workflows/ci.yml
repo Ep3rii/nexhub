@@ -1,10 +1,13 @@
 name: CI
 
 on:
-  # branches de trabalho rodam pelo PR; push só na main (evita o CI em dobro por commit)
+  # Push em qualquer branch, inclusive as do Dependabot (o CI só precisa de leitura). Não há
+  # gatilho de pull_request: o PR aberto pelo Auto-merge (auto-merge.yml) é criado pelo
+  # GITHUB_TOKEN e não dispararia o CI, e um job "pulado" num PR contaria como aprovado e poderia
+  # esconder a falha do push. Cada commit tem um único resultado, que o PR usa.
+  # Tags não disparam este gatilho (filtro por branch): a release chama o CI pelo workflow_call.
   push:
-    branches: [main]
-  pull_request:
+    branches: ["**"]
   # a release (release.yml) roda este mesmo CI antes de publicar
   workflow_call:
 
