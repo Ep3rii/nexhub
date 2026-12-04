@@ -78,7 +78,7 @@ registro de todos os módulos; o boot falha se `sessionResolver`, `permissionPro
 restauração).
 
 A guarda das rotas é declarada nas opções de cada rota (`access`, `allowDuringPasswordChange`,
-`csrfTokenExempt`, `streamingBody`, `ipRestricted`, `duringMaintenance`, `fixture`).
+`csrfTokenExempt`, `streamingBody`, `ipRestricted`, `duringMaintenance`).
 
 Recusas `403`: a guarda, o `authz.check` e as faixas de IP gravam o evento `denied` e lançam
 `AppError("forbidden", { audited: true })`. Um serviço que recusa por regra própria (escopo,
@@ -92,11 +92,12 @@ Regras:
   `user_id`) são guardadas como valor simples.
 - O registro de recursos pertence ao registry de módulos (T019); o motor de autorização e o
   módulo `access` apenas o consultam.
-- Toda rota declara `resource`/`action` (ou `adminOnly`) ou é explicitamente `public`, e
-  registra uma **fixture de teste** (corpo/params válidos). A varredura de autorização percorre
+- Toda rota declara `resource`/`action` (ou `adminOnly`) ou é explicitamente `public`, e tem
+  uma **fixture de teste** (corpo/params válidos) em `apps/server/test/fixtures/routes.ts`, com a
+  chave `"MÉTODO /caminho"`, fora do pacote de produção. A varredura de autorização percorre
   todas as rotas registradas e, para cada uma, exige: anônimo → `401`; usuário sem a permissão
   → `403`; usuário com a permissão → status de sucesso esperado (SC-003). Rota sem declaração
-  ou sem fixture faz o teste falhar.
+  ou sem fixture, e fixture de rota que não existe mais, fazem o teste falhar.
 
 ## Painel (`apps/web/src/admin/modules/<nome>/index.ts`)
 

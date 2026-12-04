@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { BackupKeyring } from "@nexhub/shared";
@@ -416,6 +417,19 @@ describe("backup e restauração", () => {
     });
     expect(junk.status).toBe(422);
     expect((await json(junk)).error.reason).toBe("invalid_backup");
+  });
+  it("upload de um backup desta instalação: assinatura válida e SHA-256 do arquivo gravados na mesma leitura (T114)", async () => {
+    const { t, admin, svc } = await setup();
+    const id = await backupNow(t, admin, svc);
+    const file = readFileSync(svc.runner.filePath(svc.repo.get(id)?.file_name as string));
+    const up = await t.request("PUT", "/backups/upload", { session: admin, rawBody: file });
+    expect(up.status).toBe(201);
+    const uploaded = await json(up);
+    expect(uploaded.signature).toBe("valid");
+    const row = svc.repo.get(uploaded.id);
+    expect(row?.signature).toBe("valid");
+    expect(row?.size_bytes).toBe(file.length);
+    expect(row?.sha256).toBe(createHash("sha256").update(file).digest("hex"));
   });
 });
 

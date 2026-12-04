@@ -8,6 +8,11 @@ A release no GitHub usa a seção da versão como notas (ver `.github/workflows/
 
 ## [Não lançado]
 
+## [0.1.0-alpha.3] - 2026-12-04
+
+Terceira pré-release: o produto passa a se chamar Nexhub, com nova identidade visual, e traz
+as correções da revisão completa da especificação 001. Para testes em ambiente controlado.
+
 ### Alterado
 
 - **O produto agora se chama Nexhub.** Repositório `Ep3rii/nexhub`; pacote `nexhub-<versão>.zip`; serviço `nexhub` no Windows e no Linux (usuário `nexhub`); imagem Docker `nexhub`. Nome padrão do site: "Nexhub".
@@ -22,17 +27,12 @@ A release no GitHub usa a seção da versão como notas (ver `.github/workflows/
 - Painel: aviso de manutenção; mensagem e botão "Recarregar" quando uma tela não carrega; a tela de restauração não fica mais presa se a restauração falhar; formulários mostram os valores novos depois de um conflito de edição; os links do resumo de erros levam ao campo; listas mostram "Carregando…" e falhas de carga; downloads com erro mostram o aviso em vez de baixar um arquivo; exportação da auditoria avisa quando foi cortada; sair sem rede permite tentar de novo.
 - O assistente de instalação sugere "Nexhub" como nome do site; `reset-*` sem privilégio sai com o código 2 e o comando a repetir.
 - Encerrar o serviço durante um backup automático espera o backup terminar antes de fechar o banco.
-
 - O bloqueio de login passa a ser só por conta (5 falhas em 15 minutos). Não há mais bloqueio por endereço de origem: numa rede em que todos saem pelo mesmo endereço, erros de pessoas diferentes bloqueavam o login de todos. O endereço de cada tentativa continua na auditoria.
-
 - Downloads e exportações em andamento são interrompidos de forma limpa quando uma restauração começa, em qualquer tela.
 - Ao trocar de tela no painel, o foco vai para o título da tela nova (leitores de tela anunciam a troca), também nas telas carregadas sob demanda.
 - Respostas mais rápidas: permissões e configurações lidas uma vez por requisição e consultas do banco reaproveitadas.
 - A inicialização não espera mais a verificação de backups encontrados no disco sem registro (verificados em segundo plano).
-
-### Próximas etapas
-
-- Validação manual completa da especificação 001 em servidores Windows e Linux (T115).
+- Um backup enviado pelo painel é lido uma vez só (gravação, SHA-256 e assinatura na mesma passada) e passa a registrar o SHA-256 do arquivo.
 
 ## [0.1.0-alpha.2] - 2026-12-03
 
@@ -107,6 +107,7 @@ Primeira pré-release da especificação 001 (Fundação), para testes em ambien
   - Quem não é administrador só concede permissões que já tem e não altera o próprio perfil.
 - Alterações administrativas registradas na auditoria, com o resumo do que mudou.
 
-[Não lançado]: https://github.com/Ep3rii/nexhub/compare/v0.1.0-alpha.2...HEAD
+[Não lançado]: https://github.com/Ep3rii/nexhub/compare/v0.1.0-alpha.3...HEAD
+[0.1.0-alpha.3]: https://github.com/Ep3rii/nexhub/releases/tag/v0.1.0-alpha.3
 [0.1.0-alpha.2]: https://github.com/Ep3rii/nexhub/releases/tag/v0.1.0-alpha.2
 [0.1.0-alpha.1]: https://github.com/Ep3rii/nexhub/releases/tag/v0.1.0-alpha.1

@@ -88,6 +88,44 @@ describe("casca do painel", () => {
     expect(el.querySelector('a[href="#/admin/senha"]')).toBeNull();
   });
 
+  it("troca obrigatória: recusa do servidor mostra o campo e o código; depois de salvar, a sessão recarrega e libera o painel (revisão T114)", async () => {
+    const sent: unknown[] = [];
+    fakeFetch({
+      "GET /auth/me": [() => json(200, me({ mustChangePassword: true })), () => json(200, me())],
+      "POST /auth/password": [
+        (init) => {
+          sent.push(JSON.parse(String(init?.body)));
+          return json(
+            400,
+            err("validation", { ref: "ref-senha", fields: { newPassword: "Senha muito comum." } }),
+          );
+        },
+        (init) => {
+          sent.push(JSON.parse(String(init?.body)));
+          return new Response(null, { status: 204 });
+        },
+      ],
+    });
+    const el = await render("/admin");
+    await until(() => el.querySelector("#currentPassword") !== null);
+    type(el.querySelector("#currentPassword") as HTMLInputElement, "temporaria-123");
+    type(el.querySelector("#newPassword") as HTMLInputElement, "senha-comum-123");
+    type(el.querySelector("#confirm") as HTMLInputElement, "senha-comum-123");
+    act(() => (el.querySelector("form") as HTMLFormElement).requestSubmit());
+    await until(() => text(el).includes("Nova senha: Senha muito comum."));
+    expect(text(el)).toContain("ref-senha");
+    expect(document.activeElement?.getAttribute("role")).toBe("alert");
+
+    type(el.querySelector("#newPassword") as HTMLInputElement, "uma frase longa e minha");
+    type(el.querySelector("#confirm") as HTMLInputElement, "uma frase longa e minha");
+    act(() => (el.querySelector("form") as HTMLFormElement).requestSubmit());
+    await until(() => el.querySelector('nav[aria-label="Menu do painel"]') !== null);
+    expect(sent).toEqual([
+      { currentPassword: "temporaria-123", newPassword: "senha-comum-123" },
+      { currentPassword: "temporaria-123", newPassword: "uma frase longa e minha" },
+    ]);
+  });
+
   it("quem não é administrador não vê Configurações nem abre a tela pelo endereço", async () => {
     fakeFetch({
       "GET /auth/me": () =>

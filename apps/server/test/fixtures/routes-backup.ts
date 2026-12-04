@@ -1,7 +1,8 @@
-import { generateKeyring } from "../../core/crypto/backup-keyring.ts";
-import type { CoreContext, RouteFixture } from "../../core/modules/types.ts";
-import type { SettingsService } from "../service-contracts.ts";
-import type { BackupService } from "./service.ts";
+import { generateKeyring } from "../../src/core/crypto/backup-keyring.ts";
+import type { CoreContext } from "../../src/core/modules/types.ts";
+import type { BackupService } from "../../src/modules/backup/service.ts";
+import type { SettingsService } from "../../src/modules/service-contracts.ts";
+import type { RouteFixtures } from "./routes.ts";
 
 /**
  * Dados para a varredura de autorização (T035) exercitar cada rota de backup como
@@ -37,13 +38,13 @@ const ready = async (ctx: CoreContext) => {
   return undefined;
 };
 
-export const FIXTURES = {
-  list: { expect: 200 },
-  create: { expect: 202, setup: ready },
-  get: { expect: 200, setup: aBackup },
-  download: { expect: 200, setup: aBackup },
-  remove: { expect: 204, setup: aBackup },
-  schedule: {
+export const BACKUP_ROUTE_FIXTURES = {
+  "GET /backups": { expect: 200 },
+  "POST /backups": { expect: 202, setup: ready },
+  "GET /backups/:id": { expect: 200, setup: aBackup },
+  "GET /backups/:id/download": { expect: 200, setup: aBackup },
+  "DELETE /backups/:id": { expect: 204, setup: aBackup },
+  "PUT /backups/schedule": {
     expect: 200,
     body: (ctx: CoreContext) => ({
       enabled: true,
@@ -53,17 +54,17 @@ export const FIXTURES = {
     }),
   },
   // senha atual errada: a rota é exercitada sem trocar o keyring
-  password: {
+  "PUT /backups/password": {
     expect: 400,
     body: { currentPassword: "senha-que-nao-e-esta", newPassword: "outra-senha-de-backup-1" },
     setup: ready,
   },
   // corpo que não é um .nxbk: a rota responde 422 depois de receber o arquivo
-  upload: { expect: 422, body: { nao: "é um backup" } },
+  "PUT /backups/upload": { expect: 422, body: { nao: "é um backup" } },
   // senha errada: nada é restaurado durante a varredura
-  restore: {
+  "POST /backups/:id/restore": {
     expect: 400,
     body: { confirm: "RESTAURAR", backupPassword: "senha-errada-da-varredura" },
     setup: aBackup,
   },
-} satisfies Record<string, RouteFixture>;
+} satisfies RouteFixtures;

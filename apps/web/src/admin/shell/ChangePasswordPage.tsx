@@ -1,7 +1,7 @@
 import { type FormEvent, useState } from "react";
 import { navigate } from "../../router/index.ts";
 import { Alert, Button, FormErrors, PasswordField, useToast } from "../../ui/index.ts";
-import { ApiError, describeError } from "../api/client.ts";
+import { ProblemAlert, useSubmit } from "../modules/common.tsx";
 import { useMe, useSession } from "../session.tsx";
 import { useLogout } from "./useLogout.ts";
 
@@ -20,10 +20,7 @@ export function ChangePasswordPage({ mandatory }: { mandatory: boolean }) {
   const [currentPassword, setCurrent] = useState("");
   const [newPassword, setNew] = useState("");
   const [confirm, setConfirm] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [fields, setFields] = useState<Record<string, string> | undefined>();
-  const [fieldsRef, setFieldsRef] = useState<string | undefined>();
-  const [error, setError] = useState<{ message: string; reference?: string | undefined } | null>(null);
+  const { fields, reference, setFields, problem, setProblem, busy, run } = useSubmit();
 
   const min = me.passwordPolicy.minLength;
   const length = [...newPassword].length;
@@ -32,8 +29,7 @@ export function ChangePasswordPage({ mandatory }: { mandatory: boolean }) {
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    setError(null);
-    setFieldsRef(undefined);
+    setProblem(null);
     const local: Record<string, string> = {};
     if (!currentPassword) local.currentPassword = "Informe a senha atual.";
     if (!longEnough) local.newPassword = `A senha deve ter no mínimo ${min} caracteres.`;
@@ -42,25 +38,19 @@ export function ChangePasswordPage({ mandatory }: { mandatory: boolean }) {
       setFields(local);
       return;
     }
-    setFields(undefined);
-    setBusy(true);
-    try {
+    // a sessão recarregada tira a troca obrigatória; falha ao recarregar também aparece como erro
+    const done = await run(async () => {
       await api.post("/auth/password", { currentPassword, newPassword }, null);
       await refresh();
-      toast({
-        title: "Senha alterada",
-        description: "As outras sessões abertas foram encerradas.",
-        variant: "success",
-      });
-      navigate("/admin", { replace: true });
-    } catch (err) {
-      if (err instanceof ApiError && err.fields) {
-        setFields(err.fields);
-        setFieldsRef(err.ref);
-      } else setError(describeError(err));
-    } finally {
-      setBusy(false);
-    }
+      return true;
+    });
+    if (!done) return;
+    toast({
+      title: "Senha alterada",
+      description: "As outras sessões abertas foram encerradas.",
+      variant: "success",
+    });
+    navigate("/admin", { replace: true });
   }
 
   return (
@@ -71,12 +61,8 @@ export function ChangePasswordPage({ mandatory }: { mandatory: boolean }) {
       {mandatory ? (
         <Alert variant="warning">Antes de continuar, troque a senha recebida por uma só sua.</Alert>
       ) : null}
-      <FormErrors errors={fields} labels={LABELS} reference={fieldsRef} />
-      {error ? (
-        <Alert variant="error" reference={error.reference}>
-          {error.message}
-        </Alert>
-      ) : null}
+      <FormErrors errors={fields} labels={LABELS} reference={reference} />
+      <ProblemAlert problem={problem} />
       <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
         <PasswordField
           id="currentPassword"

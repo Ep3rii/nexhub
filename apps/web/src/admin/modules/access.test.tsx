@@ -166,6 +166,75 @@ describe("usuários", () => {
     expect(text(document.body)).toContain("Tmp-abc-123-xyz");
   });
 
+  it("edição concorrente: o aviso de conflito continua depois da recarga com a versão nova (revisão T114)", async () => {
+    const sent: unknown[] = [];
+    fakeFetch({
+      "GET /auth/me": () => json(200, me()),
+      "GET /users/3": [
+        () => json(200, user()),
+        () => json(200, user({ displayName: "Bia Lima", version: 2 })),
+      ],
+      "GET /users/role-options": () => json(200, roleOptions),
+      "PATCH /users/3": [
+        (init) => {
+          sent.push(body(init));
+          return json(409, err("conflict", { reason: "version_mismatch" }));
+        },
+        (init) => {
+          sent.push(body(init));
+          return json(200, user({ displayName: "Bia Nova", version: 3 }));
+        },
+      ],
+    });
+    const el = await render("/admin/usuarios/3");
+    await until(() => el.querySelector("#displayName") !== null);
+    type(el.querySelector("#displayName") as HTMLInputElement, "Bia Nova");
+    act(() => (el.querySelector("form") as HTMLFormElement).requestSubmit());
+
+    // o formulário remontou com a versão 2 e o aviso segue na tela
+    await until(() => (el.querySelector("#displayName") as HTMLInputElement).value === "Bia Lima");
+    expect(text(el)).toContain("Outra pessoa alterou este usuário enquanto você editava.");
+
+    type(el.querySelector("#displayName") as HTMLInputElement, "Bia Nova");
+    act(() => (el.querySelector("form") as HTMLFormElement).requestSubmit());
+    await until(() => sent.length === 2);
+    expect(sent).toEqual([
+      { version: 1, displayName: "Bia Nova" },
+      { version: 2, displayName: "Bia Nova" },
+    ]);
+    // salvo com sucesso, o aviso some
+    await until(() => !text(el).includes("Outra pessoa alterou este usuário"));
+  });
+
+  it("edição concorrente: gerar senha temporária depois do conflito tira o aviso", async () => {
+    fakeFetch({
+      "GET /auth/me": () => json(200, me()),
+      "GET /users/3": [
+        () => json(200, user()),
+        () => json(200, user({ displayName: "Bia Lima", version: 2 })),
+        () => json(200, user({ displayName: "Bia Lima", version: 3, mustChangePassword: true })),
+      ],
+      "GET /users/role-options": () => json(200, roleOptions),
+      "PATCH /users/3": () => json(409, err("conflict", { reason: "version_mismatch" })),
+      "POST /users/3/reset-password": () => json(200, { temporaryPassword: "Tmp-abc-123-xyz" }),
+    });
+    const el = await render("/admin/usuarios/3");
+    await until(() => el.querySelector("#displayName") !== null);
+    type(el.querySelector("#displayName") as HTMLInputElement, "Bia Nova");
+    act(() => (el.querySelector("form") as HTMLFormElement).requestSubmit());
+    await until(() => text(el).includes("Outra pessoa alterou este usuário enquanto você editava."));
+
+    act(() => byText("button", "Gerar senha temporária")?.click());
+    await until(() => text(document.body).includes("Gerar senha temporária?"));
+    const confirm = [...document.body.querySelectorAll<HTMLElement>('[role="alertdialog"] button')].find(
+      (b) => b.textContent?.trim() === "Gerar senha",
+    );
+    act(() => confirm?.click());
+    await until(() => text(document.body).includes("Tmp-abc-123-xyz"));
+    await until(() => text(el).includes("troca de senha pendente"));
+    expect(text(el)).not.toContain("Outra pessoa alterou este usuário");
+  });
+
   it("desativar pede confirmação e manda a versão atual", async () => {
     let sent: unknown;
     fakeFetch({
@@ -273,6 +342,8 @@ describe("perfis", () => {
     await until(() => text(el).includes("Outra pessoa salvou este perfil"));
 
     expect(byText("button", "Recarregar")).toBeDefined();
+    // só o aviso próprio, sem repetir a mensagem genérica de conflito
+    expect(text(el)).not.toContain("Recarregue para ver a versão atual.");
   });
 
   it("quem só pode ver perfis vê a matriz travada e sem botão de salvar", async () => {

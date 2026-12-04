@@ -421,6 +421,14 @@ export function checkCompatibility(
 
 // ---------------------------------------------------------------- leitura: assinatura
 
+/** Confere o trecho de assinatura contra o SHA-256 dos bytes que o antecedem. */
+function signatureOf(signedDigest: Buffer, trailer: Buffer, installationKey: Buffer): "valid" | "unverified" {
+  if (trailer.length !== TRAILER_LENGTH || !trailer.subarray(0, 4).equals(SIG_MAGIC)) return "unverified";
+  const publicRaw = trailer.subarray(4, 36);
+  if (!publicRaw.equals(installationKey)) return "unverified";
+  return verifyDigest(publicRaw, signedDigest, trailer.subarray(36)) ? "valid" : "unverified";
+}
+
 /** FR-043a: `valid` só com assinatura correta feita pela chave desta instalação. */
 export async function signatureStatus(
   opened: Pick<OpenedBackup, "path" | "bodyEnd">,
@@ -438,10 +446,49 @@ export async function signatureStatus(
   } finally {
     closeSync(fd);
   }
-  if (!trailer.subarray(0, 4).equals(SIG_MAGIC)) return "unverified";
-  const publicRaw = trailer.subarray(4, 36);
-  if (!publicRaw.equals(installationKey)) return "unverified";
-  return verifyDigest(publicRaw, h.digest(), trailer.subarray(36)) ? "valid" : "unverified";
+  return signatureOf(h.digest(), trailer, installationKey);
+}
+
+/**
+ * Hash de um `.nxbk` enquanto ele chega (upload, T114): numa só passada calcula o SHA-256 do
+ * arquivo inteiro e o SHA-256 assinado (tudo antes do trecho de assinatura), guardando só os
+ * últimos `TRAILER_LENGTH` bytes. Dispensa reler o arquivo em `signatureStatus`.
+ */
+export class StreamingBackupHash {
+  private readonly file = createHash("sha256");
+  private readonly signed = createHash("sha256");
+  /** últimos bytes vistos: candidatos ao trecho de assinatura, ainda fora do hash assinado */
+  private tail = Buffer.alloc(0);
+  size = 0;
+
+  update(chunk: Buffer): void {
+    this.file.update(chunk);
+    this.size += chunk.length;
+    if (chunk.length >= TRAILER_LENGTH) {
+      this.signed.update(this.tail);
+      this.signed.update(chunk.subarray(0, chunk.length - TRAILER_LENGTH));
+      // cópia: não prende o bloco inteiro na memória
+      this.tail = Buffer.from(chunk.subarray(chunk.length - TRAILER_LENGTH));
+      return;
+    }
+    const joined = Buffer.concat([this.tail, chunk]);
+    const extra = joined.length - TRAILER_LENGTH;
+    if (extra > 0) {
+      this.signed.update(joined.subarray(0, extra));
+      this.tail = joined.subarray(extra);
+    } else {
+      this.tail = joined;
+    }
+  }
+
+  /** Encerra os hashes: SHA-256 do arquivo e o estado da assinatura (mesma regra de `signatureStatus`). */
+  finish(installationKey: Buffer): { sha256: string; size: number; signature: "valid" | "unverified" } {
+    return {
+      sha256: this.file.digest("hex"),
+      size: this.size,
+      signature: signatureOf(this.signed.digest(), this.tail, installationKey),
+    };
+  }
 }
 
 // ---------------------------------------------------------------- leitura: chaves

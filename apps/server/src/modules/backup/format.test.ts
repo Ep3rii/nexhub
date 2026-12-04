@@ -17,8 +17,10 @@ import {
   MAX_HEADER_LENGTH,
   newFileName,
   readBackupHeader,
+  StreamingBackupHash,
   sealPayload,
   signatureStatus,
+  TRAILER_LENGTH,
   unlockBackup,
   writeBackup,
 } from "./format.ts";
@@ -362,5 +364,46 @@ describe(".nxbk", () => {
       file("uploads/a.txt", body),
     ]);
     expect(await reasonOf(restoreTo(ok))).toBe("ok");
+  });
+});
+
+describe("hash do upload numa só leitura (T114)", () => {
+  /** Passa os bytes em blocos de `size` pelo hash em stream. */
+  function streamed(bytes: Buffer, size: number) {
+    const h = new StreamingBackupHash();
+    for (let i = 0; i < bytes.length; i += size) h.update(bytes.subarray(i, i + size));
+    return h.finish(signing.publicRaw);
+  }
+
+  it("bate com signatureStatus e com o SHA-256 do arquivo, em qualquer divisão dos blocos", async () => {
+    const valid = readFileSync(await hostile([manifestEntry({ files: [], dirs: [] })]));
+    const { target: other } = await sampleBackup({ signing: otherSigning });
+    const flipped = Buffer.from(valid);
+    const inBody = flipped.length - TRAILER_LENGTH - 10; // último bloco cifrado
+    flipped[inBody] = (flipped[inBody] ?? 0) ^ 0xff;
+    const noMagic = Buffer.from(valid);
+    noMagic.write("XXXX", noMagic.length - TRAILER_LENGTH);
+    const cases: [string, Buffer, "valid" | "unverified"][] = [
+      ["válido", valid, "valid"],
+      ["outra instalação", readFileSync(other), "unverified"],
+      ["corpo adulterado", flipped, "unverified"],
+      ["sem NXSG", noMagic, "unverified"],
+    ];
+    for (const [label, bytes, expected] of cases) {
+      const t = `${fresh("stream")}.nxbk`;
+      writeFileSync(t, bytes);
+      expect(await signatureStatus(readBackupHeader(t), signing.publicRaw), label).toBe(expected);
+      for (const size of [1, 7, TRAILER_LENGTH - 1, TRAILER_LENGTH, TRAILER_LENGTH + 1, 4096, bytes.length]) {
+        expect(streamed(bytes, size), `${label} em blocos de ${size}`).toEqual({
+          sha256: sha(bytes),
+          size: bytes.length,
+          signature: expected,
+        });
+      }
+    }
+  });
+
+  it("arquivo menor que o trecho de assinatura fica não verificado", () => {
+    expect(streamed(Buffer.from("curto"), 2).signature).toBe("unverified");
   });
 });

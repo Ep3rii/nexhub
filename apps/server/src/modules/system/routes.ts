@@ -40,63 +40,55 @@ export function systemRoutes(r: Router, ctx: CoreContext, diskProbe: DiskProbe):
   const siteName = () => ctx.service<SettingsService>("system").get("site.name").value;
 
   // FR-060: o site público só recebe o nome; nada de versões, caminhos ou dados internos
-  r.get("/public/site", { access: { public: true }, ipRestricted: false, fixture: { expect: 200 } }, (c) => {
+  r.get("/public/site", { access: { public: true }, ipRestricted: false }, (c) => {
     c.header("Cache-Control", "no-cache");
     return c.json({ name: siteName() });
   });
 
   // manifest do PWA (T107a) com o nome atual: muda junto com o nome do site, sem novo build
-  r.get(
-    "/public/manifest.webmanifest",
-    { access: { public: true }, ipRestricted: false, fixture: { expect: 200 } },
-    (c) => {
-      const name = siteName();
-      c.header("Cache-Control", "no-cache");
-      c.header("Content-Type", "application/manifest+json; charset=utf-8");
-      return c.body(
-        JSON.stringify({
-          name,
-          short_name: shortName(name),
-          description: `Intranet — ${name}`,
-          lang: "pt-BR",
-          start_url: "/#/",
-          scope: "/",
-          display: "standalone",
-          background_color: "#F4F6FB",
-          theme_color: THEME_COLOR,
-          icons: [
-            { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
-            { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
-            { src: "/icons/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
-            { src: "/icons/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },
-          ],
-        }),
-      );
-    },
-  );
+  r.get("/public/manifest.webmanifest", { access: { public: true }, ipRestricted: false }, (c) => {
+    const name = siteName();
+    c.header("Cache-Control", "no-cache");
+    c.header("Content-Type", "application/manifest+json; charset=utf-8");
+    return c.body(
+      JSON.stringify({
+        name,
+        short_name: shortName(name),
+        description: `Intranet — ${name}`,
+        lang: "pt-BR",
+        start_url: "/#/",
+        scope: "/",
+        display: "standalone",
+        background_color: "#F4F6FB",
+        theme_color: THEME_COLOR,
+        icons: [
+          { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+          { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+          { src: "/icons/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+          { src: "/icons/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },
+        ],
+      }),
+    );
+  });
 
-  r.get(
-    "/health",
-    { access: { public: true }, ipRestricted: false, duringMaintenance: true, fixture: { expect: 200 } },
-    (c) => {
-      c.header("Cache-Control", "no-store");
-      if (ctx.maintenance.active || !ctx.db.isOpen) {
-        return c.json({ status: "unavailable" }, 503);
-      }
-      try {
-        ctx.db.get().prepare("SELECT 1").get();
-      } catch (err) {
-        ctx.logger.error("health: banco inacessível", { err });
-        return c.json({ status: "unavailable" }, 503);
-      }
-      let disk: "ok" | "low" = "ok";
-      try {
-        disk = isDiskLow(diskProbe(ctx.config.dataDir)) ? "low" : "ok";
-      } catch (err) {
-        ctx.logger.warn("health: não foi possível medir o disco", { err });
-        disk = "low";
-      }
-      return c.json({ status: "ok", db: "ok", disk });
-    },
-  );
+  r.get("/health", { access: { public: true }, ipRestricted: false, duringMaintenance: true }, (c) => {
+    c.header("Cache-Control", "no-store");
+    if (ctx.maintenance.active || !ctx.db.isOpen) {
+      return c.json({ status: "unavailable" }, 503);
+    }
+    try {
+      ctx.db.get().prepare("SELECT 1").get();
+    } catch (err) {
+      ctx.logger.error("health: banco inacessível", { err });
+      return c.json({ status: "unavailable" }, 503);
+    }
+    let disk: "ok" | "low" = "ok";
+    try {
+      disk = isDiskLow(diskProbe(ctx.config.dataDir)) ? "low" : "ok";
+    } catch (err) {
+      ctx.logger.warn("health: não foi possível medir o disco", { err });
+      disk = "low";
+    }
+    return c.json({ status: "ok", db: "ok", disk });
+  });
 }

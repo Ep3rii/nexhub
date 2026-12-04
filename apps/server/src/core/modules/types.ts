@@ -77,24 +77,8 @@ export type RouteAccess =
   | { adminOnly: true }
   | { resource: string; action: Action };
 
-/** Dados válidos para a varredura de autorização exercitar a rota (module-contract). */
-export interface RouteFixture {
-  params?: Record<string, string>;
-  query?: Record<string, string>;
-  /** Corpo fixo, ou função lida depois do `setup` (ex.: com a `version` atual de um registro). */
-  body?: unknown | ((ctx: CoreContext) => unknown);
-  /** Status esperado para o usuário com permissão. */
-  expect: number;
-  /** Prepara dados antes da chamada (ex.: cria o item a editar); pode devolver params. */
-  setup?: (
-    ctx: CoreContext,
-    actor: AuthUser,
-  ) => Promise<Record<string, string> | undefined> | Record<string, string> | undefined;
-}
-
 export interface RouteOptions {
   access: RouteAccess;
-  fixture?: RouteFixture;
   /** Liberada mesmo com troca de senha obrigatória (`me`, `password`, `logout`). */
   allowDuringPasswordChange?: boolean;
   /** Dispensa o token CSRF (só login); a verificação de `Origin` continua. */

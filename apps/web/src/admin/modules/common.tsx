@@ -47,8 +47,10 @@ export function Loading() {
  * devolve o resultado, ou `undefined` se falhou; edição concorrente (`version_mismatch`) mostra a
  * mensagem padrão e chama `onConflict` (ex.: recarregar os dados). Erros por campo vindos da API
  * guardam o código de referência em `reference`, para o resumo de erros (`FormErrors`) mostrar.
+ * Com `conflictProblem: false` o conflito não vira `problem`: a tela mostra o próprio aviso (ex.:
+ * guardado no componente pai, para sobreviver à remontagem por `key` depois de recarregar).
  */
-export function useSubmit(opts: { onConflict?: () => void } = {}) {
+export function useSubmit(opts: { onConflict?: () => void; conflictProblem?: boolean } = {}) {
   const [state, setState] = useState<{ fields: Record<string, string> | undefined; reference?: string }>({
     fields: undefined,
   });
@@ -56,6 +58,8 @@ export function useSubmit(opts: { onConflict?: () => void } = {}) {
   const [busy, setBusy] = useState(false);
   const onConflict = useRef(opts.onConflict);
   onConflict.current = opts.onConflict;
+  const conflictProblem = useRef(opts.conflictProblem ?? true);
+  conflictProblem.current = opts.conflictProblem ?? true;
 
   /** Erros por campo da validação local (sem código de referência). */
   const setFields = useCallback((fields: Record<string, string> | undefined) => setState({ fields }), []);
@@ -67,10 +71,11 @@ export function useSubmit(opts: { onConflict?: () => void } = {}) {
     try {
       return await fn();
     } catch (err) {
+      const conflict = err instanceof ApiError && err.reason === "version_mismatch";
       if (err instanceof ApiError && err.fields) {
         setState({ fields: err.fields, ...(err.ref ? { reference: err.ref } : {}) });
-      } else setProblem(describeError(err));
-      if (err instanceof ApiError && err.reason === "version_mismatch") onConflict.current?.();
+      } else if (!conflict || conflictProblem.current) setProblem(describeError(err));
+      if (conflict) onConflict.current?.();
       return undefined;
     } finally {
       setBusy(false);

@@ -78,7 +78,7 @@ interface ServerModule {
   services?(ctx): object; // exposto a outros módulos via ctx.service(name)
   providers?(ctx): Partial<CoreProviders>;
   onBoot?(ctx): void | Promise<void>;
-  routes?(router, ctx): void; // toda rota declara `access` e uma `fixture`
+  routes?(router, ctx): void; // toda rota declara `access`
   jobs?(ctx): JobDefinition[]; // diários, "HH:MM" local
   backup?: {
     paths?: string[]; // pastas em data/ que entram no backup
@@ -98,8 +98,11 @@ interface ServerModule {
   - `{ adminOnly: true }`;
   - `{ resource, action }`, que é a forma delegável pela matriz.
 
-  Toda rota também declara uma `fixture`. A varredura `apps/server/test/authz-sweep.test.ts`
-  chama cada rota sem sessão, sem permissão, com permissão e como administrador.
+  Toda rota também precisa de uma fixture de teste em `apps/server/test/fixtures/routes.ts`
+  (chave `"MÉTODO /caminho"`; os grupos por módulo ficam em `test/fixtures/routes-<módulo>.ts`),
+  fora do pacote de produção. A varredura `apps/server/test/authz-sweep.test.ts` chama cada rota
+  sem sessão, sem permissão, com permissão e como administrador, e falha se uma rota registrada
+  não tiver fixture ou se sobrar fixture de uma rota que não existe mais.
 - **Alteração administrativa é auditada** com um resumo do que mudou (`{ campo: { de, para } }`).
   O teste `apps/server/test/audit-coverage.test.ts` confere um evento por ação.
 - **Escrita concorrente usa `version`:** valor divergente responde `409 conflict/version_mismatch`.
@@ -126,8 +129,7 @@ Exemplo: um módulo `avisos` com uma lista simples.
    - `migrations/001.ts`: `CREATE TABLE avisos_itens (...) STRICT`, com o prefixo do módulo;
    - `repo.ts`: consultas, sempre com `ctx.db.get()`;
    - `service.ts`: regras de negócio, validação de alcance e controle de versão;
-   - `routes.ts`: rotas com `access` e `fixture`, `readJson(c, schema)` e auditoria;
-   - `routes.fixtures.ts`: dados para a varredura de autorização;
+   - `routes.ts`: rotas com `access`, `readJson(c, schema)` e auditoria;
    - `index.ts`: o `ServerModule`:
 
      ```ts
@@ -157,7 +159,8 @@ Exemplo: um módulo `avisos` com uma lista simples.
    "view" }`. Ela é carregada sob demanda e o menu aparece só para quem tem a permissão.
 6. **Testes:**
    - rotas e regras (`*.test.ts` com `createTestApp`);
-   - a fixture na varredura;
+   - a fixture de cada rota em `apps/server/test/fixtures/routes-avisos.ts`, incluída em
+     `test/fixtures/routes.ts` (a varredura cobra);
    - a ação nova em `audit-coverage.test.ts`;
    - a tela em `*.test.tsx` (`test-utils.tsx`);
    - a tela na suíte de acessibilidade (`apps/server/test/a11y/admin.spec.ts`).

@@ -13,9 +13,8 @@ import {
   TextField,
   useToast,
 } from "../../../ui/index.ts";
-import { ApiError, describeError } from "../../api/client.ts";
 import { useMe, useSession } from "../../session.tsx";
-import { formatDateTime, Loading, PageHeader, type Problem, ProblemAlert, useLoad } from "../common.tsx";
+import { formatDateTime, Loading, PageHeader, ProblemAlert, useLoad, useSubmit } from "../common.tsx";
 import { STATUS_LABEL } from "./UsersPage.tsx";
 
 /**
@@ -39,6 +38,8 @@ export default function UserFormPage({ params }: { params: Params }) {
   const id = Number(params.id);
   const { api, can, refresh } = useSession();
   const [temporary, setTemporary] = useState<string | null>(null);
+  // conflito de versão: o aviso fica com a página porque o formulário remonta ao recarregar (key)
+  const [conflictId, setConflictId] = useState<number | null>(null);
   const me = useMe();
   const toast = useToast();
 
@@ -66,19 +67,29 @@ export default function UserFormPage({ params }: { params: Params }) {
         // remonta o formulário quando os dados mudam (ex.: após salvar ou desativar)
         key={user.data ? `${user.data.id}:${user.data.version}` : "novo"}
         user={user.data}
+        conflict={user.data !== null && conflictId === user.data.id}
         roleOptions={(roles.data?.items ?? []).filter(
           (r) => me.isAdmin || !r.isSystem || r.id === user.data?.role.id,
         )}
         canEdit={isNew ? can("access.users", "create") : can("access.users", "edit")}
         canDelete={can("access.users", "delete")}
         onSaved={(u, created) => {
+          setConflictId(null);
           toast({ title: created ? "Usuário criado" : "Alterações salvas", variant: "success" });
           if (created) navigate(`/admin/usuarios/${u.id}`, { replace: true });
           else user.setData(u);
           // a própria conta: nome e perfil no cabeçalho e o menu (permissões) vêm da sessão
           if (u.id === me.user.id) refresh().catch(() => {});
         }}
-        onReload={user.reload}
+        onReload={() => {
+          // ação concluída (ex.: senha temporária): não há mais alteração pendente do conflito
+          setConflictId(null);
+          user.reload();
+        }}
+        onConflict={() => {
+          setConflictId(id);
+          user.reload();
+        }}
         onTemporary={setTemporary}
       />
       {temporary ? <TemporaryPasswordDialog password={temporary} onClose={() => setTemporary(null)} /> : null}
@@ -125,21 +136,38 @@ function TemporaryPasswordDialog({ password, onClose }: { password: string; onCl
   );
 }
 
+/** Aviso de edição concorrente; sobrevive à remontagem do formulário depois de recarregar. */
+function ConflictNotice() {
+  return (
+    <Alert variant="warning">
+      Outra pessoa alterou este usuário enquanto você editava. Os dados abaixo foram recarregados com os
+      valores atuais: refaça suas alterações e salve de novo.
+    </Alert>
+  );
+}
+
 function UserForm({
   user,
+  conflict,
   roleOptions,
   canEdit,
   canDelete,
   onSaved,
   onReload,
+  onConflict,
   onTemporary,
 }: {
   user: UserDto | null;
+  /** Mostra o aviso de conflito (o estado fica com a página). */
+  conflict: boolean;
   roleOptions: { id: number; name: string; isSystem: boolean }[];
   canEdit: boolean;
   canDelete: boolean;
   onSaved: (u: UserDto, created: boolean) => void;
+  /** Ação concluída que muda a ficha sem devolvê-la: a página limpa o aviso de conflito e recarrega. */
   onReload: () => void;
+  /** Edição concorrente: a página guarda o aviso e recarrega os dados. */
+  onConflict: () => void;
   /** A senha temporária fica com a página: o formulário remonta quando a versão muda. */
   onTemporary: (password: string) => void;
 }) {
@@ -151,24 +179,16 @@ function UserForm({
   const [email, setEmail] = useState(user?.email ?? "");
   const [roleId, setRoleId] = useState(user ? String(user.role.id) : "");
   const [password, setPassword] = useState("");
-  const [fields, setFields] = useState<Record<string, string> | undefined>();
-  const [fieldsRef, setFieldsRef] = useState<string | undefined>();
-  const [problem, setProblem] = useState<Problem | null>(null);
-  const [busy, setBusy] = useState(false);
+  const { fields, reference, setFields, problem, busy, run } = useSubmit({
+    onConflict,
+    conflictProblem: false,
+  });
   const [confirm, setConfirm] = useState<Confirm>(null);
 
   // conta de administrador só é gerenciada por administrador (o servidor recusa com 403)
   const locked = Boolean(user?.role.isSystem && !me.isAdmin);
   const editable = canEdit && !locked;
   const self = user?.id === me.user.id;
-
-  function fail(err: unknown) {
-    if (err instanceof ApiError && err.fields) {
-      setFields(err.fields);
-      setFieldsRef(err.ref);
-    } else setProblem(describeError(err));
-    if (err instanceof ApiError && err.reason === "version_mismatch") onReload();
-  }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -179,69 +199,53 @@ function UserForm({
     if (!displayName.trim()) problems.displayName = "Informe o nome.";
     if (!roleId) problems.roleId = "Escolha um perfil.";
     if (!user && !password) problems.password = "Informe a senha inicial.";
-    setFieldsRef(undefined);
     if (Object.keys(problems).length > 0) {
       setFields(problems);
       return;
     }
-    setFields(undefined);
-    setProblem(null);
-    setBusy(true);
-    try {
-      if (user) {
-        const body: Record<string, unknown> = { version: user.version };
-        if (displayName.trim() !== user.displayName) body.displayName = displayName.trim();
-        if ((email.trim() || null) !== user.email) body.email = email.trim();
-        if (Number(roleId) !== user.role.id) body.roleId = Number(roleId);
-        onSaved(await api.patch(`/users/${user.id}`, body, userDtoSchema), false);
-      } else {
-        const body = {
-          username: username.trim().toLowerCase(),
-          displayName: displayName.trim(),
-          email: email.trim(),
-          roleId: Number(roleId),
-          password,
-        };
-        onSaved(await api.post("/users", body, userDtoSchema), true);
-      }
-    } catch (err) {
-      fail(err);
-    } finally {
-      setBusy(false);
+    if (user) {
+      const body: Record<string, unknown> = { version: user.version };
+      if (displayName.trim() !== user.displayName) body.displayName = displayName.trim();
+      if ((email.trim() || null) !== user.email) body.email = email.trim();
+      if (Number(roleId) !== user.role.id) body.roleId = Number(roleId);
+      const saved = await run(() => api.patch(`/users/${user.id}`, body, userDtoSchema));
+      if (saved) onSaved(saved, false);
+    } else {
+      const body = {
+        username: username.trim().toLowerCase(),
+        displayName: displayName.trim(),
+        email: email.trim(),
+        roleId: Number(roleId),
+        password,
+      };
+      const created = await run(() => api.post("/users", body, userDtoSchema));
+      if (created) onSaved(created, true);
     }
   }
 
   async function act() {
     if (!user || !confirm) return;
-    setBusy(true);
-    setProblem(null);
-    try {
-      if (confirm === "disable" || confirm === "enable") {
-        const status = confirm === "disable" ? "disabled" : "active";
-        onSaved(
-          await api.patch(`/users/${user.id}`, { status, version: user.version }, userDtoSchema),
-          false,
-        );
-      } else if (confirm === "reset") {
-        const res = await api.post(
-          `/users/${user.id}/reset-password`,
-          undefined,
-          resetPasswordResponseSchema,
-        );
-        onTemporary(res.temporaryPassword);
-        onReload();
-      } else {
-        await api.delete(`/users/${user.id}`);
-        toast({ title: "Usuário excluído", variant: "success" });
-        navigate("/admin/usuarios");
+    const action = confirm;
+    const done = await run(async () => {
+      if (action === "disable" || action === "enable") {
+        const status = action === "disable" ? "disabled" : "active";
+        return api.patch(`/users/${user.id}`, { status, version: user.version }, userDtoSchema);
       }
-      setConfirm(null);
-    } catch (err) {
-      setConfirm(null);
-      fail(err);
-    } finally {
-      setBusy(false);
-    }
+      if (action === "reset") {
+        return api.post(`/users/${user.id}/reset-password`, undefined, resetPasswordResponseSchema);
+      }
+      await api.delete(`/users/${user.id}`);
+      return true as const;
+    });
+    setConfirm(null);
+    if (!done) return;
+    if (done === true) {
+      toast({ title: "Usuário excluído", variant: "success" });
+      navigate("/admin/usuarios");
+    } else if ("temporaryPassword" in done) {
+      onTemporary(done.temporaryPassword);
+      onReload();
+    } else onSaved(done, false);
   }
 
   const title = user ? user.displayName : "Novo usuário";
@@ -293,10 +297,11 @@ function UserForm({
       {locked ? (
         <Alert variant="info">Contas de administrador só podem ser alteradas por um administrador.</Alert>
       ) : null}
+      {conflict ? <ConflictNotice /> : null}
       <ProblemAlert problem={problem} />
 
       <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-        <FormErrors errors={fields} labels={LABELS} reference={fieldsRef} />
+        <FormErrors errors={fields} labels={LABELS} reference={reference} />
         {!user ? (
           <TextField
             id="username"

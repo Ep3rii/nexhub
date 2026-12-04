@@ -23,10 +23,9 @@ import { idParam as idParamOf, readJson, requireSession } from "../../core/http/
 import { AppError } from "../../core/http/errors.ts";
 import type { AppEnv, CoreContext, Router } from "../../core/modules/types.ts";
 import type { SettingsService } from "../service-contracts.ts";
-import { newFileName, readBackupHeader, signatureStatus } from "./format.ts";
+import { newFileName, readBackupHeader, StreamingBackupHash } from "./format.ts";
 import { changeBackupPassword } from "./password.ts";
 import { toRunDto } from "./repo.ts";
-import { FIXTURES } from "./routes.fixtures.ts";
 import { busy } from "./runner.ts";
 import { backupAlert } from "./schedule.ts";
 import type { BackupService } from "./service.ts";
@@ -70,7 +69,7 @@ export function backupRoutes(r: Router, ctx: CoreContext, s: BackupService): voi
     return row;
   }
 
-  r.get("/backups", { access: { adminOnly: true }, fixture: FIXTURES.list }, (c) => {
+  r.get("/backups", { access: { adminOnly: true } }, (c) => {
     const schedule = settings().get("backup.schedule");
     return c.json({
       items: s.repo.list().map(toRunDto),
@@ -82,17 +81,15 @@ export function backupRoutes(r: Router, ctx: CoreContext, s: BackupService): voi
     });
   });
 
-  r.post("/backups", { access: { adminOnly: true }, fixture: FIXTURES.create }, (c) => {
+  r.post("/backups", { access: { adminOnly: true } }, (c) => {
     const { id } = s.runner.start("manual", session(c).user.id);
     audit(c, "backup.create", "success", { tipo: "manual" }, id);
     return c.json({ id }, 202);
   });
 
-  r.get("/backups/:id", { access: { adminOnly: true }, fixture: FIXTURES.get }, (c) =>
-    c.json(toRunDto(completed(idParam(c)))),
-  );
+  r.get("/backups/:id", { access: { adminOnly: true } }, (c) => c.json(toRunDto(completed(idParam(c)))));
 
-  r.get("/backups/:id/download", { access: { adminOnly: true }, fixture: FIXTURES.download }, (c) => {
+  r.get("/backups/:id/download", { access: { adminOnly: true } }, (c) => {
     const row = completed(idParam(c));
     if (row.status !== "completed" || !row.file_name)
       throw new AppError("not_found", { message: "Backup não encontrado." });
@@ -112,7 +109,7 @@ export function backupRoutes(r: Router, ctx: CoreContext, s: BackupService): voi
     });
   });
 
-  r.delete("/backups/:id", { access: { adminOnly: true }, fixture: FIXTURES.remove }, (c) => {
+  r.delete("/backups/:id", { access: { adminOnly: true } }, (c) => {
     const row = completed(idParam(c));
     if (row.status === "running") {
       throw new AppError("conflict", { reason: "busy", message: "Este backup ainda está em andamento." });
@@ -130,7 +127,7 @@ export function backupRoutes(r: Router, ctx: CoreContext, s: BackupService): voi
     return c.body(null, 204);
   });
 
-  r.put("/backups/schedule", { access: { adminOnly: true }, fixture: FIXTURES.schedule }, async (c) => {
+  r.put("/backups/schedule", { access: { adminOnly: true } }, async (c) => {
     const { version, ...value } = await readJson(c, backupScheduleRequestSchema);
     const before = settings().get("backup.schedule").value;
     const next = settings().set("backup.schedule", value, {
@@ -143,7 +140,7 @@ export function backupRoutes(r: Router, ctx: CoreContext, s: BackupService): voi
     return c.json({ schedule: value, version: next });
   });
 
-  r.put("/backups/password", { access: { adminOnly: true }, fixture: FIXTURES.password }, async (c) => {
+  r.put("/backups/password", { access: { adminOnly: true } }, async (c) => {
     const body = await readJson(c, backupPasswordRequestSchema);
     s.restorer.passwordAttempts.check();
     // sob a trava: uma restauração em andamento desfaria a troca na hora da troca dos arquivos
@@ -169,77 +166,70 @@ export function backupRoutes(r: Router, ctx: CoreContext, s: BackupService): voi
     return c.body(null, 204);
   });
 
-  r.put(
-    "/backups/upload",
-    { access: { adminOnly: true }, streamingBody: true, fixture: FIXTURES.upload },
-    async (c) => {
-      const max = ctx.config.uploadMaxBytes;
-      const tooLarge = () =>
-        new AppError("payload_too_large", {
-          message: `O arquivo passa do limite de ${Math.floor(max / 1024 ** 2)} MB.`,
-        });
-      const declared = Number(c.req.header("content-length") ?? "0");
-      if (declared > max) throw tooLarge();
-      const body = c.req.raw.body;
-      if (!body) throw new AppError("validation", { message: "Envie o arquivo do backup." });
+  r.put("/backups/upload", { access: { adminOnly: true }, streamingBody: true }, async (c) => {
+    const max = ctx.config.uploadMaxBytes;
+    const tooLarge = () =>
+      new AppError("payload_too_large", {
+        message: `O arquivo passa do limite de ${Math.floor(max / 1024 ** 2)} MB.`,
+      });
+    const declared = Number(c.req.header("content-length") ?? "0");
+    if (declared > max) throw tooLarge();
+    const body = c.req.raw.body;
+    if (!body) throw new AppError("validation", { message: "Envie o arquivo do backup." });
 
-      mkdirSync(s.runner.dirs.tmp, { recursive: true });
-      const tmp = join(s.runner.dirs.tmp, `upload-${randomToken(8)}.partial`);
-      let received = 0;
-      const counted = Readable.fromWeb(body as unknown as WebReadableStream<Uint8Array>);
-      let out: WriteStream | null = null;
-      try {
-        out = createWriteStream(tmp, { flags: "wx", mode: 0o600 });
-        await pipeline(
-          counted,
-          async function* (source: AsyncIterable<Buffer>) {
-            for await (const chunk of source) {
-              received += chunk.length;
-              if (received > max) throw tooLarge();
-              yield chunk;
-            }
-          },
-          out,
-        );
-        const opened = readBackupHeader(tmp);
-        const signature = await signatureStatus(opened, s.runner.signingKey.publicRaw);
-        const fileName = newFileName("uploaded", ctx.clock());
-        mkdirSync(s.runner.dirs.backups, { recursive: true });
-        renameSync(tmp, s.runner.filePath(fileName));
-        const id = s.repo.insertCompleted({
-          kind: "uploaded",
-          fileName,
-          size: received,
-          sha256: null,
-          appVersion: opened.header.appVersion,
-          schemaVersions: opened.header.schemaVersions,
-          signature,
-          startedAt: opened.header.createdAt,
-          finishedAt: ctx.clock().toISOString(),
-          createdBy: session(c).user.id,
-        });
-        audit(
-          c,
-          "backup.upload",
-          "success",
-          { arquivo: fileName, bytes: received, assinatura: signature },
-          id,
-        );
-        return c.json({ id, signature }, 201);
-      } catch (err) {
-        // a abertura do arquivo é assíncrona: apagar antes de o stream fechar deixaria um
-        // .partial vazio recriado depois do rmSync
-        if (out) {
-          out.destroy();
-          await finished(out).catch(() => {});
-        }
-        rmSync(tmp, { force: true });
-        throw err;
+    mkdirSync(s.runner.dirs.tmp, { recursive: true });
+    const tmp = join(s.runner.dirs.tmp, `upload-${randomToken(8)}.partial`);
+    let received = 0;
+    // SHA-256 do arquivo e da assinatura na mesma passada da gravação (T114)
+    const hash = new StreamingBackupHash();
+    const counted = Readable.fromWeb(body as unknown as WebReadableStream<Uint8Array>);
+    let out: WriteStream | null = null;
+    try {
+      out = createWriteStream(tmp, { flags: "wx", mode: 0o600 });
+      await pipeline(
+        counted,
+        async function* (source: AsyncIterable<Buffer>) {
+          for await (const chunk of source) {
+            received += chunk.length;
+            if (received > max) throw tooLarge();
+            hash.update(chunk);
+            yield chunk;
+          }
+        },
+        out,
+      );
+      const opened = readBackupHeader(tmp);
+      const { sha256, signature } = hash.finish(s.runner.signingKey.publicRaw);
+      const fileName = newFileName("uploaded", ctx.clock());
+      mkdirSync(s.runner.dirs.backups, { recursive: true });
+      renameSync(tmp, s.runner.filePath(fileName));
+      const id = s.repo.insertCompleted({
+        kind: "uploaded",
+        fileName,
+        size: received,
+        sha256,
+        appVersion: opened.header.appVersion,
+        schemaVersions: opened.header.schemaVersions,
+        signature,
+        startedAt: opened.header.createdAt,
+        finishedAt: ctx.clock().toISOString(),
+        createdBy: session(c).user.id,
+      });
+      audit(c, "backup.upload", "success", { arquivo: fileName, bytes: received, assinatura: signature }, id);
+      return c.json({ id, signature }, 201);
+    } catch (err) {
+      // a abertura do arquivo é assíncrona: apagar antes de o stream fechar deixaria um
+      // .partial vazio recriado depois do rmSync
+      if (out) {
+        out.destroy();
+        await finished(out).catch(() => {});
       }
-    },
-  );
+      rmSync(tmp, { force: true });
+      throw err;
+    }
+  });
 
-  r.post("/backups/:id/restore", { access: { adminOnly: true }, fixture: FIXTURES.restore }, async (c) => {
+  r.post("/backups/:id/restore", { access: { adminOnly: true } }, async (c) => {
     const id = idParam(c);
     const req = await readJson(c, restoreRequestSchema);
     const { user } = session(c);

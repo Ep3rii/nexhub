@@ -11,9 +11,6 @@ import type { AuthPasswords } from "./passwords.ts";
 
 /** Rotas de autenticação (T065, contracts/api.md "Autenticação"). */
 
-/** Senha definida pela fixture da varredura antes de chamar `POST /auth/password`. */
-const FIXTURE_CURRENT_PASSWORD = "Fixture-Senha-Atual-2026";
-
 const GENERIC_LOGIN_FAILURE = "Usuário ou senha inválidos.";
 
 function lockedError(seconds: number): AppError {
@@ -46,7 +43,6 @@ export function authRoutes(router: Router, ctx: CoreContext, passwords: AuthPass
     {
       access: { public: true },
       csrfTokenExempt: true,
-      fixture: { body: { username: "ninguem", password: "senha-qualquer-123" }, expect: 401 },
     },
     async (c) => {
       const body = await readJson(c, loginRequestSchema);
@@ -121,64 +117,44 @@ export function authRoutes(router: Router, ctx: CoreContext, passwords: AuthPass
     },
   );
 
-  router.post(
-    "/auth/logout",
-    { access: { authenticated: true }, allowDuringPasswordChange: true, fixture: { expect: 204 } },
-    (c) => {
-      const session = requireSession(c);
-      sessions().destroy(session.sessionId);
-      clearSessionCookie(c, ctx.config);
-      ctx.audit.record({
-        userId: session.user.id,
-        username: session.user.username,
-        action: "auth.logout",
-        outcome: "success",
-        ip: c.get("ip"),
-      });
-      return c.body(null, 204);
-    },
-  );
+  router.post("/auth/logout", { access: { authenticated: true }, allowDuringPasswordChange: true }, (c) => {
+    const session = requireSession(c);
+    sessions().destroy(session.sessionId);
+    clearSessionCookie(c, ctx.config);
+    ctx.audit.record({
+      userId: session.user.id,
+      username: session.user.username,
+      action: "auth.logout",
+      outcome: "success",
+      ip: c.get("ip"),
+    });
+    return c.body(null, 204);
+  });
 
-  router.get(
-    "/auth/me",
-    { access: { authenticated: true }, allowDuringPasswordChange: true, fixture: { expect: 200 } },
-    async (c) => {
-      const session = requireSession(c);
-      const { isAdmin, grants } = await ctx.providers.permissionProvider.grantsFor(session.user.id);
-      return c.json({
-        user: publicUser(session.user),
-        isAdmin,
-        permissions: grants.map((g) => ({
-          resource: g.resource,
-          action: g.action,
-          scope: g.scope,
-          allAreas: g.allAreas,
-          areaIds: g.allAreas ? [] : g.areaIds,
-        })),
-        csrfToken: session.csrfToken,
-        mustChangePassword: session.user.mustChangePassword,
-        passwordPolicy: { minLength: params().minPasswordLength },
-      });
-    },
-  );
+  router.get("/auth/me", { access: { authenticated: true }, allowDuringPasswordChange: true }, async (c) => {
+    const session = requireSession(c);
+    const { isAdmin, grants } = await ctx.providers.permissionProvider.grantsFor(session.user.id);
+    return c.json({
+      user: publicUser(session.user),
+      isAdmin,
+      permissions: grants.map((g) => ({
+        resource: g.resource,
+        action: g.action,
+        scope: g.scope,
+        allAreas: g.allAreas,
+        areaIds: g.allAreas ? [] : g.areaIds,
+      })),
+      csrfToken: session.csrfToken,
+      mustChangePassword: session.user.mustChangePassword,
+      passwordPolicy: { minLength: params().minPasswordLength },
+    });
+  });
 
   router.post(
     "/auth/password",
     {
       access: { authenticated: true },
       allowDuringPasswordChange: true,
-      fixture: {
-        body: { currentPassword: FIXTURE_CURRENT_PASSWORD, newPassword: "Nova-Senha-Fixture-2026" },
-        expect: 204,
-        async setup(fctx, actor) {
-          fctx
-            .service<AccessService>("access")
-            .setPassword(actor.id, await passwords.hash(FIXTURE_CURRENT_PASSWORD), {
-              mustChange: actor.mustChangePassword,
-            });
-          return undefined;
-        },
-      },
     },
     async (c) => {
       const session = requireSession(c);

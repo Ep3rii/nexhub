@@ -321,18 +321,18 @@ reinício, idempotência, HTTPS)
     2. **Feito.** Principal por requisição: `authz.principal`, com as permissões lidas uma vez.
     3. **Feito.** Política de delegação única: `delegationPolicy` em `delegation.ts`.
     4. **Feito.** Fixtures com `body` em função, sem zerar `version` no banco.
-       - Ficou: tirar as fixtures do bundle de produção (custo pequeno; fica para quando a varredura for reorganizada).
+       - **Feito (2026-12-04):** as fixtures saíram do bundle de produção para `apps/server/test/fixtures/routes.ts` (chave `"MÉTODO /caminho"`); a varredura também falha com fixture órfã.
     5. **Feito.** Opções de rota `ipRestricted` e `duringMaintenance` no lugar dos caminhos fixos.
     6. **Feito.** Um único mecanismo de foco ao trocar de tela, na casca do painel.
     7. **Feito.** `useSubmit` e `ConfirmDialog`, com `useLoad` nas Configurações.
-       - Ficou: converter o formulário de usuário, o editor de perfil, as abas de segurança e de faixas de IP e a troca de senha, que têm regras próprias.
+       - **Feito (2026-12-04):** formulário de usuário, editor de perfil, abas de segurança e de faixas de IP e troca de senha também usam `useSubmit` (opção `conflictProblem` para quem mostra o próprio aviso de conflito).
     8. Eficiência.
        - **Feito:**
          - cache de consultas preparadas (`DbHandle.prepare`) nos caminhos quentes;
          - valores das configurações validados uma vez (e congelados);
          - assinatura de backups avulsos conferida fora da inicialização.
        - Ficou:
-         - hash do upload e da assinatura numa só leitura, porque custa só no upload e na restauração;
+         - **Feito (2026-12-04):** hash do upload e da assinatura numa só leitura (`StreamingBackupHash`); o backup enviado passa a gravar o `sha256`;
          - limpeza de sessões numa consulta, porque exigiria o módulo `auth` ler tabelas de `access`, o que quebra a fronteira entre módulos.
 - [X] T116 [US2] [US4] Revisão de 2026-12-04, servidor. (a) Recusas `403` do serviço (escopo, delegação, perfil de sistema, alterar administrador) gravam auditoria `denied` num ponto central. (b) Origin inválido, token CSRF inválido e troca de senha obrigatória pendente também gravam `denied`. (c) O bloqueio da senha de backup fica fixo por 15 min a partir da 5ª falha, com `retryAfterSeconds`. (d) No login, o nome digitado só vai para a auditoria quando a conta existe. (e) `audit.retention` é registrado sempre, inclusive com 0 removidos. (f) O filtro `from < to` da auditoria compara instantes, não texto. (g) `DELETE /backups/:id` respeita a trava de backup e restauração (`409 busy`). (h) A extração e a verificação do arquivo acontecem antes do `202` da restauração, que responde `422 invalid_backup` como diz o contrato. Testes de regressão em cada item.
 - [X] T117 [US4] Bytes mágicos do formato de backup `MIBK`/`MISG` → `NXBK`/`NXSG` (decisão do usuário, 2026-12-04; a compatibilidade com backups antigos já tinha sido quebrada pelo rename), em `format.ts`, testes e [contracts/backup-format.md](contracts/backup-format.md).

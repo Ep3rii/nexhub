@@ -48,7 +48,30 @@ jobs:
           node-version: 26
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      # Navegador do Playwright em cache (a instalação completa chegou a levar 18 min pela rede
+      # do runner). Escolhido no lugar do contêiner mcr.microsoft.com/playwright porque mantém o
+      # job igual aos demais (mesmo runner, Node 26 do setup-node, sem imagem a baixar) e a versão
+      # continua em sincronia sozinha: a chave do cache é a versão do @playwright/test no
+      # package-lock.json. Com o cache, só as dependências do sistema são instaladas.
+      - name: Versão do Playwright
+        id: playwright
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(node -p "require('./package-lock.json').packages['node_modules/@playwright/test'].version")"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Cache do navegador do Playwright
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.version }}-chromium
+      - name: Instala o Chromium e as dependências do sistema
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+      - name: Instala só as dependências do sistema (navegador veio do cache)
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
       - run: npm run build
       # painel contra o build instalado pelo setup.mjs (quickstart 6–8)
       - run: npm run test:e2e

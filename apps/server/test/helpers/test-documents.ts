@@ -96,38 +96,28 @@ export const testDocumentsModule: ServerModule = {
       }
       return row;
     };
-    const ownDoc = (c: CoreContext, actor: { id: number }) => ({ id: String(insertDocument(c, actor.id)) });
 
-    r.get("/public/test", { access: { public: true }, ipRestricted: false, fixture: { expect: 200 } }, (c) =>
-      c.json({ ok: true }),
+    r.get("/public/test", { access: { public: true }, ipRestricted: false }, (c) => c.json({ ok: true }));
+
+    r.get("/test/whoami", { access: { authenticated: true }, allowDuringPasswordChange: true }, (c) =>
+      c.json({ username: c.get("session")?.user.username }),
     );
 
-    r.get(
-      "/test/whoami",
-      { access: { authenticated: true }, allowDuringPasswordChange: true, fixture: { expect: 200 } },
-      (c) => c.json({ username: c.get("session")?.user.username }),
-    );
-
-    r.get(
-      "/test/documents",
-      { access: { resource: "test.documents", action: "view" }, fixture: { expect: 200 } },
-      async (c) => {
-        const session = c.get("session");
-        if (!session) throw new AppError("unauthenticated");
-        const f = await ctx.authz.filter(session.user, "test.documents", "view");
-        const rows = ctx.db
-          .get()
-          .prepare("SELECT * FROM test_documents ORDER BY id")
-          .all() as unknown as DocRow[];
-        return c.json({ items: rows.filter((row) => visible(f, row)).map((row) => row.id) });
-      },
-    );
+    r.get("/test/documents", { access: { resource: "test.documents", action: "view" } }, async (c) => {
+      const session = c.get("session");
+      if (!session) throw new AppError("unauthenticated");
+      const f = await ctx.authz.filter(session.user, "test.documents", "view");
+      const rows = ctx.db
+        .get()
+        .prepare("SELECT * FROM test_documents ORDER BY id")
+        .all() as unknown as DocRow[];
+      return c.json({ items: rows.filter((row) => visible(f, row)).map((row) => row.id) });
+    });
 
     r.post(
       "/test/documents",
       {
         access: { resource: "test.documents", action: "create" },
-        fixture: { body: { title: "Novo" }, expect: 201 },
       },
       async (c) => {
         const session = c.get("session");
@@ -145,7 +135,6 @@ export const testDocumentsModule: ServerModule = {
       "/test/documents/:id",
       {
         access: { resource: "test.documents", action: "edit" },
-        fixture: { body: { title: "Editado" }, expect: 200, setup: ownDoc },
       },
       async (c) => {
         const row = await load(c, "edit");
@@ -157,7 +146,7 @@ export const testDocumentsModule: ServerModule = {
 
     r.delete(
       "/test/documents/:id",
-      { access: { resource: "test.documents", action: "delete" }, fixture: { expect: 204, setup: ownDoc } },
+      { access: { resource: "test.documents", action: "delete" } },
       async (c) => {
         const row = await load(c, "delete");
         ctx.db.get().prepare("DELETE FROM test_documents WHERE id = ?").run(row.id);

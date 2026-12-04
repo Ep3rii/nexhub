@@ -42,14 +42,14 @@ export const CSV_HEADER = "Data/hora (UTC);Usuário;IP;Ação;Recurso;Item;Resul
 export function auditRoutes(r: Router, ctx: CoreContext, repo: AuditRepo): void {
   const access = { resource: "audit.events", action: "view" } as const;
 
-  r.get("/audit", { access, fixture: { expect: 200 } }, (c) => {
+  r.get("/audit", { access }, (c) => {
     const q = auditQuerySchema.parse(c.req.query());
     return c.json(repo.list(q, q.page, q.pageSize));
   });
 
-  r.get("/audit/facets", { access, fixture: { expect: 200 } }, (c) => c.json(repo.facets()));
+  r.get("/audit/facets", { access }, (c) => c.json(repo.facets()));
 
-  r.get("/audit/export.csv", { access, fixture: { expect: 200 } }, (c) => {
+  r.get("/audit/export.csv", { access }, (c) => {
     const filter = auditFilterSchema.parse(c.req.query());
     const total = repo.count(filter);
     const truncated = total > AUDIT_EXPORT_MAX_ROWS;

@@ -9,7 +9,7 @@
 ## Checklist
 
 - [ ] `npm run check` passa (tipos, Biome, testes)
-- [ ] Rota nova tem `access` e fixture na varredura de autorização
+- [ ] Rota nova tem `access` e fixture em `apps/server/test/fixtures/` (varredura de autorização)
 - [ ] Tela nova está na suíte de acessibilidade (`npm run test:a11y`)
 - [ ] Textos da interface e mensagens em pt-BR
 - [ ] `tasks.md`, contratos e `CHANGELOG.md` (seção "Não lançado") atualizados

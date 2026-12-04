@@ -22,9 +22,8 @@ import {
   TextField,
   useToast,
 } from "../../../ui/index.ts";
-import { ApiError, describeError } from "../../api/client.ts";
 import { useSession } from "../../session.tsx";
-import { Loading, PageHeader, type Problem, ProblemAlert, useLoad } from "../common.tsx";
+import { Loading, PageHeader, ProblemAlert, useLoad, useSubmit } from "../common.tsx";
 
 /**
  * Editor de perfil (T080): nome, descrição e a matriz recurso × ação com alcance
@@ -100,11 +99,12 @@ function RoleEditor({
   const [name, setName] = useState(role.name);
   const [description, setDescription] = useState(role.description);
   const [matrix, setMatrix] = useState<Matrix>(() => toMatrix(role));
-  const [fields, setFields] = useState<Record<string, string> | undefined>();
-  const [fieldsRef, setFieldsRef] = useState<string | undefined>();
-  const [problem, setProblem] = useState<Problem | null>(null);
   const [conflict, setConflict] = useState(false);
-  const [busy, setBusy] = useState(false);
+  // conflito: aviso próprio com o botão Recarregar (não recarrega sozinho, para não perder a edição)
+  const { fields, reference, setFields, problem, busy, run } = useSubmit({
+    onConflict: () => setConflict(true),
+    conflictProblem: false,
+  });
   const [picking, setPicking] = useState<{ resource: ResourceDto; action: Action } | null>(null);
   const [deleting, setDeleting] = useState(false);
 
@@ -126,7 +126,6 @@ function RoleEditor({
     e.preventDefault();
     if (!name.trim()) {
       setFields({ name: "Informe o nome." });
-      setFieldsRef(undefined);
       return;
     }
     const permissions = Object.entries(matrix)
@@ -141,45 +140,33 @@ function RoleEditor({
           areaIds: c.allAreas ? [] : c.areaIds,
         };
       });
-    setBusy(true);
-    setFields(undefined);
-    setFieldsRef(undefined);
-    setProblem(null);
-    try {
-      const saved = await api.put(
+    const saved = await run(() =>
+      api.put(
         `/roles/${role.id}`,
         { name: name.trim(), description: description.trim(), permissions, version: role.version },
         roleDetailSchema,
-      );
-      toast({
-        title: "Perfil salvo",
-        description: "As permissões valem na próxima ação de cada usuário.",
-        variant: "success",
-      });
-      onSaved(saved);
-    } catch (err) {
-      if (err instanceof ApiError && err.reason === "version_mismatch") setConflict(true);
-      else if (err instanceof ApiError && err.fields) {
-        setFields(err.fields);
-        setFieldsRef(err.ref);
-      } else setProblem(describeError(err));
-    } finally {
-      setBusy(false);
-    }
+      ),
+    );
+    if (!saved) return;
+    toast({
+      title: "Perfil salvo",
+      description: "As permissões valem na próxima ação de cada usuário.",
+      variant: "success",
+    });
+    onSaved(saved);
   }
 
   async function remove() {
-    setBusy(true);
-    try {
+    const done = await run(async () => {
       await api.delete(`/roles/${role.id}`);
-      toast({ title: "Perfil excluído", variant: "success" });
-      navigate("/admin/perfis");
-    } catch (err) {
+      return true;
+    });
+    if (!done) {
       setDeleting(false);
-      setProblem(describeError(err));
-    } finally {
-      setBusy(false);
+      return;
     }
+    toast({ title: "Perfil excluído", variant: "success" });
+    navigate("/admin/perfis");
   }
 
   function areaSummary(c: Cell): string {
@@ -237,7 +224,7 @@ function RoleEditor({
             errors={fields}
             labels={{ name: "Nome", description: "Descrição", permissions: "Permissões" }}
             fieldIds={{ name: "role-name", description: "role-description", permissions: "role-permissions" }}
-            reference={fieldsRef}
+            reference={reference}
           />
           <div className="flex max-w-2xl flex-col gap-4">
             <TextField
