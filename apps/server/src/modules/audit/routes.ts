@@ -66,13 +66,6 @@ export function auditRoutes(r: Router, ctx: CoreContext, repo: AuditRepo): void 
         controller.enqueue(encoder.encode(`\uFEFF${CSV_HEADER}\r\n`));
       },
       pull(controller) {
-        // uma restauração vai fechar o banco: o download é interrompido com erro (o navegador o
-        // marca como falho) em vez de entregar um CSV cortado como se estivesse completo
-        if (ctx.maintenance.active) {
-          rows.return(undefined);
-          controller.error(new Error("exportação interrompida pela restauração"));
-          return;
-        }
         let lines = "";
         for (let i = 0; i < 500; i++) {
           const next = rows.next();

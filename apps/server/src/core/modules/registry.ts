@@ -117,6 +117,18 @@ export async function bootCore(opts: BootOptions): Promise<Core> {
       pauseJobs: () => scheduler?.pause(),
       resumeJobs: () => scheduler?.resume(),
       rescheduleJobs: () => scheduler?.reschedule(),
+      async quiesce(reason, drainMs) {
+        maintenance.enter(reason);
+        scheduler?.pause();
+        let released = false;
+        const release = () => {
+          if (released) return;
+          released = true;
+          maintenance.leave();
+          scheduler?.resume();
+        };
+        return { idle: await maintenance.waitIdle(drainMs), release };
+      },
     },
   };
   ctx.authz = createAuthz(ctx);

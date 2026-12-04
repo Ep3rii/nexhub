@@ -66,7 +66,7 @@ export function createRestorer(
   repo: BackupRepo,
   lock: BackupLock,
   runner: BackupRunner,
-  opts: { cancelDownloads(): void; hooks?: RestoreTestHooks },
+  opts: { hooks?: RestoreTestHooks },
 ) {
   const failures: number[] = [];
   const hooks = opts.hooks ?? {};
@@ -147,17 +147,12 @@ export function createRestorer(
       return;
     }
 
-    // 3. manutenção: sem novas requisições, jobs pausados, downloads cancelados
-    ctx.maintenance.enter(`restauração ${restoreId}`);
-    ctx.platform.pauseJobs();
-    opts.cancelDownloads();
-    const leave = () => {
-      ctx.maintenance.leave();
-      ctx.platform.resumeJobs();
-    };
+    // 3. manutenção: sem novas requisições, jobs pausados, downloads e exportações cancelados
+    const quiet = await ctx.platform.quiesce(`restauração ${restoreId}`, hooks.drainMs ?? DRAIN_MS);
+    const leave = quiet.release;
     // requisições que não terminam no prazo poderiam gravar no banco atual depois da cópia dos
     // ganchos e se perder na troca: a restauração é abortada em vez de seguir por cima delas
-    if (!(await ctx.maintenance.waitIdle(hooks.drainMs ?? DRAIN_MS))) {
+    if (!quiet.idle) {
       const inflight = ctx.maintenance.inflight;
       rmSync(staging, { recursive: true, force: true });
       leave();

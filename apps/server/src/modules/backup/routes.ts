@@ -96,7 +96,6 @@ export function backupRoutes(r: Router, ctx: CoreContext, s: BackupService): voi
     if (!existsSync(path))
       throw new AppError("not_found", { message: "O arquivo deste backup não existe mais." });
     const stream = createReadStream(path);
-    s.trackDownload(stream);
     audit(c, "backup.download", "success", { arquivo: row.file_name }, row.id);
     return new Response(Readable.toWeb(stream) as unknown as ReadableStream, {
       status: 200,

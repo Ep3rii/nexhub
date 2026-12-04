@@ -384,6 +384,32 @@ describe("backup e restauração", () => {
   });
 });
 
+describe("manutenção e respostas em stream", () => {
+  it("um download aberto conta até o fim do corpo e é cancelado ao entrar em manutenção", async () => {
+    const { t, admin, svc } = await setup();
+    // arquivo grande o bastante para não caber num pedaço só
+    writeFileSync(join(t.config.dataDir, "uploads", "grande.bin"), Buffer.alloc(4 * 1024 * 1024, 7));
+    const id = await backupNow(t, admin, svc);
+    const res = await t.request("GET", `/backups/${id}/download`, { session: admin });
+    expect(res.status).toBe(200);
+    expect(t.ctx.maintenance.inflight).toBe(1); // o handler já voltou, o corpo não
+
+    const quiet = await t.ctx.platform.quiesce("teste", 50);
+    await expect(res.arrayBuffer()).rejects.toThrow();
+    expect(t.ctx.maintenance.inflight).toBe(0);
+    expect(quiet.idle).toBe(true);
+    quiet.release();
+    expect(t.ctx.maintenance.active).toBe(false);
+  });
+
+  it("respostas comuns deixam de contar quando o corpo é lido", async () => {
+    const { t, admin } = await setup();
+    const res = await t.request("GET", "/backups", { session: admin });
+    await res.json();
+    expect(t.ctx.maintenance.inflight).toBe(0);
+  });
+});
+
 describe("restauração interrompida (journal) e EBUSY", () => {
   async function crashed(stage: "prepared" | "moved" | "swapped") {
     const s = await setup({

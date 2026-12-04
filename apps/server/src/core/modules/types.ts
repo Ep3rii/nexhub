@@ -206,6 +206,12 @@ export interface PlatformControl {
   resumeJobs(): void;
   /** Recalcula os horários dos jobs (ex.: depois de mudar o horário do backup). */
   rescheduleJobs(): void;
+  /**
+   * Deixa o sistema quieto para mexer no banco e nos arquivos: entra em manutenção (cancela os
+   * streams em andamento), pausa os jobs e espera as requisições terminarem. `idle` é falso se o
+   * prazo acabou antes; `release()` (idempotente) sai da manutenção e retoma os jobs.
+   */
+  quiesce(reason: string, drainMs: number): Promise<{ idle: boolean; release(): void }>;
 }
 
 export interface MaintenanceState {
@@ -218,6 +224,8 @@ export interface MaintenanceState {
   waitIdle(timeoutMs: number): Promise<boolean>;
   /** Uso interno do middleware. */
   track(delta: 1 | -1): void;
+  /** Registra o que cancelar ao entrar em manutenção (streams em andamento); devolve o "desfazer". */
+  onEnter(abort: () => void): () => void;
 }
 
 // ---------------------------------------------------------------- Hono
