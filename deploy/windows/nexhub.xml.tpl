@@ -6,7 +6,7 @@
 <service>
   <id>nexhub</id>
   <name>Nexhub</name>
-  <description>Intranet Modelo (Node.js). Dados em {{DATA_DIR}}.</description>
+  <description>Nexhub (Node.js). Dados em {{DATA_DIR}}.</description>
   <executable>{{NODE}}</executable>
   <arguments>"{{SERVER}}" "--env={{ENV_FILE}}"</arguments>
   <workingdirectory>{{ROOT}}</workingdirectory>

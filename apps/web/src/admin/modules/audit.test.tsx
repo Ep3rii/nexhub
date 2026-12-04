@@ -1,4 +1,4 @@
-import type { AuditEventDto, AuditFacets, MeResponse } from "@mi/shared";
+import type { AuditEventDto, AuditFacets, MeResponse } from "@nexhub/shared";
 import { act } from "react";
 import { describe, expect, it } from "vitest";
 import { fakeFetch, json, me, menuLabels, render, text, type, until } from "../test-utils.tsx";

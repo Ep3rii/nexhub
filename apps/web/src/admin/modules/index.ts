@@ -1,4 +1,4 @@
-import type { Action } from "@mi/shared";
+import type { Action } from "@nexhub/shared";
 import { type ComponentType, lazy } from "react";
 import type { Params } from "../../router/index.ts";
 

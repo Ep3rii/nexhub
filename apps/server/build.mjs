@@ -19,10 +19,10 @@ await build({
   sourcemap: "linked",
   legalComments: "linked",
   logLevel: "warning",
-  define: { __MI_APP_VERSION__: JSON.stringify(version) },
+  define: { __NEXHUB_APP_VERSION__: JSON.stringify(version) },
   // dependências CommonJS empacotadas em ESM ainda podem chamar `require`
   banner: {
-    js: 'import { createRequire as __miCreateRequire } from "node:module"; const require = __miCreateRequire(import.meta.url);',
+    js: 'import { createRequire as __nexhubCreateRequire } from "node:module"; const require = __nexhubCreateRequire(import.meta.url);',
   },
 });
 console.log("dist/server.mjs gerado.");

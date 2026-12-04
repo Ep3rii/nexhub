@@ -12,7 +12,11 @@ import { join } from "node:path";
 import { Readable } from "node:stream";
 import { finished, pipeline } from "node:stream/promises";
 import type { ReadableStream as WebReadableStream } from "node:stream/web";
-import { backupPasswordRequestSchema, backupScheduleRequestSchema, restoreRequestSchema } from "@mi/shared";
+import {
+  backupPasswordRequestSchema,
+  backupScheduleRequestSchema,
+  restoreRequestSchema,
+} from "@nexhub/shared";
 import type { Context } from "hono";
 import { randomToken } from "../../core/crypto/tokens.ts";
 import { idParam as idParamOf, readJson, requireSession } from "../../core/http/app.ts";

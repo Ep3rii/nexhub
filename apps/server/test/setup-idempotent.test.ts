@@ -38,8 +38,8 @@ describe("setup.mjs install idempotente", () => {
       t.root,
       nonInteractiveArgs(port, ["--site-name=Outro Nome", "--admin-user=outro"]),
       {
-        MI_SETUP_ADMIN_PASSWORD: "different-password-99",
-        MI_SETUP_BACKUP_PASSWORD: "different-backup-99",
+        NEXHUB_SETUP_ADMIN_PASSWORD: "different-password-99",
+        NEXHUB_SETUP_BACKUP_PASSWORD: "different-backup-99",
       },
     );
     expect(second.status, second.output).toBe(0);

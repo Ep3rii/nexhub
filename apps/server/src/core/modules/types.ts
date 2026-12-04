@@ -1,5 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
-import type { Action, Grant, ResourceDefinition } from "@mi/shared";
+import type { Action, Grant, ResourceDefinition } from "@nexhub/shared";
 import type { Context } from "hono";
 import type { Config } from "../config/index.ts";
 import type { DbHandle } from "../db/connection.ts";

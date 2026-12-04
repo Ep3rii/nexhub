@@ -1,4 +1,4 @@
-import { sitePatchResponseSchema } from "@mi/shared";
+import { sitePatchResponseSchema } from "@nexhub/shared";
 import { type FormEvent, useState } from "react";
 import { Button, FormErrors, TextField, useToast } from "../../../ui/index.ts";
 import { useSession } from "../../session.tsx";

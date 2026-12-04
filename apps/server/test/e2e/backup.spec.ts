@@ -98,7 +98,7 @@ test("arquivo que não é backup é recusado sem efeito", async ({ page }) => {
   await expect(rows.nth(1)).toBeVisible();
   const before = await rows.count();
   await page.locator('input[type="file"]').setInputFiles({
-    name: "falso.mibk",
+    name: "falso.nxbk",
     mimeType: "application/octet-stream",
     buffer: Buffer.from("isto não é um backup da intranet"),
   });

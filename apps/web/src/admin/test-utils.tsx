@@ -1,4 +1,4 @@
-import type { MeResponse } from "@mi/shared";
+import type { MeResponse } from "@nexhub/shared";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, vi } from "vitest";

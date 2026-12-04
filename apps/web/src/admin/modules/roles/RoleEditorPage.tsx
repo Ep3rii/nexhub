@@ -8,7 +8,7 @@ import {
   resourceListSchema,
   roleDetailSchema,
   type Scope,
-} from "@mi/shared";
+} from "@nexhub/shared";
 import { Trash2 } from "lucide-react";
 import { type FormEvent, useCallback, useId, useMemo, useState } from "react";
 import { navigate, type Params } from "../../../router/index.ts";

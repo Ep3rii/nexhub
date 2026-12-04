@@ -1,4 +1,4 @@
-import { ACTIONS } from "@mi/shared";
+import { ACTIONS } from "@nexhub/shared";
 import { describe, expect, it } from "vitest";
 import type { RouteDefinition } from "../src/core/modules/types.ts";
 import { createTestApp, fillPath, type GrantSpec, type TestApp, type TestSession } from "./helpers/app.ts";

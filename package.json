@@ -19,7 +19,7 @@
     "format": "biome format --write .",
     "test": "vitest run",
     "check": "npm run typecheck && npm run lint && npm run test",
-    "build": "npm run build -w @mi/web && npm run build -w @mi/server",
+    "build": "npm run build -w @nexhub/web && npm run build -w @nexhub/server",
     "package": "node scripts/package.mjs",
     "test:e2e": "playwright test --config apps/server/test/e2e/playwright.config.ts",
     "test:a11y": "playwright test --config apps/server/test/a11y/playwright.config.ts",

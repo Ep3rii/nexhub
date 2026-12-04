@@ -1,4 +1,4 @@
-import { AUDIT_EXPORT_MAX_ROWS } from "@mi/shared";
+import { AUDIT_EXPORT_MAX_ROWS } from "@nexhub/shared";
 import { describe, expect, it } from "vitest";
 import { createTestApp, type TestApp } from "../../../test/helpers/app.ts";
 import { purgeOldEvents } from "./retention.ts";

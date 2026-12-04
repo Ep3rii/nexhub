@@ -40,8 +40,8 @@ export function serviceLayout(root = installRoot()) {
   return {
     root,
     envFile,
-    dataDir: resolve(root, env.MI_DATA_DIR || "./data"),
-    port: Number(env.MI_PORT || 8020),
+    dataDir: resolve(root, env.NEXHUB_DATA_DIR || "./data"),
+    port: Number(env.NEXHUB_PORT || 8020),
     node: process.execPath,
     server: serverEntry(root),
   };

@@ -20,7 +20,7 @@ let bundle: OutputBundle;
 const isAdmin = (id: string) => id.replaceAll("\\", "/").includes("/src/admin/");
 
 beforeAll(async () => {
-  outDir = mkdtempSync(join(tmpdir(), "mi-web-build-"));
+  outDir = mkdtempSync(join(tmpdir(), "nexhub-web-build-"));
   // o Vitest roda com NODE_ENV=test: o build aqui tem de ser o de produção, como no pacote
   const previousEnv = process.env.NODE_ENV;
   process.env.NODE_ENV = "production";
@@ -101,7 +101,7 @@ describe("PWA (T107a/T107b)", () => {
     const code = sw();
     expect(code).toContain('if (url.pathname.startsWith("/api/")) return;');
     expect(code).toMatch(/const VERSION = "[0-9a-f]{16}";/);
-    expect(code).not.toContain("__MI_");
+    expect(code).not.toContain("__NEXHUB_");
   });
 
   it("o registro do service worker está no casco público", () => {

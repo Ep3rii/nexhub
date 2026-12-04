@@ -1,14 +1,14 @@
-# Contrato do Formato de Backup (`.mibk`)
+# Contrato do Formato de Backup (`.nxbk`)
 
 ## Nome do arquivo e procedência
 
 Nome gerado **sempre pelo servidor** (nunca a partir de dados do cliente):
-`mi-backup-<AAAAMMDD-HHMMSS>-<kind>-<rand6>.mibk`, onde `kind` ∈ `scheduled | manual | safety |
+`nexhub-backup-<AAAAMMDD-HHMMSS>-<kind>-<rand6>.nxbk`, onde `kind` ∈ `scheduled | manual | safety |
 uploaded` e `rand6` são 6 caracteres base32 aleatórios.
 
 O `kind` do **nome do arquivo** é a procedência autoritativa (usada na lista e na retenção). O
 `kind` do header registra apenas como o arquivo foi gerado na origem: um arquivo `scheduled`
-enviado de outra instalação é salvo como `...-uploaded-....mibk` e tratado como `uploaded`.
+enviado de outra instalação é salvo como `...-uploaded-....nxbk` e tratado como `uploaded`.
 
 ## Chaves (keyring da instalação)
 
@@ -67,10 +67,10 @@ backup antigo decifrado) conseguiria montar um arquivo que passa no `keyCheck`. 
 que um arquivo forjado seja restaurado sem aviso, todo backup gerado pela instalação é
 **assinado**:
 
-- Chave de assinatura Ed25519 derivada de `MI_BACKUP_SIGNING_SEED` (32 B no `.env`, gerado pelo
+- Chave de assinatura Ed25519 derivada de `NEXHUB_BACKUP_SIGNING_SEED` (32 B no `.env`, gerado pelo
   instalador; fica **fora** do banco e, portanto, fora de qualquer backup). Assina sem senha,
   então backups automáticos continuam sem intervenção.
-- Assinatura = Ed25519 sobre `"mibk-sig/v1" ‖ SHA-256(todos os bytes do arquivo antes do trecho
+- Assinatura = Ed25519 sobre `"nxbk-sig/v1" ‖ SHA-256(todos os bytes do arquivo antes do trecho
   "MISG")`, calculado em stream durante a gravação.
 - Um arquivo é **verificado** quando a assinatura é válida e a chave pública do trecho é a desta
   instalação. Caso contrário (backup de outra instalação, `.env` perdido ou trocado, assinatura
@@ -79,7 +79,7 @@ que um arquivo forjado seja restaurado sem aviso, todo backup gerado pela instal
   tela). Sem essa confirmação → `422 unprocessable/unverified_backup`.
 - O estado fica em `backup_runs.signature` (data-model) e é recalculado na extração (passo 2 da
   execução), antes de qualquer mudança.
-- Perder ou trocar `MI_BACKUP_SIGNING_SEED` não impede restaurar: os backups antigos passam a
+- Perder ou trocar `NEXHUB_BACKUP_SIGNING_SEED` não impede restaurar: os backups antigos passam a
   exigir a confirmação de não verificado.
 
 - `header length` ≤ 64 KiB; acima disso → `422 invalid_backup` sem ler o resto.
@@ -114,7 +114,7 @@ restauração).
 
 1. `shared = X25519(ephemeralPrivate, publicKey atual)`.
 2. Recusa `shared` todo em zeros (chave pública de ordem baixa). `HKDF-SHA256(shared, hkdfSalt,
-   info = "mibk/v1" ‖ ephemeralPublicKey ‖ publicKey do destinatário)` → 64 B: `fileKey` (32 B)
+   info = "nxbk/v1" ‖ ephemeralPublicKey ‖ publicKey do destinatário)` → 64 B: `fileKey` (32 B)
    ‖ `checkKey` (32 B). Incluir as duas chaves públicas amarra a chave do arquivo ao par usado.
 3. `keyCheck` conforme a Estrutura.
 4. Conteúdo em claro = **tar** com `manifest.json` como **primeira entrada** (arquivos, tamanho,

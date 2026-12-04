@@ -1,5 +1,5 @@
 import type { DatabaseSync, StatementSync } from "node:sqlite";
-import type { Action, Grant, ResourceDefinition, Scope, SeedKey } from "@mi/shared";
+import type { Action, Grant, ResourceDefinition, Scope, SeedKey } from "@nexhub/shared";
 import { transaction } from "../../core/db/connection.ts";
 
 // Repositórios de usuários e perfis (T032). Só consultas parametrizadas.

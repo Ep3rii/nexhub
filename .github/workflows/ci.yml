@@ -82,8 +82,8 @@ jobs:
           dir="$(mktemp -d)"
           unzip -q release/nexhub-*.zip -d "$dir"
           cd "$dir"/nexhub-*
-          MI_SETUP_ADMIN_PASSWORD="ci-$(openssl rand -hex 12)" \
-          MI_SETUP_BACKUP_PASSWORD="ci-$(openssl rand -hex 12)" \
+          NEXHUB_SETUP_ADMIN_PASSWORD="ci-$(openssl rand -hex 12)" \
+          NEXHUB_SETUP_BACKUP_PASSWORD="ci-$(openssl rand -hex 12)" \
             node setup.mjs install --non-interactive --skip-service --site-name=CI --port=18080 \
               --transport=http --public-origin=http://localhost:18080 --admin-user=admin --admin-name=Admin
           node dist/server.mjs --env=.env &
@@ -111,11 +111,11 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          Expand-Archive -Path (Get-Item release\nexhub-*.zip) -DestinationPath C:\mi-ci
-          $root = (Get-Item C:\mi-ci\nexhub-*).FullName
+          Expand-Archive -Path (Get-Item release\nexhub-*.zip) -DestinationPath C:\nexhub-ci
+          $root = (Get-Item C:\nexhub-ci\nexhub-*).FullName
           Set-Location $root
-          $env:MI_SETUP_ADMIN_PASSWORD = "ci-" + [guid]::NewGuid().ToString('N')
-          $env:MI_SETUP_BACKUP_PASSWORD = "ci-" + [guid]::NewGuid().ToString('N')
+          $env:NEXHUB_SETUP_ADMIN_PASSWORD = "ci-" + [guid]::NewGuid().ToString('N')
+          $env:NEXHUB_SETUP_BACKUP_PASSWORD = "ci-" + [guid]::NewGuid().ToString('N')
           node setup.mjs install --non-interactive --site-name=CI --port=18080 --transport=http `
             --public-origin=http://localhost:18080 --admin-user=admin --admin-name=Admin
           if ($LASTEXITCODE -ne 0) { throw "install falhou ($LASTEXITCODE)" }
@@ -148,22 +148,22 @@ jobs:
           set -euo pipefail
           secret() { openssl rand -base64 32 | tr '+/' '-_' | tr -d '=\n'; }
           cat > ci.env <<ENV
-          MI_TRANSPORT=http
-          MI_PUBLIC_ORIGIN=http://localhost:18080
-          MI_SESSION_SECRET=$(secret)
-          MI_BACKUP_SIGNING_SEED=$(secret)
+          NEXHUB_TRANSPORT=http
+          NEXHUB_PUBLIC_ORIGIN=http://localhost:18080
+          NEXHUB_SESSION_SECRET=$(secret)
+          NEXHUB_BACKUP_SIGNING_SEED=$(secret)
           ENV
-          docker volume create mi-data
+          docker volume create nexhub-data
           printf '{"siteName":"CI","admin":{"username":"admin","displayName":"Admin","password":"ci-%s"},"backupPassword":"ci-%s"}' \
             "$(openssl rand -hex 12)" "$(openssl rand -hex 12)" \
-            | docker run --rm -i --env-file ci.env -v mi-data:/data nexhub:ci --bootstrap
-          docker run -d --name mi --env-file ci.env -v mi-data:/data -p 18080:8020 \
+            | docker run --rm -i --env-file ci.env -v nexhub-data:/data nexhub:ci --bootstrap
+          docker run -d --name nexhub --env-file ci.env -v nexhub-data:/data -p 18080:8020 \
             --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true nexhub:ci
           for i in $(seq 1 60); do
-            state=$(docker inspect -f '{{.State.Health.Status}}' mi)
+            state=$(docker inspect -f '{{.State.Health.Status}}' nexhub)
             [ "$state" = healthy ] && break
             sleep 2
           done
-          docker inspect -f '{{.State.Health.Status}}' mi | grep -qx healthy || { docker logs mi; exit 1; }
+          docker inspect -f '{{.State.Health.Status}}' nexhub | grep -qx healthy || { docker logs nexhub; exit 1; }
           curl -fs http://127.0.0.1:18080/api/v1/health
-          [ "$(docker exec mi id -u)" != 0 ]
+          [ "$(docker exec nexhub id -u)" != 0 ]

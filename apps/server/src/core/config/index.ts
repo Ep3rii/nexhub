@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { isAbsolute, resolve } from "node:path";
 import { parseEnv } from "node:util";
-import { isCidr } from "@mi/shared";
+import { isCidr } from "@nexhub/shared";
 import { z } from "zod";
 
 // Contrato: specs/001-platform-foundation/contracts/config.md
@@ -28,16 +28,16 @@ const originSchema = z
 
 const envSchema = z
   .object({
-    MI_DATA_DIR: z.string().min(1).default("./data"),
-    MI_HOST: z.string().min(1).default("0.0.0.0"),
-    MI_PORT: port.default(8020),
-    MI_TRANSPORT: z.enum(["http", "https", "proxy"], { error: "deve ser http, https ou proxy" }),
-    MI_TLS_PFX: z.string().optional(),
-    MI_TLS_PFX_PASSPHRASE: z.string().optional(),
-    MI_TLS_CERT: z.string().optional(),
-    MI_TLS_KEY: z.string().optional(),
-    MI_HTTP_REDIRECT_PORT: z.preprocess((v) => (v === "" ? undefined : v), port.optional()),
-    MI_TRUSTED_PROXIES: z
+    NEXHUB_DATA_DIR: z.string().min(1).default("./data"),
+    NEXHUB_HOST: z.string().min(1).default("0.0.0.0"),
+    NEXHUB_PORT: port.default(8020),
+    NEXHUB_TRANSPORT: z.enum(["http", "https", "proxy"], { error: "deve ser http, https ou proxy" }),
+    NEXHUB_TLS_PFX: z.string().optional(),
+    NEXHUB_TLS_PFX_PASSPHRASE: z.string().optional(),
+    NEXHUB_TLS_CERT: z.string().optional(),
+    NEXHUB_TLS_KEY: z.string().optional(),
+    NEXHUB_HTTP_REDIRECT_PORT: z.preprocess((v) => (v === "" ? undefined : v), port.optional()),
+    NEXHUB_TRUSTED_PROXIES: z
       .string()
       .default("")
       .transform((v) =>
@@ -47,33 +47,33 @@ const envSchema = z
           .filter(Boolean),
       )
       .refine((list) => list.every(isCidr), "lista CIDR inválida"),
-    MI_PUBLIC_ORIGIN: originSchema,
-    MI_SESSION_SECRET: secret32,
-    MI_BACKUP_SIGNING_SEED: secret32,
-    MI_LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
-    MI_UPLOAD_MAX_BYTES: z.coerce
+    NEXHUB_PUBLIC_ORIGIN: originSchema,
+    NEXHUB_SESSION_SECRET: secret32,
+    NEXHUB_BACKUP_SIGNING_SEED: secret32,
+    NEXHUB_LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
+    NEXHUB_UPLOAD_MAX_BYTES: z.coerce
       .number()
       .int()
       .min(1024 * 1024)
       .default(10 * 1024 ** 3),
   })
   .superRefine((e, ctx) => {
-    if (e.MI_TRANSPORT === "https") {
-      const pfx = Boolean(e.MI_TLS_PFX);
-      const pem = Boolean(e.MI_TLS_CERT) || Boolean(e.MI_TLS_KEY);
-      if (pfx === pem || (pem && !(e.MI_TLS_CERT && e.MI_TLS_KEY))) {
+    if (e.NEXHUB_TRANSPORT === "https") {
+      const pfx = Boolean(e.NEXHUB_TLS_PFX);
+      const pem = Boolean(e.NEXHUB_TLS_CERT) || Boolean(e.NEXHUB_TLS_KEY);
+      if (pfx === pem || (pem && !(e.NEXHUB_TLS_CERT && e.NEXHUB_TLS_KEY))) {
         ctx.addIssue({
           code: "custom",
-          path: ["MI_TLS_PFX"],
-          message: "em https, informe MI_TLS_PFX ou o par MI_TLS_CERT/MI_TLS_KEY",
+          path: ["NEXHUB_TLS_PFX"],
+          message: "em https, informe NEXHUB_TLS_PFX ou o par NEXHUB_TLS_CERT/NEXHUB_TLS_KEY",
         });
       }
     }
-    if (e.MI_TRANSPORT === "proxy" && e.MI_TRUSTED_PROXIES.length === 0) {
-      ctx.addIssue({ code: "custom", path: ["MI_TRUSTED_PROXIES"], message: "obrigatório em proxy" });
+    if (e.NEXHUB_TRANSPORT === "proxy" && e.NEXHUB_TRUSTED_PROXIES.length === 0) {
+      ctx.addIssue({ code: "custom", path: ["NEXHUB_TRUSTED_PROXIES"], message: "obrigatório em proxy" });
     }
-    if (e.MI_HTTP_REDIRECT_PORT !== undefined && e.MI_TRANSPORT !== "https") {
-      ctx.addIssue({ code: "custom", path: ["MI_HTTP_REDIRECT_PORT"], message: "só vale em https" });
+    if (e.NEXHUB_HTTP_REDIRECT_PORT !== undefined && e.NEXHUB_TRANSPORT !== "https") {
+      ctx.addIssue({ code: "custom", path: ["NEXHUB_HTTP_REDIRECT_PORT"], message: "só vale em https" });
     }
   });
 
@@ -107,7 +107,7 @@ export class ConfigError extends Error {
 export function parseConfig(env: Record<string, string | undefined>, baseDir: string): Config {
   const picked: Record<string, string> = {};
   for (const [k, v] of Object.entries(env)) {
-    if (k.startsWith("MI_") && v !== undefined) picked[k] = v;
+    if (k.startsWith("NEXHUB_") && v !== undefined) picked[k] = v;
   }
   const result = envSchema.safeParse(picked);
   if (!result.success) {
@@ -115,29 +115,30 @@ export function parseConfig(env: Record<string, string | undefined>, baseDir: st
   }
   const e = result.data;
   const abs = (p: string | undefined) => (p === undefined || isAbsolute(p) ? p : resolve(baseDir, p));
-  const dataDir = abs(e.MI_DATA_DIR)!;
+  const dataDir = abs(e.NEXHUB_DATA_DIR)!;
   const tlsPath = (p: string | undefined) =>
     p === undefined ? undefined : isAbsolute(p) ? p : resolve(baseDir, p);
   return {
     dataDir,
-    host: e.MI_HOST,
-    port: e.MI_PORT,
-    transport: e.MI_TRANSPORT,
+    host: e.NEXHUB_HOST,
+    port: e.NEXHUB_PORT,
+    transport: e.NEXHUB_TRANSPORT,
     tls: {
-      ...(e.MI_TLS_PFX ? { pfx: tlsPath(e.MI_TLS_PFX) } : {}),
-      ...(e.MI_TLS_PFX_PASSPHRASE ? { passphrase: e.MI_TLS_PFX_PASSPHRASE } : {}),
-      ...(e.MI_TLS_CERT ? { cert: tlsPath(e.MI_TLS_CERT) } : {}),
-      ...(e.MI_TLS_KEY ? { key: tlsPath(e.MI_TLS_KEY) } : {}),
+      ...(e.NEXHUB_TLS_PFX ? { pfx: tlsPath(e.NEXHUB_TLS_PFX) } : {}),
+      ...(e.NEXHUB_TLS_PFX_PASSPHRASE ? { passphrase: e.NEXHUB_TLS_PFX_PASSPHRASE } : {}),
+      ...(e.NEXHUB_TLS_CERT ? { cert: tlsPath(e.NEXHUB_TLS_CERT) } : {}),
+      ...(e.NEXHUB_TLS_KEY ? { key: tlsPath(e.NEXHUB_TLS_KEY) } : {}),
     },
-    ...(e.MI_HTTP_REDIRECT_PORT !== undefined ? { httpRedirectPort: e.MI_HTTP_REDIRECT_PORT } : {}),
-    trustedProxies: e.MI_TRUSTED_PROXIES,
-    publicOrigin: e.MI_PUBLIC_ORIGIN,
+    ...(e.NEXHUB_HTTP_REDIRECT_PORT !== undefined ? { httpRedirectPort: e.NEXHUB_HTTP_REDIRECT_PORT } : {}),
+    trustedProxies: e.NEXHUB_TRUSTED_PROXIES,
+    publicOrigin: e.NEXHUB_PUBLIC_ORIGIN,
     secure:
-      e.MI_TRANSPORT === "https" || (e.MI_TRANSPORT === "proxy" && e.MI_PUBLIC_ORIGIN.startsWith("https://")),
-    sessionSecret: e.MI_SESSION_SECRET,
-    backupSigningSeed: e.MI_BACKUP_SIGNING_SEED,
-    logLevel: e.MI_LOG_LEVEL,
-    uploadMaxBytes: e.MI_UPLOAD_MAX_BYTES,
+      e.NEXHUB_TRANSPORT === "https" ||
+      (e.NEXHUB_TRANSPORT === "proxy" && e.NEXHUB_PUBLIC_ORIGIN.startsWith("https://")),
+    sessionSecret: e.NEXHUB_SESSION_SECRET,
+    backupSigningSeed: e.NEXHUB_BACKUP_SIGNING_SEED,
+    logLevel: e.NEXHUB_LOG_LEVEL,
+    uploadMaxBytes: e.NEXHUB_UPLOAD_MAX_BYTES,
   };
 }
 

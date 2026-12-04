@@ -1,4 +1,4 @@
-import { type SecurityParams, securityPatchResponseSchema } from "@mi/shared";
+import { type SecurityParams, securityPatchResponseSchema } from "@nexhub/shared";
 import { type FormEvent, useState } from "react";
 import { Alert, Button, FormErrors, TextField, useToast } from "../../../ui/index.ts";
 import { ApiError, describeError } from "../../api/client.ts";

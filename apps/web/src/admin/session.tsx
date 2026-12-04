@@ -1,4 +1,4 @@
-import { type Action, loginResponseSchema, type MeResponse, meResponseSchema } from "@mi/shared";
+import { type Action, loginResponseSchema, type MeResponse, meResponseSchema } from "@nexhub/shared";
 import { createContext, type ReactNode, use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type ApiClient, createApiClient } from "./api/client.ts";
 

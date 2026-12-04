@@ -1,5 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
-import type { BackupKind, BackupRun } from "@mi/shared";
+import type { BackupKind, BackupRun } from "@nexhub/shared";
 import type { DbHandle } from "../../core/db/connection.ts";
 
 /** Acesso a `backup_runs` (data-model.md). */

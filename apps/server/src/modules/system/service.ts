@@ -4,7 +4,7 @@ import {
   type SettingValue,
   settingDefaults,
   settingSchemas,
-} from "@mi/shared";
+} from "@nexhub/shared";
 import { AppError } from "../../core/http/errors.ts";
 import type { JobStateStore } from "../../core/jobs/scheduler.ts";
 import type { CoreContext } from "../../core/modules/types.ts";

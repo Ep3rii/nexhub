@@ -1,4 +1,4 @@
-import { resetPasswordResponseSchema, roleOptionsSchema, type UserDto, userDtoSchema } from "@mi/shared";
+import { resetPasswordResponseSchema, roleOptionsSchema, type UserDto, userDtoSchema } from "@nexhub/shared";
 import { Copy, KeyRound, Trash2, UserCheck, UserX } from "lucide-react";
 import { type FormEvent, useCallback, useState } from "react";
 import { navigate, type Params } from "../../../router/index.ts";

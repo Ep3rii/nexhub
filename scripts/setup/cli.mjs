@@ -11,8 +11,8 @@ Comandos:
   install --non-interactive --site-name=... --port=... --transport=http|https|proxy
           [--tls-pfx=... | --tls-cert=... --tls-key=...] [--trusted-proxies=...]
           --public-origin=... --data-dir=... --admin-user=... --admin-name=...
-          Senhas: MI_SETUP_ADMIN_PASSWORD, MI_SETUP_BACKUP_PASSWORD e
-          MI_SETUP_TLS_PASSPHRASE (nunca por argumento).
+          Senhas: NEXHUB_SETUP_ADMIN_PASSWORD, NEXHUB_SETUP_BACKUP_PASSWORD e
+          NEXHUB_SETUP_TLS_PASSPHRASE (nunca por argumento).
   install --update-tls (--tls-pfx=... | --tls-cert=... --tls-key=...)
                           Troca o certificado e reinicia o serviço.
   service install|uninstall|start|stop|status

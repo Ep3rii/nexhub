@@ -58,7 +58,7 @@ export const FIXTURES = {
     body: { currentPassword: "senha-que-nao-e-esta", newPassword: "outra-senha-de-backup-1" },
     setup: ready,
   },
-  // corpo que não é um .mibk: a rota responde 422 depois de receber o arquivo
+  // corpo que não é um .nxbk: a rota responde 422 depois de receber o arquivo
   upload: { expect: 422, body: { nao: "é um backup" } },
   // senha errada: nada é restaurado durante a varredura
   restore: {

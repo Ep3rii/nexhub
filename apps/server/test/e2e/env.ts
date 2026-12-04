@@ -16,8 +16,8 @@ export const E2E_BACKUP_PASSWORD = "backup-e2e-frase-longa-31";
 
 /** Raiz da instalação temporária e porta de cada suíte (cada uma tem a sua, com estado limpo). */
 export const SUITES: Record<"e2e" | "a11y", { root: string; port: number }> = {
-  e2e: { root: join(tmpdir(), "mi-e2e"), port: 8091 },
-  a11y: { root: join(tmpdir(), "mi-a11y"), port: 8092 },
+  e2e: { root: join(tmpdir(), "nexhub-e2e"), port: 8091 },
+  a11y: { root: join(tmpdir(), "nexhub-a11y"), port: 8092 },
 };
 
 /** Configuração do Playwright para uma suíte: um worker, porque os testes mudam o mesmo servidor. */

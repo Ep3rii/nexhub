@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import type { RestoreRequest } from "@mi/shared";
+import type { RestoreRequest } from "@nexhub/shared";
 import type { FileKeys } from "../../core/crypto/backup-keyring.ts";
 import { migrate, targetVersions } from "../../core/db/migrator.ts";
 import { removeJournal, writeJournal } from "../../core/db/restore-journal.ts";

@@ -39,9 +39,9 @@ export class PrivilegeError extends Error {
   }
 }
 
-/** Raiz da instalação: onde ficam `setup.mjs`, `.env` e `dist/` (`MI_SETUP_ROOT` só nos testes). */
+/** Raiz da instalação: onde ficam `setup.mjs`, `.env` e `dist/` (`NEXHUB_SETUP_ROOT` só nos testes). */
 export function installRoot() {
-  if (process.env.MI_SETUP_ROOT) return resolve(process.env.MI_SETUP_ROOT);
+  if (process.env.NEXHUB_SETUP_ROOT) return resolve(process.env.NEXHUB_SETUP_ROOT);
   return resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 }
 

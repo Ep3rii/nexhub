@@ -6,7 +6,7 @@ import { createTestApp } from "../../../test/helpers/app.ts";
 import { buildApp } from "./app.ts";
 import { CSP_NONCE_PLACEHOLDER, mountStatic } from "./static.ts";
 
-const dir = mkdtempSync(join(tmpdir(), "mi-static-"));
+const dir = mkdtempSync(join(tmpdir(), "nexhub-static-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 mkdirSync(join(dir, "assets"));

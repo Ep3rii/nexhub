@@ -1,5 +1,5 @@
-import type { Permission, ResourceDto, RoleCreate, RoleDetail, RolePut, RoleSummary } from "@mi/shared";
-import { ACTION_LABELS } from "@mi/shared";
+import type { Permission, ResourceDto, RoleCreate, RoleDetail, RolePut, RoleSummary } from "@nexhub/shared";
+import { ACTION_LABELS } from "@nexhub/shared";
 import { AppError } from "../../core/http/errors.ts";
 import type { CoreContext } from "../../core/modules/types.ts";
 import { delegationPolicy } from "./delegation.ts";

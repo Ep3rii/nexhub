@@ -1,4 +1,4 @@
-// Cópia do certificado para `MI_DATA_DIR/tls/` com permissões restritas (T047).
+// Cópia do certificado para `NEXHUB_DATA_DIR/tls/` com permissões restritas (T047).
 
 import { copyFileSync, existsSync, mkdirSync } from "node:fs";
 import { isAbsolute, join, relative, resolve } from "node:path";
@@ -26,15 +26,15 @@ export function assertTlsSourceReadable(source) {
   }
 }
 
-/** Variáveis `MI_TLS_*` apontando para os arquivos de origem (validação antes de copiar). */
+/** Variáveis `NEXHUB_TLS_*` apontando para os arquivos de origem (validação antes de copiar). */
 export function tlsEnvForSource(source, passphrase) {
   return source.pfx
-    ? { MI_TLS_PFX: source.pfx, MI_TLS_PFX_PASSPHRASE: passphrase || undefined }
-    : { MI_TLS_CERT: source.cert, MI_TLS_KEY: source.key };
+    ? { NEXHUB_TLS_PFX: source.pfx, NEXHUB_TLS_PFX_PASSPHRASE: passphrase || undefined }
+    : { NEXHUB_TLS_CERT: source.cert, NEXHUB_TLS_KEY: source.key };
 }
 
 /**
- * Copia para `<dataDir>/tls/` e devolve as variáveis `MI_TLS_*` do `.env`, com caminhos
+ * Copia para `<dataDir>/tls/` e devolve as variáveis `NEXHUB_TLS_*` do `.env`, com caminhos
  * relativos à raiz quando o diretório de dados está dentro dela.
  */
 export function installTls({ source, passphrase, dataDir, root, perms }) {
@@ -49,10 +49,10 @@ export function installTls({ source, passphrase, dataDir, root, perms }) {
     copyFileSync(source.pfx, target);
     restrictFile(target, perms);
     return {
-      MI_TLS_PFX: envPath(target),
-      MI_TLS_PFX_PASSPHRASE: passphrase || undefined,
-      MI_TLS_CERT: undefined,
-      MI_TLS_KEY: undefined,
+      NEXHUB_TLS_PFX: envPath(target),
+      NEXHUB_TLS_PFX_PASSPHRASE: passphrase || undefined,
+      NEXHUB_TLS_CERT: undefined,
+      NEXHUB_TLS_KEY: undefined,
     };
   }
   const cert = join(dir, "server.crt");
@@ -62,9 +62,9 @@ export function installTls({ source, passphrase, dataDir, root, perms }) {
   restrictFile(cert, perms);
   restrictFile(key, perms);
   return {
-    MI_TLS_CERT: envPath(cert),
-    MI_TLS_KEY: envPath(key),
-    MI_TLS_PFX: undefined,
-    MI_TLS_PFX_PASSPHRASE: undefined,
+    NEXHUB_TLS_CERT: envPath(cert),
+    NEXHUB_TLS_KEY: envPath(key),
+    NEXHUB_TLS_PFX: undefined,
+    NEXHUB_TLS_PFX_PASSPHRASE: undefined,
   };
 }

@@ -55,7 +55,7 @@ export function writeLicenses(root, outDir) {
   const visit = (dir) => {
     const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
     for (const dep of Object.keys(pkg.dependencies ?? {})) {
-      if (dep.startsWith("@mi/")) continue;
+      if (dep.startsWith("@nexhub/")) continue;
       const depDir = resolvePkg(dep, dir);
       if (!depDir || seen.has(depDir)) continue;
       const depPkg = JSON.parse(readFileSync(join(depDir, "package.json"), "utf8"));

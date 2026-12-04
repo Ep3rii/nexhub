@@ -37,7 +37,7 @@ const isAdminModule = (id: string) => id.replaceAll("\\", "/").includes("/src/ad
 
 export function pwaPlugin(opts: { iconsDir: string }): Plugin {
   return {
-    name: "mi-pwa",
+    name: "nexhub-pwa",
     apply: "build",
     generateBundle(_options, bundle) {
       const shell = publicShell(bundle);
@@ -55,8 +55,8 @@ export function pwaPlugin(opts: { iconsDir: string }): Plugin {
       const version = createHash("sha256").update(list.join("\n")).digest("hex").slice(0, 16);
       const template = readFileSync(join(import.meta.dirname, "service-worker.js"), "utf8");
       const source = template
-        .replace("__MI_SW_VERSION__", version)
-        .replace("/* __MI_PRECACHE__ */ []", JSON.stringify(list));
+        .replace("__NEXHUB_SW_VERSION__", version)
+        .replace("/* __NEXHUB_PRECACHE__ */ []", JSON.stringify(list));
       this.emitFile({ type: "asset", fileName: SW_FILE, source });
     },
   };

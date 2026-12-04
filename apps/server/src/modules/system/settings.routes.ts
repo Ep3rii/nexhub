@@ -1,4 +1,4 @@
-import { ipRangesPutSchema, type SecurityParams, securityPatchSchema, sitePatchSchema } from "@mi/shared";
+import { ipRangesPutSchema, type SecurityParams, securityPatchSchema, sitePatchSchema } from "@nexhub/shared";
 import { readJson, requireSession } from "../../core/http/app.ts";
 import { CidrList } from "../../core/http/cidr.ts";
 import { AppError } from "../../core/http/errors.ts";

@@ -1,4 +1,4 @@
-import { roleOptionsSchema, type UserDto, userPageSchema } from "@mi/shared";
+import { roleOptionsSchema, type UserDto, userPageSchema } from "@nexhub/shared";
 import { Plus, Search } from "lucide-react";
 import { type FormEvent, useCallback, useState } from "react";
 import { navigate } from "../../../router/index.ts";

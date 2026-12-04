@@ -70,7 +70,7 @@ Pesquisa de 2026-12-02. Cada item: Decisão / Justificativa / Alternativas.
 
 ## R6. Formato e cifragem do backup
 
-- **Decisão**: formato próprio `.mibk`, descrito em
+- **Decisão**: formato próprio `.nxbk`, descrito em
   [contracts/backup-format.md](contracts/backup-format.md): **tar** (node-tar 8.x) → gzip
   (`node:zlib`) → **AEAD por blocos no padrão STREAM** (AES-256-GCM em blocos de 1 MiB, nonce
   = prefixo‖contador‖flag de último bloco, cabeçalho como AAD). A chave de cada arquivo vem de

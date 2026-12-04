@@ -65,7 +65,7 @@ export function createAuditSink(ctx: Pick<CoreContext, "db" | "clock">): AuditSi
  */
 export function withRetentionDelete<T>(db: DatabaseSync, fn: () => T): T {
   let allowed = 0;
-  db.function("mi_audit_delete_allowed", { deterministic: false }, () => allowed);
+  db.function("nexhub_audit_delete_allowed", { deterministic: false }, () => allowed);
   allowed = 1;
   try {
     return fn();

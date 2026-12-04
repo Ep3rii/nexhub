@@ -1,4 +1,4 @@
-import { meResponseSchema } from "@mi/shared";
+import { meResponseSchema } from "@nexhub/shared";
 import { describe, expect, it } from "vitest";
 import { createTestApp, TEST_PASSWORD, type TestApp } from "../../../test/helpers/app.ts";
 
@@ -7,9 +7,9 @@ import { createTestApp, TEST_PASSWORD, type TestApp } from "../../../test/helper
 async function loginSession(t: TestApp, username: string, password = TEST_PASSWORD) {
   const res = await t.request("POST", "/auth/login", { body: { username, password } });
   expect(res.status).toBe(200);
-  const token = /mi_session=([^;]+)/.exec(res.headers.get("set-cookie") ?? "")?.[1] ?? "";
+  const token = /nexhub_session=([^;]+)/.exec(res.headers.get("set-cookie") ?? "")?.[1] ?? "";
   const { csrfToken } = (await res.json()) as { csrfToken: string };
-  return { cookie: `mi_session=${token}`, csrfToken };
+  return { cookie: `nexhub_session=${token}`, csrfToken };
 }
 
 function me(t: TestApp, s: { cookie: string }) {
@@ -36,7 +36,7 @@ describe("sessão", () => {
     t.clock.advance(8 * 3600_000);
     const res = await me(t, s);
     expect(res.status).toBe(401);
-    expect(res.headers.get("set-cookie") ?? "").toMatch(/mi_session=;/); // cookie limpo
+    expect(res.headers.get("set-cookie") ?? "").toMatch(/nexhub_session=;/); // cookie limpo
   });
 
   it("expira na duração máxima (7 dias) mesmo com uso contínuo", async () => {
@@ -57,7 +57,7 @@ describe("sessão", () => {
     const s = await loginSession(t, "iris");
     const out = await post(t, "/auth/logout", s);
     expect(out.status).toBe(204);
-    expect(out.headers.get("set-cookie") ?? "").toMatch(/mi_session=;/);
+    expect(out.headers.get("set-cookie") ?? "").toMatch(/nexhub_session=;/);
     expect((await me(t, s)).status).toBe(401);
   });
 

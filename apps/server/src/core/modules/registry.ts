@@ -1,4 +1,4 @@
-import type { ResourceDefinition } from "@mi/shared";
+import type { ResourceDefinition } from "@nexhub/shared";
 import { createAuthz } from "../authz/index.ts";
 import type { Config } from "../config/index.ts";
 import type { DbHandle } from "../db/connection.ts";

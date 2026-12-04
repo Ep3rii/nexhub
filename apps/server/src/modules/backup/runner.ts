@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { backup as sqliteBackup } from "node:sqlite";
-import type { BackupKind } from "@mi/shared";
+import type { BackupKind } from "@nexhub/shared";
 import { signingKeyFromSeed } from "../../core/crypto/backup-keyring.ts";
 import { schemaVersions } from "../../core/db/migrator.ts";
 import { journalPath } from "../../core/db/restore-journal.ts";

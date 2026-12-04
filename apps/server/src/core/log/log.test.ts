@@ -31,7 +31,7 @@ describe("logger", () => {
   });
 
   it("grava arquivo diário e apaga os mais antigos que a retenção", () => {
-    const dir = mkdtempSync(join(tmpdir(), "mi-log-"));
+    const dir = mkdtempSync(join(tmpdir(), "nexhub-log-"));
     writeFileSync(join(dir, "app-2026-01-01.log"), "x\n");
     writeFileSync(join(dir, "app-2026-11-30.log"), "x\n");
     const log = createLogger({

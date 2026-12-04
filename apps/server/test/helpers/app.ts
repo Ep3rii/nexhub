@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Action, Scope } from "@mi/shared";
+import type { Action, Scope } from "@nexhub/shared";
 import type { Config } from "../../src/core/config/index.ts";
 import { DbHandle } from "../../src/core/db/connection.ts";
 import { buildApp } from "../../src/core/http/app.ts";
@@ -33,7 +33,7 @@ export const fakePasswords = {
 export function testConfig(overrides: Partial<Config> = {}): Config {
   const base: Config = {
     // cada app de teste tem a própria pasta de dados (backups, tmp)
-    dataDir: mkdtempSync(join(tmpdir(), "mi-test-")),
+    dataDir: mkdtempSync(join(tmpdir(), "nexhub-test-")),
     host: "127.0.0.1",
     port: 0,
     transport: "http",
@@ -193,7 +193,7 @@ export async function createTestApp(opts: TestAppOptions = {}) {
     const headers = new Headers(o.headers);
     const unsafe = !["GET", "HEAD", "OPTIONS"].includes(method);
     if (o.session && !headers.has("cookie")) {
-      const name = config.secure ? "__Host-mi_session" : "mi_session";
+      const name = config.secure ? "__Host-nexhub_session" : "nexhub_session";
       headers.set("cookie", `${name}=${o.session.token}`);
     }
     const origin = o.origin === undefined ? (unsafe ? config.publicOrigin : null) : o.origin;

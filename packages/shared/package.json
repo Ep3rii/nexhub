@@ -1,5 +1,5 @@
 {
-  "name": "@mi/shared",
+  "name": "@nexhub/shared",
   "version": "0.1.0-alpha.2",
   "private": true,
   "type": "module",

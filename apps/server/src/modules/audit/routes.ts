@@ -1,4 +1,9 @@
-import { AUDIT_EXPORT_MAX_ROWS, type AuditEventDto, auditFilterSchema, auditQuerySchema } from "@mi/shared";
+import {
+  AUDIT_EXPORT_MAX_ROWS,
+  type AuditEventDto,
+  auditFilterSchema,
+  auditQuerySchema,
+} from "@nexhub/shared";
 import { requireSession } from "../../core/http/app.ts";
 import type { CoreContext, Router } from "../../core/modules/types.ts";
 import type { AuditRepo } from "./repo.ts";

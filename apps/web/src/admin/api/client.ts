@@ -1,4 +1,4 @@
-import { type ErrorCode, type ErrorReason, errorBodySchema } from "@mi/shared";
+import { type ErrorCode, type ErrorReason, errorBodySchema } from "@nexhub/shared";
 
 /**
  * Cliente HTTP tipado do painel (T039): valida respostas com os esquemas do `shared`, envia

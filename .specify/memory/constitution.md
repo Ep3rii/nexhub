@@ -2,7 +2,7 @@
 Sync Impact Report
 - Version: 1.0.1 → 1.0.2 (PATCH, esclarecimento)
 - Princípio II: snapshot de backup aceita `VACUUM INTO` ou a API online `backup()` do SQLite;
-  nome da variável de proxy alinhado a `MI_TRUSTED_PROXIES`.
+  nome da variável de proxy alinhado a `NEXHUB_TRUSTED_PROXIES`.
 - Templates: sem impacto. Código: nenhum ainda.
 -->
 # Nexhub Constitution
@@ -40,7 +40,7 @@ segurança é o requisito explícito do produto.
   administrador inicial e registra o serviço (WinSW no Windows, systemd no Linux). Um
   Dockerfile é opcional e não pode ser o único caminho.
 - HTTPS MUST ser suportado nativamente (certificado PFX/PEM via `.env`) e atrás de proxy
-  reverso (`MI_TRUSTED_PROXIES`).
+  reverso (`NEXHUB_TRUSTED_PROXIES`).
 - Backup MUST ser embutido: snapshot consistente do SQLite (`VACUUM INTO` ou a API online
   `backup()`) mais arquivo
   dos uploads, com retenção configurável e restauração pelo painel.

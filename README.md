@@ -94,7 +94,7 @@ Mais detalhes:
 | `.env`                           | Configuração e segredos da instalação (porta, transporte, chaves). Não compartilhe |
 | `data/db/`                       | Banco de dados (SQLite)                                                            |
 | `data/uploads/`                  | Arquivos enviados                                                                  |
-| `data/backups/`                  | Backups (`.mibk`, cifrados)                                                        |
+| `data/backups/`                  | Backups (`.nxbk`, cifrados)                                                        |
 | `data/logs/`                     | Logs do servidor (JSON, um arquivo por dia)                                        |
 | `LICENSES/`                      | Avisos e licenças de componentes de terceiros                                      |
 
@@ -107,7 +107,7 @@ Tudo pelo painel, em **Backups** (só administradores):
 - **Automático:** todo dia no horário configurado (padrão 02:00), guardado por 14 dias (ajustável).
   O painel avisa se o último automático falhou ou se não há backup há mais de 2 dias.
 - **Manual:** "Gerar backup agora". O site continua no ar durante o backup.
-- **Guarde uma cópia fora do servidor:** "Baixar" salva o arquivo `.mibk`. Ele é cifrado e só abre
+- **Guarde uma cópia fora do servidor:** "Baixar" salva o arquivo `.nxbk`. Ele é cifrado e só abre
   com a senha de backup.
 - **Restaurar:** escolha o backup, digite `RESTAURAR` e a senha de backup. Antes, o sistema gera um
   backup de segurança do estado atual. O site fica alguns instantes em manutenção e todos precisam

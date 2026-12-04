@@ -17,7 +17,7 @@ import { PassThrough, pipeline as pipelineCb, Readable, type Transform } from "n
 import { finished, pipeline } from "node:stream/promises";
 import type { ReadableStream as WebReadableStream } from "node:stream/web";
 import { createGunzip, createGzip } from "node:zlib";
-import type { BackupKeyring, BackupKind } from "@mi/shared";
+import type { BackupKeyring, BackupKind } from "@nexhub/shared";
 import { create as tarCreate, entries as tarEntries, WriteEntry } from "tar";
 import { z } from "zod";
 import {
@@ -37,7 +37,7 @@ import { CHUNK_SIZE, createDecryptStream, createEncryptStream } from "../../core
 import { AppError } from "../../core/http/errors.ts";
 
 /**
- * Formato `.mibk` (T089), conforme specs/001-platform-foundation/contracts/backup-format.md:
+ * Formato `.nxbk` (T089), conforme specs/001-platform-foundation/contracts/backup-format.md:
  *
  *   [ "MIBK" ][ versão u16 ][ tamanho do header u32 ][ header JSON ][ keyCheck 32 B ]
  *   [ blocos STREAM ][ "MISG" ][ chave pública Ed25519 32 B ][ assinatura 64 B ]
@@ -64,15 +64,15 @@ const DISK_MARGIN = 64 * 1024 * 1024;
 
 // ---------------------------------------------------------------- nomes de arquivo
 
-const FILE_NAME = /^mi-backup-(\d{8}-\d{6})-(scheduled|manual|safety|uploaded)-([a-z2-7]{6})\.mibk$/;
+const FILE_NAME = /^nexhub-backup-(\d{8}-\d{6})-(scheduled|manual|safety|uploaded)-([a-z2-7]{6})\.nxbk$/;
 const BASE32 = "abcdefghijklmnopqrstuvwxyz234567";
 
-/** Nome gerado pelo servidor: `mi-backup-<AAAAMMDD-HHMMSS>-<kind>-<rand6>.mibk` (hora UTC). */
+/** Nome gerado pelo servidor: `nexhub-backup-<AAAAMMDD-HHMMSS>-<kind>-<rand6>.nxbk` (hora UTC). */
 export function newFileName(kind: BackupKind, at: Date): string {
   const iso = at.toISOString(); // 2026-12-02T05:00:00.000Z
   const stamp = `${iso.slice(0, 4)}${iso.slice(5, 7)}${iso.slice(8, 10)}-${iso.slice(11, 13)}${iso.slice(14, 16)}${iso.slice(17, 19)}`;
   const rand = [...randomBytes(6)].map((b) => BASE32[b % 32]).join("");
-  return `mi-backup-${stamp}-${kind}-${rand}.mibk`;
+  return `nexhub-backup-${stamp}-${kind}-${rand}.nxbk`;
 }
 
 /** `kind` do **nome** do arquivo (procedência autoritativa); `null` se o nome não é do padrão. */
@@ -237,7 +237,7 @@ function preambleOf(header: BackupHeader): Buffer {
   return Buffer.concat([prefix, json]);
 }
 
-/** Gera o arquivo `.mibk`: cifra com a chave pública atual e assina; não usa senha. */
+/** Gera o arquivo `.nxbk`: cifra com a chave pública atual e assina; não usa senha. */
 export async function writeBackup(opts: WriteOptions): Promise<WriteResult> {
   // leitura prévia: manifesto com tamanho e SHA-256 de cada arquivo
   const { files, dirs, skipped } = walk(opts.sources);

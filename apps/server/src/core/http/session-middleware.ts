@@ -8,7 +8,7 @@ import { AppError } from "./errors.ts";
 // Contrato: contracts/api.md (Autenticação, CSRF) — FR-014/015/018.
 
 /** Nome do cookie de sessão; com HTTPS vai com o prefixo `__Host-`. */
-export const SESSION_COOKIE = "mi_session";
+export const SESSION_COOKIE = "nexhub_session";
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
 /** Grava o cookie de sessão conforme o modo (Secure + __Host- quando a requisição é segura). */
@@ -43,7 +43,7 @@ export function readSessionToken(c: Context, config: Config): string | undefined
 }
 
 /**
- * Verifica a origem de requisições que alteram estado: `Origin` igual a `MI_PUBLIC_ORIGIN`
+ * Verifica a origem de requisições que alteram estado: `Origin` igual a `NEXHUB_PUBLIC_ORIGIN`
  * ou, sem `Origin`, `Sec-Fetch-Site: same-origin`. Nunca compara com a URL interna.
  */
 export function originAllowed(c: Context, config: Config): boolean {

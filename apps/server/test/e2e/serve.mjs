@@ -29,7 +29,7 @@ cpSync(join(repo, "setup.mjs"), join(root, "setup.mjs"));
 cpSync(join(repo, "scripts", "setup"), join(root, "scripts", "setup"), { recursive: true });
 
 const env = {};
-for (const [k, v] of Object.entries(process.env)) if (!k.startsWith("MI_")) env[k] = v;
+for (const [k, v] of Object.entries(process.env)) if (!k.startsWith("NEXHUB_")) env[k] = v;
 
 const install = spawnSync(
   process.execPath,
@@ -50,9 +50,9 @@ const install = spawnSync(
     cwd: root,
     env: {
       ...env,
-      MI_SETUP_ROOT: root,
-      MI_SETUP_ADMIN_PASSWORD: E2E_ADMIN.password,
-      MI_SETUP_BACKUP_PASSWORD: E2E_BACKUP_PASSWORD,
+      NEXHUB_SETUP_ROOT: root,
+      NEXHUB_SETUP_ADMIN_PASSWORD: E2E_ADMIN.password,
+      NEXHUB_SETUP_BACKUP_PASSWORD: E2E_BACKUP_PASSWORD,
     },
     encoding: "utf8",
   },

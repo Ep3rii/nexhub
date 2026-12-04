@@ -1,6 +1,6 @@
 # Revisão de segurança: backup (T097)
 
-Escopo: `backup-keyring`, `stream-aead`, formato `.mibk` e journal de restauração
+Escopo: `backup-keyring`, `stream-aead`, formato `.nxbk` e journal de restauração
 (research R6; constituição, princípio de segurança). Contrato:
 [contracts/backup-format.md](../contracts/backup-format.md).
 
@@ -20,7 +20,7 @@ Arquivos:
 
 - [x] A senha de backup e as chaves privadas nunca são gravadas em claro (banco, log, auditoria, header).
 - [x] scrypt com N=2^17, r=8, p=1 e sal aleatório de 16 B; parâmetros do header limitados (N ≤ 2^17) antes de derivar.
-- [x] AES-256-GCM do envelope com nonce aleatório de 12 B e AAD de domínio (`mibk/wrap/v1`).
+- [x] AES-256-GCM do envelope com nonce aleatório de 12 B e AAD de domínio (`nxbk/wrap/v1`).
 - [x] Troca de senha: exige a atual, gera um novo par e recifra o cofre; a senha antiga não abre backups posteriores.
 - [x] Restaurar nunca altera o keyring atual (gancho `system`).
 

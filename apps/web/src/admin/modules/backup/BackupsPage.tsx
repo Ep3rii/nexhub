@@ -9,7 +9,7 @@ import {
   backupUploadResponseSchema,
   formatBytes,
   restoreStartResponseSchema,
-} from "@mi/shared";
+} from "@nexhub/shared";
 import {
   CloudUpload,
   DatabaseBackup,
@@ -226,10 +226,10 @@ export default function BackupsPage() {
         <input
           ref={fileInput}
           type="file"
-          accept=".mibk"
+          accept=".nxbk"
           className="sr-only"
           tabIndex={-1}
-          aria-label="Arquivo de backup (.mibk)"
+          aria-label="Arquivo de backup (.nxbk)"
           onChange={(e) => {
             const f = e.target.files?.[0];
             if (f) upload(f);

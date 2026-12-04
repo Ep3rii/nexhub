@@ -46,12 +46,12 @@ function* walk(dir) {
 
 function windowsSids(path) {
   const script =
-    "(Get-Acl -LiteralPath $env:MI_DOCTOR_PATH).Access | ForEach-Object { try { $_.IdentityReference.Translate([System.Security.Principal.SecurityIdentifier]).Value } catch { $_.IdentityReference.Value } }";
+    "(Get-Acl -LiteralPath $env:NEXHUB_DOCTOR_PATH).Access | ForEach-Object { try { $_.IdentityReference.Translate([System.Security.Principal.SecurityIdentifier]).Value } catch { $_.IdentityReference.Value } }";
   // sem o PSModulePath herdado: vindo do PowerShell 7, ele impede o Windows PowerShell de
   // carregar o módulo do Get-Acl
   const { PSModulePath: _ignored, ...env } = process.env;
   const r = run("powershell", ["-NoProfile", "-NonInteractive", "-Command", script], {
-    env: { ...env, MI_DOCTOR_PATH: path },
+    env: { ...env, NEXHUB_DOCTOR_PATH: path },
   });
   if (r.status !== 0) return { error: (r.stderr || r.stdout).trim().split(/\r?\n/)[0] ?? "" };
   return {
@@ -64,7 +64,7 @@ function windowsSids(path) {
 
 /** `GET /api/v1/health` local; `null` se não for a intranet respondendo. */
 async function probeHealth(env, port) {
-  const scheme = env.MI_TRANSPORT === "https" ? "https" : "http";
+  const scheme = env.NEXHUB_TRANSPORT === "https" ? "https" : "http";
   const { request } = await import(`node:${scheme}`);
   return new Promise((done) => {
     const req = request(
@@ -128,7 +128,7 @@ export async function doctor(_flags) {
     const days = Math.floor((Date.parse(tls.validTo) - Date.now()) / 86_400_000);
     if (days < CERT_WARN_DAYS) out.warn(`Certificado vence em ${days} dia(s) (${tls.validTo.slice(0, 10)}).`);
     else out.ok(`Certificado válido até ${tls.validTo.slice(0, 10)}.`);
-    const host = new URL(env.MI_PUBLIC_ORIGIN).hostname;
+    const host = new URL(env.NEXHUB_PUBLIC_ORIGIN).hostname;
     if (hostMatches(host, tls.names)) out.ok(`Certificado cobre "${host}".`);
     else
       fail(
@@ -144,7 +144,7 @@ export async function doctor(_flags) {
 
   // serviço e porta
   const state = serviceState(root);
-  const port = Number(env.MI_PORT || 8020);
+  const port = Number(env.NEXHUB_PORT || 8020);
   const label = { running: "em execução", stopped: "parado", absent: "não instalado" }[state];
   if (state === "running") out.ok(`Serviço ${label}.`);
   else out.warn(`Serviço ${label}.`);
@@ -168,7 +168,7 @@ export async function doctor(_flags) {
   }
 
   // data/: existência, dono e permissões
-  const dataDir = resolve(root, env.MI_DATA_DIR || "./data");
+  const dataDir = resolve(root, env.NEXHUB_DATA_DIR || "./data");
   if (!existsSync(dataDir)) {
     fail(`Diretório de dados ${dataDir} não existe.`);
   } else if (IS_WINDOWS) {

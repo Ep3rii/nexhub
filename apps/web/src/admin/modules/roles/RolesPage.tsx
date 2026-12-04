@@ -1,4 +1,4 @@
-import { type RoleSummary, roleDetailSchema, roleListSchema } from "@mi/shared";
+import { type RoleSummary, roleDetailSchema, roleListSchema } from "@nexhub/shared";
 import { Plus } from "lucide-react";
 import { type FormEvent, useCallback, useState } from "react";
 import { navigate } from "../../../router/index.ts";

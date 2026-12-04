@@ -13,10 +13,10 @@ function parseLastJson(stdout) {
   }
 }
 
-/** Remove variáveis `MI_*` do ambiente herdado para que só o `.env` (ou `overrides`) valha. */
+/** Remove variáveis `NEXHUB_*` do ambiente herdado para que só o `.env` (ou `overrides`) valha. */
 function childEnv(overrides = {}, extra = {}) {
   const env = {};
-  for (const [k, v] of Object.entries(process.env)) if (!k.startsWith("MI_")) env[k] = v;
+  for (const [k, v] of Object.entries(process.env)) if (!k.startsWith("NEXHUB_")) env[k] = v;
   for (const [k, v] of Object.entries({ ...overrides, ...extra }))
     if (v !== undefined && v !== "") env[k] = v;
   return env;
@@ -43,7 +43,7 @@ function callServer(mode, { envFile, overrides, input, extraEnv, args = [], root
 
 /**
  * Valida a configuração completa e o certificado sem gravar nada: `overrides` são as variáveis
- * `MI_*` pretendidas (o servidor as prefere ao `.env`).
+ * `NEXHUB_*` pretendidas (o servidor as prefere ao `.env`).
  */
 export function checkTls({ envFile, overrides = {}, root }) {
   const result = callServer("--check-tls", { envFile, overrides, root });
@@ -58,7 +58,7 @@ export function bootstrap({ envFile, input, noDrop, root, entry }) {
     input,
     root,
     entry,
-    extraEnv: noDrop ? { MI_BOOTSTRAP_NO_DROP: "1" } : {},
+    extraEnv: noDrop ? { NEXHUB_BOOTSTRAP_NO_DROP: "1" } : {},
   });
   if (!result.ok) throw new SetupError(result.message ?? "Falha no bootstrap.", result.fields ?? {});
   return result;
@@ -71,7 +71,7 @@ export function recover({ envFile, command, user, noDrop, root, entry }) {
     root,
     entry,
     args: [command, ...(user ? [`--user=${user}`] : [])],
-    extraEnv: noDrop ? { MI_BOOTSTRAP_NO_DROP: "1" } : {},
+    extraEnv: noDrop ? { NEXHUB_BOOTSTRAP_NO_DROP: "1" } : {},
   });
   if (!result.ok) throw new SetupError(result.message ?? "Falha na recuperação.", result.fields ?? {});
   return result;

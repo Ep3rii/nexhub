@@ -1,4 +1,4 @@
-import { ERROR_CODES, type ErrorBody, type ErrorCode, type ErrorReason } from "@mi/shared";
+import { ERROR_CODES, type ErrorBody, type ErrorCode, type ErrorReason } from "@nexhub/shared";
 
 /** Mensagens padrão em pt-BR por código genérico. */
 const DEFAULT_MESSAGES: Record<ErrorCode, string> = {

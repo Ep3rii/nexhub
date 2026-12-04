@@ -5,18 +5,18 @@ Base: `/api/v1`. JSON UTF-8. Toda entrada é validada por esquemas do pacote `sh
 
 ## Convenções
 
-- **Origem pública**: `MI_PUBLIC_ORIGIN` (ex.: `https://intranet.org.local`) é a origem que o
+- **Origem pública**: `NEXHUB_PUBLIC_ORIGIN` (ex.: `https://intranet.org.local`) é a origem que o
   navegador usa. Obrigatória em todos os modos (perguntada pelo instalador; em desenvolvimento
-  `http://localhost:5173`). O painel só funciona pela origem configurada. Uma requisição é "segura" quando `MI_TRANSPORT=https`, ou quando
-  `MI_TRANSPORT=proxy` e `MI_PUBLIC_ORIGIN` começa com `https://`.
-- **Autenticação**: em requisição segura, cookie `__Host-mi_session` (HttpOnly, Secure,
-  SameSite=Strict, Path=/). Caso contrário, `mi_session` (HttpOnly, SameSite=Strict, sem Secure).
+  `http://localhost:5173`). O painel só funciona pela origem configurada. Uma requisição é "segura" quando `NEXHUB_TRANSPORT=https`, ou quando
+  `NEXHUB_TRANSPORT=proxy` e `NEXHUB_PUBLIC_ORIGIN` começa com `https://`.
+- **Autenticação**: em requisição segura, cookie `__Host-nexhub_session` (HttpOnly, Secure,
+  SameSite=Strict, Path=/). Caso contrário, `nexhub_session` (HttpOnly, SameSite=Strict, sem Secure).
 - **CSRF**: toda requisição não-GET exige `X-CSRF-Token` igual ao token da sessão (obtido em
-  `GET /auth/me`) **e** cabeçalho `Origin` igual a `MI_PUBLIC_ORIGIN` (ou, na ausência de
+  `GET /auth/me`) **e** cabeçalho `Origin` igual a `NEXHUB_PUBLIC_ORIGIN` (ou, na ausência de
   `Origin`, `Sec-Fetch-Site: same-origin`). Nunca se compara com a URL interna vista pelo
   servidor.
 - **Limite de corpo**: 1 MB em todas as rotas, exceto `PUT /backups/upload` (streaming, limite
-  `MI_UPLOAD_MAX_BYTES`).
+  `NEXHUB_UPLOAD_MAX_BYTES`).
 - **Faixas de IP** (FR-010a): todo `/api/v1/*` exceto `/api/v1/public/*` e `/api/v1/health`
   responde `403 forbidden` para origens fora de `access.ipRanges`.
 - **Permissão**: cada rota declara `resource` + `action`; o escopo (`own`/`all`, áreas) é
@@ -126,11 +126,11 @@ Administrador sempre). Retenção: job diário `audit.retention` apaga eventos c
 | GET | `/backups` | lista + `{ schedule, scheduleVersion, lastSuccessAt, alert, running }` (FR-046); linhas `failed` trazem só mensagem amigável com o id (FR-052) |
 | POST | `/backups` | inicia backup manual → `202 { id }`; `409 conflict/busy` se outro em andamento |
 | GET | `/backups/:id` | status |
-| GET | `/backups/:id/download` | stream do arquivo `.mibk` |
+| GET | `/backups/:id/download` | stream do arquivo `.nxbk` |
 | DELETE | `/backups/:id` | |
 | PUT | `/backups/schedule` | `{ enabled, time, retentionDays, version }` → `{ schedule, version }` |
 | PUT | `/backups/password` | `{ currentPassword, newPassword }` — ambos obrigatórios; nova senha com no mínimo 12 caracteres; gera um novo par de chaves e recifra o cofre do keyring (FR-042b, backup-format.md); senha atual errada → `400 validation/bad_backup_password` + auditoria |
-| PUT | `/backups/upload` | Corpo bruto `application/octet-stream` (o arquivo `.mibk`), gravado em stream em `data/tmp/` com contador de bytes (acima de `MI_UPLOAD_MAX_BYTES` → `413`, arquivo parcial removido); valida magic e header e move para `data/backups/` com nome gerado pelo servidor (`kind=uploaded`) → `201 { id, signature }`. Sem multipart. |
+| PUT | `/backups/upload` | Corpo bruto `application/octet-stream` (o arquivo `.nxbk`), gravado em stream em `data/tmp/` com contador de bytes (acima de `NEXHUB_UPLOAD_MAX_BYTES` → `413`, arquivo parcial removido); valida magic e header e move para `data/backups/` com nome gerado pelo servidor (`kind=uploaded`) → `201 { id, signature }`. Sem multipart. |
 | POST | `/backups/:id/restore` | `{ confirm: "RESTAURAR", backupPassword, acceptUnverified? }` (`acceptUnverified` obrigatório quando o backup não é verificado → senão `422 unprocessable/unverified_backup`, backup-format.md); header e senha verificados **antes** de responder, sem manutenção nem backup de segurança → `202`; senha errada → `400 validation/bad_backup_password` (+ auditoria); 5 senhas erradas em 15 min → `429 locked` por 15 min; arquivo inválido → `422 unprocessable/invalid_backup`; versão mais nova → `422 unprocessable/newer_version` |
 
 ## Cabeçalhos de segurança (FR-051) em todas as respostas
@@ -144,6 +144,6 @@ geolocation=()`, `Strict-Transport-Security` (só em HTTPS), `Cache-Control: no-
 
 O nonce de `style-src` é novo a cada resposta e é o único jeito de um `<style>` em linha ser
 aceito (nunca `'unsafe-inline'`). O `index.html` (servido em `/` e `/index.html` com
-`Cache-Control: no-store`) recebe o mesmo nonce no lugar do marcador `__MI_CSP_NONCE__` gravado
+`Cache-Control: no-store`) recebe o mesmo nonce no lugar do marcador `__NEXHUB_CSP_NONCE__` gravado
 pelo build (`html.cspNonce` do Vite); o frontend o entrega à Radix (`get-nonce` e
 `Select.Viewport nonce`), que injeta `<style>` ao abrir diálogos e listas.

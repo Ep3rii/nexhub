@@ -7,7 +7,7 @@ import { pwaPlugin } from "./pwa/plugin.ts";
 export default defineConfig({
   plugins: [react(), tailwindcss(), pwaPlugin({ iconsDir: join(import.meta.dirname, "public", "icons") })],
   // Marcador trocado pelo servidor a cada resposta pelo nonce da CSP (core/http/static.ts).
-  html: { cspNonce: "__MI_CSP_NONCE__" },
+  html: { cspNonce: "__NEXHUB_CSP_NONCE__" },
   server: {
     port: 5173,
     strictPort: true,

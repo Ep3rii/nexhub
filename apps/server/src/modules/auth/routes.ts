@@ -1,4 +1,4 @@
-import { changePasswordRequestSchema, loginRequestSchema } from "@mi/shared";
+import { changePasswordRequestSchema, loginRequestSchema } from "@nexhub/shared";
 import type { Context } from "hono";
 import { passwordProblem } from "../../core/crypto/password-policy.ts";
 import { readJson, requireSession } from "../../core/http/app.ts";

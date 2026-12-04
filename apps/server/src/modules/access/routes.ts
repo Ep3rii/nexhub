@@ -6,7 +6,7 @@ import {
   userCreateSchema,
   userListQuerySchema,
   userPatchSchema,
-} from "@mi/shared";
+} from "@nexhub/shared";
 import type { Context } from "hono";
 import { auditDiff as diff } from "../../core/audit-diff.ts";
 import { idParam, readJson, requireSession } from "../../core/http/app.ts";

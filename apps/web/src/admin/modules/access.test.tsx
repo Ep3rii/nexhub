@@ -1,4 +1,4 @@
-import type { MeResponse, RoleDetail, UserDto } from "@mi/shared";
+import type { MeResponse, RoleDetail, UserDto } from "@nexhub/shared";
 import { act } from "react";
 import { describe, expect, it } from "vitest";
 import { err, fakeFetch, json, me, menuLabels, render, text, type, until } from "../test-utils.tsx";

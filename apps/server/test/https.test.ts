@@ -32,7 +32,7 @@ afterEach(async () => {
 });
 
 function httpsConfig(tls: Config["tls"], extra: Partial<Config> = {}): Config {
-  const dataDir = mkdtempSync(join(tmpdir(), "mi-https-"));
+  const dataDir = mkdtempSync(join(tmpdir(), "nexhub-https-"));
   dirs.push(dataDir);
   return testConfig({ dataDir, transport: "https", tls, publicOrigin: "https://localhost", ...extra });
 }

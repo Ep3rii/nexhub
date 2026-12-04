@@ -7,7 +7,7 @@ Windows e Linux. Saída em pt-BR; código de saída `0` = sucesso, `1` = erro de
 | Comando | Descrição |
 |---|---|
 | `install` | Assistente interativo (padrão quando sem comando). Idempotente (FR-005). |
-| `install --non-interactive --site-name=... --port=... --transport=http\|https\|proxy [--tls-pfx=... \| --tls-cert=... --tls-key=...] [--trusted-proxies=...] --public-origin=... --data-dir=... --admin-user=... --admin-name=...` | Senhas lidas de `MI_SETUP_ADMIN_PASSWORD` e `MI_SETUP_BACKUP_PASSWORD` (nunca por argumento, para não ficar no histórico). |
+| `install --non-interactive --site-name=... --port=... --transport=http\|https\|proxy [--tls-pfx=... \| --tls-cert=... --tls-key=...] [--trusted-proxies=...] --public-origin=... --data-dir=... --admin-user=... --admin-name=...` | Senhas lidas de `NEXHUB_SETUP_ADMIN_PASSWORD` e `NEXHUB_SETUP_BACKUP_PASSWORD` (nunca por argumento, para não ficar no histórico). |
 | `install --update-tls --tls-pfx=... \| --tls-cert=... --tls-key=...` | Copia o novo certificado para `data/tls/`, valida e reinicia o serviço. |
 | `service install` / `service uninstall` | Registra/remove o serviço (WinSW no Windows, unit systemd no Linux). `uninstall` preserva `data/` (FR-008). |
 | `service start\|stop\|status` | Atalhos para o gerenciador do SO. |
@@ -35,7 +35,7 @@ Administradores).
    `nexhub` no Linux (`useradd --system`); `NT AUTHORITY\LocalService` no Windows. A
    conta existe antes de qualquer arquivo ser gravado, para que `chown`/ACL e a troca de usuário
    dos comandos que abrem o banco funcionem já na primeira instalação.
-5. Gera `MI_SESSION_SECRET` e `MI_BACKUP_SIGNING_SEED`, grava `.env` com permissões restritas, cria `data/` (e copia o
+5. Gera `NEXHUB_SESSION_SECRET` e `NEXHUB_BACKUP_SIGNING_SEED`, grava `.env` com permissões restritas, cria `data/` (e copia o
    certificado para `data/tls/`), aplica migrações, cria o administrador e gera o keyring de
    backup (par X25519 com a chave privada cifrada pela senha de backup, ver backup-format.md).
 6. Dá à conta de serviço acesso de escrita só a `data/` (e leitura ao `.env`).

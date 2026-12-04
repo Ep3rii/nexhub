@@ -9,7 +9,7 @@ import { setNonce } from "get-nonce";
 let current: string | undefined;
 
 /** Marcador do build, presente sem troca só no servidor de desenvolvimento do Vite (sem CSP). */
-const PLACEHOLDER = "__MI_CSP_NONCE__";
+const PLACEHOLDER = "__NEXHUB_CSP_NONCE__";
 
 export function initCspNonce(doc: Document = document): string | undefined {
   const meta = doc.querySelector<HTMLMetaElement>('meta[property="csp-nonce"]');

@@ -17,7 +17,7 @@ afterEach(async () => {
 });
 
 function tempData() {
-  const d = mkdtempSync(join(tmpdir(), "mi-main-"));
+  const d = mkdtempSync(join(tmpdir(), "nexhub-main-"));
   dirs.push(d);
   return d;
 }

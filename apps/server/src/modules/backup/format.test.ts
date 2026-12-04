@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
 import type { ReadableStream as WebReadableStream } from "node:stream/web";
-import type { BackupKeyring } from "@mi/shared";
+import type { BackupKeyring } from "@nexhub/shared";
 import { create as tarCreate, WriteEntry } from "tar";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { generateKeyring, rotate, signingKeyFromSeed } from "../../core/crypto/backup-keyring.ts";
@@ -23,7 +23,7 @@ import {
   writeBackup,
 } from "./format.ts";
 
-// T084: formato .mibk (contracts/backup-format.md).
+// T084: formato .nxbk (contracts/backup-format.md).
 
 const PASSWORD = "girassol-do-backup-42";
 const OTHER_PASSWORD = "jabuticaba-da-outra-77";
@@ -73,7 +73,7 @@ async function sampleBackup(
   opts: { keyring?: BackupKeyring; signing?: typeof signing; header?: HeaderInput } = {},
 ) {
   const { root, sources } = sampleSources();
-  const target = `${fresh("bk")}.mibk`;
+  const target = `${fresh("bk")}.nxbk`;
   const result = await writeBackup({
     target,
     header: opts.header ?? header(),
@@ -86,7 +86,7 @@ async function sampleBackup(
 
 /** Backup com um tar arbitrário (para conteúdos hostis), cifrado corretamente. */
 async function hostile(entries: WriteEntry[], over: Partial<HeaderInput> = {}) {
-  const target = `${fresh("hostil")}.mibk`;
+  const target = `${fresh("hostil")}.nxbk`;
   const payload = Readable.fromWeb(
     tarCreate({ portable: true }, entries) as unknown as WebReadableStream<Uint8Array>,
   );
@@ -121,7 +121,7 @@ const reasonOf = async (p: Promise<unknown>) => {
 };
 
 beforeAll(async () => {
-  dir = mkdtempSync(join(tmpdir(), "mi-format-"));
+  dir = mkdtempSync(join(tmpdir(), "nexhub-format-"));
   [keyring, otherKeyring] = await Promise.all([generateKeyring(PASSWORD), generateKeyring(OTHER_PASSWORD)]);
 });
 afterAll(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
@@ -129,15 +129,15 @@ afterAll(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retry
 describe("nome do arquivo", () => {
   it("gera o padrão e deriva o kind do nome, não do header", () => {
     const name = newFileName("scheduled", new Date("2026-12-02T05:06:07Z"));
-    expect(name).toMatch(/^mi-backup-20261202-050607-scheduled-[a-z2-7]{6}\.mibk$/);
+    expect(name).toMatch(/^nexhub-backup-20261202-050607-scheduled-[a-z2-7]{6}\.nxbk$/);
     expect(kindFromFileName(name)).toBe("scheduled");
-    expect(kindFromFileName("mi-backup-20261202-050607-uploaded-abcdef.mibk")).toBe("uploaded");
-    expect(kindFromFileName("../mi-backup-20261202-050607-manual-abcdef.mibk")).toBeNull();
-    expect(isBackupFileName("qualquer.mibk")).toBe(false);
+    expect(kindFromFileName("nexhub-backup-20261202-050607-uploaded-abcdef.nxbk")).toBe("uploaded");
+    expect(kindFromFileName("../nexhub-backup-20261202-050607-manual-abcdef.nxbk")).toBeNull();
+    expect(isBackupFileName("qualquer.nxbk")).toBe(false);
   });
 });
 
-describe(".mibk", () => {
+describe(".nxbk", () => {
   it("ida e volta: arquivos, pastas vazias e assinatura válida desta instalação", async () => {
     const { root, target, result } = await sampleBackup();
     expect(result.size).toBeGreaterThan(2_500_000);
@@ -165,7 +165,7 @@ describe(".mibk", () => {
     const bytes = readFileSync(target);
     const at = bytes.indexOf("2026-12-02T05:00:00.000Z");
     bytes.write("2026-12-02T05:00:09.000Z", at, "utf8"); // JSON continua válido, mesmo tamanho
-    const tampered = `${fresh("adulterado")}.mibk`;
+    const tampered = `${fresh("adulterado")}.nxbk`;
     writeFileSync(tampered, bytes);
     expect(await reasonOf(restoreTo(tampered))).toBe("invalid_backup");
   });
@@ -176,11 +176,11 @@ describe(".mibk", () => {
     const flipped = Buffer.from(bytes);
     const i = Math.floor(bytes.length / 2);
     flipped[i] = (flipped[i] ?? 0) ^ 0xff;
-    const a = `${fresh("bit")}.mibk`;
+    const a = `${fresh("bit")}.nxbk`;
     writeFileSync(a, flipped);
     expect(await reasonOf(restoreTo(a))).toBe("invalid_backup");
 
-    const b = `${fresh("curto")}.mibk`;
+    const b = `${fresh("curto")}.nxbk`;
     writeFileSync(b, bytes.subarray(0, bytes.length - 2_000_000)); // sem os últimos blocos nem a assinatura
     expect(await reasonOf(restoreTo(b))).toBe("invalid_backup");
   });
@@ -199,7 +199,7 @@ describe(".mibk", () => {
     const at = bytes.indexOf('"N":131072');
     expect(at).toBeGreaterThan(0);
     bytes.write('"N":262144', at, "utf8");
-    const t = `${fresh("scrypt")}.mibk`;
+    const t = `${fresh("scrypt")}.nxbk`;
     writeFileSync(t, bytes);
     expect(await reasonOf(restoreTo(t, OTHER_PASSWORD))).toBe("invalid_backup");
   });
@@ -224,7 +224,7 @@ describe(".mibk", () => {
     for (const [label, mutate] of cases) {
       const b = Buffer.from(bytes);
       mutate(b);
-      const t = `${fresh("pre")}.mibk`;
+      const t = `${fresh("pre")}.nxbk`;
       writeFileSync(t, b);
       expect(await reasonOf(Promise.resolve().then(() => readBackupHeader(t))), label).toBe("invalid_backup");
     }
@@ -252,7 +252,7 @@ describe(".mibk", () => {
     for (const [label, mutate] of variants) {
       const b = Buffer.from(bytes);
       mutate(b);
-      const t = `${fresh("sig")}.mibk`;
+      const t = `${fresh("sig")}.nxbk`;
       writeFileSync(t, b);
       expect(await signatureStatus(readBackupHeader(t), signing.publicRaw), label).toBe("unverified");
     }

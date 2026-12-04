@@ -102,7 +102,7 @@ export function useLoad<T>(load: () => Promise<T>) {
 }
 
 /** Datas no formato brasileiro, compartilhado com o servidor (T111). */
-export { formatDateTime } from "@mi/shared";
+export { formatDateTime } from "@nexhub/shared";
 
 /** Botão com aparência de link para navegar pelo hash sem recarregar. */
 export function linkClass(): string {

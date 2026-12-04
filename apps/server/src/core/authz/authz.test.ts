@@ -1,4 +1,4 @@
-import type { Action, Grant, ResourceDefinition, Scope } from "@mi/shared";
+import type { Action, Grant, ResourceDefinition, Scope } from "@nexhub/shared";
 import { describe, expect, it } from "vitest";
 import type { AppError } from "../http/errors.ts";
 import type { AuditEvent, AuthUser, CoreContext, SessionInfo } from "../modules/types.ts";

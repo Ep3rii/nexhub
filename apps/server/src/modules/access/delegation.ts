@@ -1,4 +1,4 @@
-import type { Action, Scope } from "@mi/shared";
+import type { Action, Scope } from "@nexhub/shared";
 import { AppError } from "../../core/http/errors.ts";
 
 /**

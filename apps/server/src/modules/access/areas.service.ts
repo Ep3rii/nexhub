@@ -1,4 +1,4 @@
-import type { AreaDto, AreaPatch } from "@mi/shared";
+import type { AreaDto, AreaPatch } from "@nexhub/shared";
 import { AppError } from "../../core/http/errors.ts";
 import type { CoreContext } from "../../core/modules/types.ts";
 import { foldName } from "./names.ts";

@@ -31,6 +31,6 @@ O bootstrap é idempotente: rodar de novo só aplica migrações (o JSON pode se
 
 ## HTTPS
 
-O padrão do exemplo é `MI_TRANSPORT=proxy` atrás de um proxy reverso com TLS. Para TLS no próprio
+O padrão do exemplo é `NEXHUB_TRANSPORT=proxy` atrás de um proxy reverso com TLS. Para TLS no próprio
 contêiner, monte o certificado como somente leitura (ex.: `./tls:/tls:ro`) e use
-`MI_TRANSPORT=https` com `MI_TLS_PFX=/tls/server.pfx` (ou `MI_TLS_CERT`/`MI_TLS_KEY`).
+`NEXHUB_TRANSPORT=https` com `NEXHUB_TLS_PFX=/tls/server.pfx` (ou `NEXHUB_TLS_CERT`/`NEXHUB_TLS_KEY`).

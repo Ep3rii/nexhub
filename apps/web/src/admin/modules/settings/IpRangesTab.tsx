@@ -1,4 +1,4 @@
-import { type IpRange, ipRangesPutResponseSchema, isCidr } from "@mi/shared";
+import { type IpRange, ipRangesPutResponseSchema, isCidr } from "@nexhub/shared";
 import { Plus, Trash2 } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { Alert, Button, FormErrors, TextField, useToast } from "../../../ui/index.ts";

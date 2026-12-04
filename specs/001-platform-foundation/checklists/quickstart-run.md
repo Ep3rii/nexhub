@@ -43,7 +43,7 @@ Senhas sugeridas para o teste (anote as que usar):
 
 | # | Passos | Esperado | OK? | Anotações |
 |---|---|---|---|---|
-| 5 | **HTTPS (Windows):** volte a VM ao snapshot limpo, ou rode `node setup.mjs service uninstall` e use outra pasta. Rode `node setup.mjs` e escolha: transporte **https**, certificado **pfx** (informe o arquivo e a senha), "Redirecionar a porta 80" = **sim**, endereço `https://<nome-da-vm>:8020`. Para trocar o certificado depois: `node setup.mjs install --update-tls --tls-pfx=...`. Abra `http://<vm>/` e depois `https://<vm>:8020/#/admin`. Entre e veja o cookie no navegador (F12 → Aplicativo → Cookies). | O HTTP redireciona para o HTTPS; o cookie se chama `__Host-mi_session`, com `Secure`; o aviso de "conexão sem criptografia" some | [ ] | |
+| 5 | **HTTPS (Windows):** volte a VM ao snapshot limpo, ou rode `node setup.mjs service uninstall` e use outra pasta. Rode `node setup.mjs` e escolha: transporte **https**, certificado **pfx** (informe o arquivo e a senha), "Redirecionar a porta 80" = **sim**, endereço `https://<nome-da-vm>:8020`. Para trocar o certificado depois: `node setup.mjs install --update-tls --tls-pfx=...`. Abra `http://<vm>/` e depois `https://<vm>:8020/#/admin`. Entre e veja o cookie no navegador (F12 → Aplicativo → Cookies). | O HTTP redireciona para o HTTPS; o cookie se chama `__Host-nexhub_session`, com `Secure`; o aviso de "conexão sem criptografia" some | [ ] | |
 | 6 | No login do painel, erre a senha 6 vezes seguidas. | A 6ª tentativa diz que o acesso está bloqueado (sem dizer se o usuário existe); o evento aparece em **Auditoria** | [ ] | |
 | 7 | Espere o bloqueio passar (15 min), ou teste com outra conta. Entre em dois navegadores e troque a senha em um deles (**Trocar senha**). | O outro navegador volta para o login na próxima ação | [ ] | |
 | 8 | Em **Configurações → Acesso ao painel**, deixe só `127.0.0.1/32`; o painel avisa se isso bloquearia você. Pela terceira máquina, abra `/#/admin` e depois `/#/`. No servidor, rode `node setup.mjs reset-ip-ranges`. | O painel é recusado pela outra máquina, mas o site (`#/`) abre; depois do reset, o painel volta a abrir | [ ] | |
@@ -60,7 +60,7 @@ Senhas sugeridas para o teste (anote as que usar):
 | # | Passos | Esperado | OK? | Anotações |
 |---|---|---|---|---|
 | 11 | Crie o usuário "x.teste". Em **Backups**, clique em **Gerar backup agora**. Exclua x.teste. **Troque a senha de backup**. Restaure o backup com a senha **nova**. | x.teste volta; todos precisam entrar de novo; aparece um backup "Segurança"; em **Auditoria**, a exclusão de x.teste continua registrada | [ ] | |
-| 12 | Tente restaurar com a senha errada. Depois baixe um backup, troque alguns bytes no meio do arquivo (ou use um arquivo qualquer renomeado para `.mibk`) e envie-o em **Enviar arquivo**. | Senha errada: "Senha de backup incorreta", sem manutenção. Arquivo adulterado: recusado como inválido. Nada muda | [ ] | |
+| 12 | Tente restaurar com a senha errada. Depois baixe um backup, troque alguns bytes no meio do arquivo (ou use um arquivo qualquer renomeado para `.nxbk`) e envie-o em **Enviar arquivo**. | Senha errada: "Senha de backup incorreta", sem manutenção. Arquivo adulterado: recusado como inválido. Nada muda | [ ] | |
 | 13 | Na máquina de desenvolvimento: `npm run bench:backup`. | Backup e restauração de 1 GB, cada um com menos de 5 min | [ ] | Backup: · Restauração: |
 | 20 | **Queda (Linux):** comece uma restauração e, assim que o site entrar em manutenção, rode `sudo systemctl kill -s KILL nexhub`. Suba o serviço de novo. Repita no Windows com `taskkill /F /IM node.exe`. | O serviço volta sozinho; site e painel funcionam; usuários e arquivos são todos do mesmo momento (o de antes ou o do backup, nunca uma mistura); a auditoria registra a restauração | [ ] | |
 
@@ -77,7 +77,7 @@ Senhas sugeridas para o teste (anote as que usar):
 | # | Passos | Esperado | OK? | Anotações |
 |---|---|---|---|---|
 | 17 | **Docker:** siga `deploy/docker/README.md` (`compose.env`, bootstrap, `up -d`). | Mesmo comportamento do cenário 1; `docker ps` mostra `healthy` | [ ] | |
-| 19 | **Atrás de proxy:** reinstale com `--transport=proxy --public-origin=https://intranet.local --trusted-proxies=<IP do proxy>`. Coloque um nginx ou IIS com TLS na frente. Entre pelo proxy. Depois envie direto ao servidor uma requisição com `X-Forwarded-For: 10.9.9.9`. | O login funciona; o cookie é `__Host-mi_session`, com `Secure`; o HSTS está presente; o `X-Forwarded-For` enviado direto é ignorado (a auditoria mostra o IP real) | [ ] | |
+| 19 | **Atrás de proxy:** reinstale com `--transport=proxy --public-origin=https://intranet.local --trusted-proxies=<IP do proxy>`. Coloque um nginx ou IIS com TLS na frente. Entre pelo proxy. Depois envie direto ao servidor uma requisição com `X-Forwarded-For: 10.9.9.9`. | O login funciona; o cookie é `__Host-nexhub_session`, com `Secure`; o HSTS está presente; o `X-Forwarded-For` enviado direto é ignorado (a auditoria mostra o IP real) | [ ] | |
 
 ## Resultado
 

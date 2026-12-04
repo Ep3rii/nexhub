@@ -6,9 +6,9 @@
 // - A API (/api/*) nunca passa pelo cache.
 // - Navegação: rede primeiro; sem rede, a página inicial guardada na instalação.
 
-const VERSION = "__MI_SW_VERSION__";
-const PRECACHE = /* __MI_PRECACHE__ */ [];
-const CACHE = `mi-shell-${VERSION}`;
+const VERSION = "__NEXHUB_SW_VERSION__";
+const PRECACHE = /* __NEXHUB_PRECACHE__ */ [];
+const CACHE = `nexhub-shell-${VERSION}`;
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -24,7 +24,9 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
       for (const key of await caches.keys()) {
-        if (key.startsWith("mi-shell-") && key !== CACHE) await caches.delete(key);
+        // "mi-shell-": prefixo das versões anteriores à troca de nome; apaga o cache órfão.
+        if ((key.startsWith("nexhub-shell-") || key.startsWith("mi-shell-")) && key !== CACHE)
+          await caches.delete(key);
       }
       await self.clients.claim();
     })(),

@@ -1,4 +1,4 @@
-import type { Action } from "@mi/shared";
+import type { Action } from "@nexhub/shared";
 import { AppError } from "../http/errors.ts";
 import type { AuthUser, Authz, CoreContext, Principal, SessionInfo } from "../modules/types.ts";
 

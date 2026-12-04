@@ -1,4 +1,4 @@
-import { type AuditEventDto, type AuditOutcome, auditFacetsSchema, auditPageSchema } from "@mi/shared";
+import { type AuditEventDto, type AuditOutcome, auditFacetsSchema, auditPageSchema } from "@nexhub/shared";
 import { Download, Search } from "lucide-react";
 import { type FormEvent, useCallback, useMemo, useState } from "react";
 import { Button, type Column, Dialog, Select, Table, TextField } from "../../../ui/index.ts";

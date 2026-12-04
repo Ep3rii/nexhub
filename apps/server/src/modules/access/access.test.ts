@@ -1,4 +1,4 @@
-import { DEFAULT_SECURITY_PARAMS, type ResourceDefinition } from "@mi/shared";
+import { DEFAULT_SECURITY_PARAMS, type ResourceDefinition } from "@nexhub/shared";
 import { describe, expect, it } from "vitest";
 import { DbHandle } from "../../core/db/connection.ts";
 import { migrate } from "../../core/db/migrator.ts";

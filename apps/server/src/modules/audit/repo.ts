@@ -1,4 +1,4 @@
-import type { AuditEventDto, AuditFacets, AuditFilter, AuditOutcome, AuditPage } from "@mi/shared";
+import type { AuditEventDto, AuditFacets, AuditFilter, AuditOutcome, AuditPage } from "@nexhub/shared";
 import type { DbHandle } from "../../core/db/connection.ts";
 
 /** Consultas da auditoria (T100): filtros por período, usuário, ação, recurso e resultado. */

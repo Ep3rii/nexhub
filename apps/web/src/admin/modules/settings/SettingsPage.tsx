@@ -1,4 +1,4 @@
-import { type SettingsResponse, settingsResponseSchema } from "@mi/shared";
+import { type SettingsResponse, settingsResponseSchema } from "@nexhub/shared";
 import { Tabs } from "radix-ui";
 import { useCallback } from "react";
 import { useSession } from "../../session.tsx";

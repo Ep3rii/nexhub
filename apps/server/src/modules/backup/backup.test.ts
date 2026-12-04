@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { BackupKeyring } from "@mi/shared";
+import type { BackupKeyring } from "@nexhub/shared";
 import { beforeAll, describe, expect, it } from "vitest";
 import { createTestApp, type TestApp, type TestSession } from "../../../test/helpers/app.ts";
 import { testDocumentsModule } from "../../../test/helpers/test-documents.ts";
@@ -349,7 +349,7 @@ describe("backup e restauração", () => {
       createdBy: null,
     });
     mkdirSync(svc.runner.dirs.tmp, { recursive: true });
-    writeFileSync(join(svc.runner.dirs.tmp, "mi-backup-x.mibk.partial"), "meio arquivo");
+    writeFileSync(join(svc.runner.dirs.tmp, "nexhub-backup-x.nxbk.partial"), "meio arquivo");
     await svc.runner.reconcile();
     expect(rows(t)).toMatchObject([{ status: "failed", error: "interrompido" }]);
     expect(readdirSync(svc.runner.dirs.tmp)).toEqual([]);
@@ -365,7 +365,7 @@ describe("backup e restauração", () => {
     const dl = await t.request("GET", `/backups/${id}/download`, { session: admin });
     expect(dl.status).toBe(200);
     expect(dl.headers.get("content-disposition")).toMatch(
-      /attachment; filename="mi-backup-.*-manual-.*\.mibk"/,
+      /attachment; filename="nexhub-backup-.*-manual-.*\.nxbk"/,
     );
     const bytes = new Uint8Array(await dl.arrayBuffer());
     expect(Buffer.from(bytes)).toEqual(

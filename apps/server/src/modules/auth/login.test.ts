@@ -39,14 +39,14 @@ describe("POST /auth/login", () => {
     expect(body.mustChangePassword).toBe(false);
 
     const cookie = res.headers.get("set-cookie") ?? "";
-    expect(cookie).toMatch(/^mi_session=/);
+    expect(cookie).toMatch(/^nexhub_session=/);
     expect(cookie).toMatch(/HttpOnly/i);
     expect(cookie).toMatch(/SameSite=Strict/i);
     expect(cookie).not.toMatch(/Secure/i);
 
     // a sessão funciona em /auth/me
-    const token = /mi_session=([^;]+)/.exec(cookie)?.[1] ?? "";
-    const me = await t.request("GET", "/auth/me", { headers: { cookie: `mi_session=${token}` } });
+    const token = /nexhub_session=([^;]+)/.exec(cookie)?.[1] ?? "";
+    const me = await t.request("GET", "/auth/me", { headers: { cookie: `nexhub_session=${token}` } });
     expect(me.status).toBe(200);
     expect(auditRows(t, "auth.login").at(-1)).toMatchObject({ username: "maria", outcome: "success" });
   });
@@ -171,13 +171,13 @@ describe("POST /auth/login", () => {
         trustedProxies: ["127.0.0.1/32"],
       },
     ],
-  ])("em %s emite __Host-mi_session com Secure", async (_n, config) => {
+  ])("em %s emite __Host-nexhub_session com Secure", async (_n, config) => {
     const t = await createTestApp({ config });
     await t.createUser({ username: "fabi" });
     const res = await login(t, "fabi", TEST_PASSWORD);
     expect(res.status).toBe(200);
     const cookie = res.headers.get("set-cookie") ?? "";
-    expect(cookie).toMatch(/^__Host-mi_session=/);
+    expect(cookie).toMatch(/^__Host-nexhub_session=/);
     expect(cookie).toMatch(/Secure/);
     expect(cookie).toMatch(/Path=\//);
   });

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Medição do SC-006 (T096): backup e restauração de uma base com N MB de uploads fictícios devem
-// terminar em menos de 5 minutos cada. Usa o mesmo formato .mibk do servidor (cifra, assina,
+// terminar em menos de 5 minutos cada. Usa o mesmo formato .nxbk do servidor (cifra, assina,
 // extrai e confere o manifesto), sobre uma pasta temporária.
 //
 //   node scripts/bench-backup.mjs [--mb=1024] [--keep]
@@ -24,7 +24,7 @@ const { writeBackup, readBackupHeader, unlockBackup, extractBackup, signatureSta
   "../apps/server/src/modules/backup/format.ts"
 );
 
-const root = mkdtempSync(join(tmpdir(), "mi-bench-"));
+const root = mkdtempSync(join(tmpdir(), "nexhub-bench-"));
 const password = "senha-do-benchmark-longa-1";
 const seconds = (t) => ((performance.now() - t) / 1000).toFixed(1);
 
@@ -55,7 +55,7 @@ try {
 
   const keyring = await generateKeyring(password);
   const signingKey = signingKeyFromSeed(randomBytes(32).toString("base64url"));
-  const file = join(root, "bench.mibk");
+  const file = join(root, "bench.nxbk");
 
   let t = performance.now();
   await writeBackup({

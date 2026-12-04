@@ -55,7 +55,7 @@ describe("faixas de IP", () => {
     expect(inside.status).toBe(200);
   });
 
-  it("ignora X-Forwarded-For vindo de fora de MI_TRUSTED_PROXIES", async () => {
+  it("ignora X-Forwarded-For vindo de fora de NEXHUB_TRUSTED_PROXIES", async () => {
     const t = await createTestApp({
       remoteAddress: "203.0.113.50",
       config: { transport: "proxy", trustedProxies: ["10.9.9.9/32"], publicOrigin: "https://intranet.test" },

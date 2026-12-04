@@ -8,7 +8,7 @@ import { permsFor, readEnvFile, writeEnvFile } from "../../../scripts/setup/env-
 // Revisão T114: o .env grava e lê de volta exatamente o mesmo valor, inclusive caminhos do
 // Windows com apóstrofo e barras invertidas (entre aspas duplas, "\n" viraria quebra de linha).
 
-const dir = mkdtempSync(join(tmpdir(), "mi-env-"));
+const dir = mkdtempSync(join(tmpdir(), "nexhub-env-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 describe(".env: ida e volta", () => {
@@ -21,12 +21,12 @@ describe(".env: ida e volta", () => {
     ["cifrão", "a$b"],
   ])("%s", (_label, value) => {
     const path = join(dir, `${Math.random().toString(36).slice(2)}.env`);
-    writeEnvFile(path, { MI_VALOR: value }, permsFor(true));
-    expect((readEnvFile(path) as Record<string, string>).MI_VALOR).toBe(value);
+    writeEnvFile(path, { NEXHUB_VALOR: value }, permsFor(true));
+    expect((readEnvFile(path) as Record<string, string>).NEXHUB_VALOR).toBe(value);
   });
 
   it("recusa quebra de linha", () => {
-    expect(() => writeEnvFile(join(dir, "x.env"), { MI_VALOR: "a\nb" }, permsFor(true))).toThrow(
+    expect(() => writeEnvFile(join(dir, "x.env"), { NEXHUB_VALOR: "a\nb" }, permsFor(true))).toThrow(
       "quebra de linha",
     );
   });

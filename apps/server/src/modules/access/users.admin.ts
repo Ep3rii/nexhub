@@ -1,4 +1,4 @@
-import type { UserCreate, UserDto, UserListQuery, UserPage, UserPatch } from "@mi/shared";
+import type { UserCreate, UserDto, UserListQuery, UserPage, UserPatch } from "@nexhub/shared";
 import { transaction } from "../../core/db/connection.ts";
 import { AppError } from "../../core/http/errors.ts";
 import type { CoreContext } from "../../core/modules/types.ts";

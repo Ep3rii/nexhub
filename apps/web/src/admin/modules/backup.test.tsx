@@ -1,4 +1,4 @@
-import type { BackupListResponse, BackupRun } from "@mi/shared";
+import type { BackupListResponse, BackupRun } from "@nexhub/shared";
 import { act } from "react";
 import { describe, expect, it } from "vitest";
 import { err, fakeFetch, json, me, menuLabels, render, text, type, until } from "../test-utils.tsx";
@@ -10,7 +10,7 @@ function run(over: Partial<BackupRun> = {}): BackupRun {
     id: 1,
     kind: "manual",
     status: "completed",
-    fileName: "mi-backup-20261202-050000-manual-abcdef.mibk",
+    fileName: "nexhub-backup-20261202-050000-manual-abcdef.nxbk",
     sizeBytes: 3 * 1024 * 1024,
     appVersion: "0.1.0",
     signature: "valid",
@@ -29,7 +29,7 @@ function list(over: Partial<BackupListResponse> = {}): BackupListResponse {
         id: 2,
         kind: "uploaded",
         signature: "unverified",
-        fileName: "mi-backup-20261201-050000-uploaded-zzzzzz.mibk",
+        fileName: "nexhub-backup-20261201-050000-uploaded-zzzzzz.nxbk",
       }),
     ],
     schedule: { enabled: true, time: "02:00", retentionDays: 14 },

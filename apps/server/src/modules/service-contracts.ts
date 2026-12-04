@@ -1,7 +1,7 @@
 // Interfaces dos serviços que um módulo expõe aos outros via `ctx.service(nome)`.
 // Módulos importam daqui apenas tipos; nunca o código de outro módulo (Constituição III).
 
-import type { SettingKey, SettingValue } from "@mi/shared";
+import type { SettingKey, SettingValue } from "@nexhub/shared";
 import type { AuthUser } from "../core/modules/types.ts";
 
 export interface SettingsService {

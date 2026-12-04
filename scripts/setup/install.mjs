@@ -77,10 +77,10 @@ function answersFromFlags(flags) {
   const dataDir = str(flags["data-dir"]) ?? "./data";
   const adminUser = need("admin-user", "usuário do administrador");
   const adminName = need("admin-name", "nome do administrador");
-  const adminPassword = process.env.MI_SETUP_ADMIN_PASSWORD;
-  const backupPassword = process.env.MI_SETUP_BACKUP_PASSWORD;
-  if (!adminPassword) missing.MI_SETUP_ADMIN_PASSWORD = "senha do administrador (variável de ambiente)";
-  if (!backupPassword) missing.MI_SETUP_BACKUP_PASSWORD = "senha de backup (variável de ambiente)";
+  const adminPassword = process.env.NEXHUB_SETUP_ADMIN_PASSWORD;
+  const backupPassword = process.env.NEXHUB_SETUP_BACKUP_PASSWORD;
+  if (!adminPassword) missing.NEXHUB_SETUP_ADMIN_PASSWORD = "senha do administrador (variável de ambiente)";
+  if (!backupPassword) missing.NEXHUB_SETUP_BACKUP_PASSWORD = "senha de backup (variável de ambiente)";
   if (Object.keys(missing).length > 0)
     throw new SetupError("Faltam opções para o modo não interativo.", missing);
 
@@ -97,14 +97,14 @@ function answersFromFlags(flags) {
   const originErr = originProblem(publicOrigin);
   if (originErr) throw new SetupError(originErr, { "--public-origin": originErr });
   const backupErr = backupProblem(backupPassword);
-  if (backupErr) throw new SetupError(backupErr, { MI_SETUP_BACKUP_PASSWORD: backupErr });
+  if (backupErr) throw new SetupError(backupErr, { NEXHUB_SETUP_BACKUP_PASSWORD: backupErr });
   const redirect = str(flags["http-redirect-port"]);
   return {
     siteName,
     transport,
     port,
     tls,
-    tlsPassphrase: process.env.MI_SETUP_TLS_PASSPHRASE ?? "",
+    tlsPassphrase: process.env.NEXHUB_SETUP_TLS_PASSPHRASE ?? "",
     trustedProxies,
     publicOrigin: new URL(publicOrigin).origin,
     dataDir,
@@ -197,25 +197,25 @@ async function askBackupPassword(ask) {
 
 function envValues(a, tlsEnv) {
   return {
-    MI_DATA_DIR: a.dataDir,
-    MI_PORT: String(a.port),
-    MI_TRANSPORT: a.transport,
+    NEXHUB_DATA_DIR: a.dataDir,
+    NEXHUB_PORT: String(a.port),
+    NEXHUB_TRANSPORT: a.transport,
     ...tlsEnv,
-    MI_HTTP_REDIRECT_PORT: a.httpRedirectPort === undefined ? undefined : String(a.httpRedirectPort),
-    MI_TRUSTED_PROXIES: a.trustedProxies || undefined,
-    MI_PUBLIC_ORIGIN: a.publicOrigin,
-    MI_SESSION_SECRET: newSecret(),
-    MI_BACKUP_SIGNING_SEED: newSecret(),
-    MI_LOG_LEVEL: "info",
+    NEXHUB_HTTP_REDIRECT_PORT: a.httpRedirectPort === undefined ? undefined : String(a.httpRedirectPort),
+    NEXHUB_TRUSTED_PROXIES: a.trustedProxies || undefined,
+    NEXHUB_PUBLIC_ORIGIN: a.publicOrigin,
+    NEXHUB_SESSION_SECRET: newSecret(),
+    NEXHUB_BACKUP_SIGNING_SEED: newSecret(),
+    NEXHUB_LOG_LEVEL: "info",
   };
 }
 
 function printAccess(env) {
-  const origin = env.MI_PUBLIC_ORIGIN;
+  const origin = env.NEXHUB_PUBLIC_ORIGIN;
   out.title("Pronto");
   out.info(`Site:   ${origin}/`);
   out.info(`Painel: ${origin}/#/admin`);
-  if (env.MI_TRANSPORT === "http") {
+  if (env.NEXHUB_TRANSPORT === "http") {
     out.warn(
       "ATENÇÃO: o site está em HTTP sem criptografia. Senhas e sessões trafegam em texto puro na rede. " +
         'Use só para testes; em produção rode "node setup.mjs install --update-tls" com um certificado ou use um proxy HTTPS.',
@@ -241,9 +241,10 @@ function inputFromFlags(flags) {
   if (siteName) input.siteName = siteName;
   const username = str(flags["admin-user"]);
   const displayName = str(flags["admin-name"]);
-  const password = process.env.MI_SETUP_ADMIN_PASSWORD;
+  const password = process.env.NEXHUB_SETUP_ADMIN_PASSWORD;
   if (username && displayName && password) input.admin = { username, displayName, password };
-  if (process.env.MI_SETUP_BACKUP_PASSWORD) input.backupPassword = process.env.MI_SETUP_BACKUP_PASSWORD;
+  if (process.env.NEXHUB_SETUP_BACKUP_PASSWORD)
+    input.backupPassword = process.env.NEXHUB_SETUP_BACKUP_PASSWORD;
   return input;
 }
 
@@ -253,7 +254,7 @@ async function rerun({ root, envFile, flags, interactive, ask, skipService }) {
   out.info(
     `Instalação existente encontrada (${envFile}). Segredos, dados e administrador não serão alterados.`,
   );
-  const dataDir = resolve(root, env.MI_DATA_DIR || "./data");
+  const dataDir = resolve(root, env.NEXHUB_DATA_DIR || "./data");
   const perms = permsFor(skipService);
   if (existsSync(dataDir)) restrictDataDir(dataDir, perms);
   // só usados se uma instalação anterior parou antes de criar o admin ou o keyring
@@ -299,7 +300,7 @@ async function freshInstall({ root, envFile, flags, interactive, ask, skipServic
 
   // valida a configuração inteira (e o certificado) no próprio servidor, sem gravar nada
   const planned = envValues(a, a.tls ? tlsEnvForSource(a.tls, a.tlsPassphrase) : {});
-  checkTls({ envFile, overrides: { ...planned, MI_DATA_DIR: resolve(root, a.dataDir) }, root });
+  checkTls({ envFile, overrides: { ...planned, NEXHUB_DATA_DIR: resolve(root, a.dataDir) }, root });
   out.ok("Configuração válida.");
 
   // passo 4: a conta do serviço existe antes de qualquer arquivo
@@ -361,11 +362,11 @@ async function updateTls({ root, envFile, flags, interactive, ask, skipService }
   const env = readEnvFile(envFile);
   if (!env)
     throw new SetupError(`Arquivo ${envFile} não encontrado. Rode "node setup.mjs install" primeiro.`);
-  if (env.MI_TRANSPORT !== "https") {
-    throw new SetupError(`O transporte atual é "${env.MI_TRANSPORT}"; --update-tls só vale em https.`);
+  if (env.NEXHUB_TRANSPORT !== "https") {
+    throw new SetupError(`O transporte atual é "${env.NEXHUB_TRANSPORT}"; --update-tls só vale em https.`);
   }
   let source = tlsSourceFromFlags(flags);
-  let passphrase = process.env.MI_SETUP_TLS_PASSPHRASE ?? "";
+  let passphrase = process.env.NEXHUB_SETUP_TLS_PASSPHRASE ?? "";
   if (!source && interactive) {
     const p = await ask.text("Caminho do novo .pfx (ou do certificado .crt/.pem)", undefined, (v) =>
       v && existsSync(v) ? null : "Arquivo não encontrado.",
@@ -380,20 +381,20 @@ async function updateTls({ root, envFile, flags, interactive, ask, skipService }
   if (!source) throw new SetupError("Informe --tls-pfx ou --tls-cert/--tls-key.");
   assertTlsSourceReadable(source);
   const clear = {
-    MI_TLS_PFX: undefined,
-    MI_TLS_PFX_PASSPHRASE: undefined,
-    MI_TLS_CERT: undefined,
-    MI_TLS_KEY: undefined,
+    NEXHUB_TLS_PFX: undefined,
+    NEXHUB_TLS_PFX_PASSPHRASE: undefined,
+    NEXHUB_TLS_CERT: undefined,
+    NEXHUB_TLS_KEY: undefined,
   };
   // valida o novo certificado com o resto do .env atual
-  // `.env` inexistente: só as variáveis passadas valem (as MI_TLS_* antigas não interferem)
+  // `.env` inexistente: só as variáveis passadas valem (as NEXHUB_TLS_* antigas não interferem)
   const info = checkTls({
     envFile: join(root, ".env.validacao-inexistente"),
     overrides: { ...env, ...clear, ...tlsEnvForSource(source, passphrase) },
     root,
   });
   const perms = permsFor(skipService);
-  const dataDir = resolve(root, env.MI_DATA_DIR || "./data");
+  const dataDir = resolve(root, env.NEXHUB_DATA_DIR || "./data");
   const tlsEnv = installTls({ source, passphrase, dataDir, root, perms });
   updateEnvFile(envFile, { ...clear, ...tlsEnv }, perms);
   out.ok(`Certificado atualizado (válido até ${info.validTo?.slice(0, 10) ?? "?"}).`);

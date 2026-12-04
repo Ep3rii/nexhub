@@ -1,4 +1,4 @@
-import { type AreaDto, areaDtoSchema, areaListSchema } from "@mi/shared";
+import { type AreaDto, areaDtoSchema, areaListSchema } from "@nexhub/shared";
 import { Plus } from "lucide-react";
 import { type FormEvent, useCallback, useState } from "react";
 import {

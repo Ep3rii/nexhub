@@ -1,7 +1,7 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { DEFAULT_IP_RANGES } from "@mi/shared";
+import { DEFAULT_IP_RANGES } from "@nexhub/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { verifyPassword } from "../src/core/crypto/password.ts";
 import { freePort, nonInteractiveArgs, openDb, PASSWORD_ENV, runSetup, tempRoot } from "./helpers/setup.ts";

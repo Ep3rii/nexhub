@@ -20,13 +20,14 @@ export interface SetupRun {
   output: string;
 }
 
-/** Roda `node setup.mjs ...` com `MI_SETUP_ROOT` apontando para um diretório temporário. */
+/** Roda `node setup.mjs ...` com `NEXHUB_SETUP_ROOT` apontando para um diretório temporário. */
 export function runSetup(root: string, args: string[], env: Record<string, string> = {}): SetupRun {
   const base: Record<string, string> = {};
-  for (const [k, v] of Object.entries(process.env)) if (v !== undefined && !k.startsWith("MI_")) base[k] = v;
+  for (const [k, v] of Object.entries(process.env))
+    if (v !== undefined && !k.startsWith("NEXHUB_")) base[k] = v;
   const r = spawnSync(process.execPath, [SETUP, ...args], {
     cwd: root,
-    env: { ...base, NO_COLOR: "1", MI_SETUP_ROOT: root, ...env },
+    env: { ...base, NO_COLOR: "1", NEXHUB_SETUP_ROOT: root, ...env },
     encoding: "utf8",
     timeout: 120_000,
   });
@@ -36,7 +37,7 @@ export function runSetup(root: string, args: string[], env: Record<string, strin
 }
 
 export function tempRoot(): { root: string; cleanup(): void } {
-  const root = mkdtempSync(join(tmpdir(), "mi-setup-"));
+  const root = mkdtempSync(join(tmpdir(), "nexhub-setup-"));
   return { root, cleanup: () => rmSync(root, { recursive: true, force: true }) };
 }
 
@@ -70,8 +71,8 @@ export function nonInteractiveArgs(port: number, extra: string[] = []): string[]
 }
 
 export const PASSWORD_ENV = {
-  MI_SETUP_ADMIN_PASSWORD: ADMIN_PASSWORD,
-  MI_SETUP_BACKUP_PASSWORD: BACKUP_PASSWORD,
+  NEXHUB_SETUP_ADMIN_PASSWORD: ADMIN_PASSWORD,
+  NEXHUB_SETUP_BACKUP_PASSWORD: BACKUP_PASSWORD,
 };
 
 export function openDb(root: string): DatabaseSync {

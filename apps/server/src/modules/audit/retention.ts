@@ -1,4 +1,4 @@
-import { AUDIT_RETENTION_DAYS } from "@mi/shared";
+import { AUDIT_RETENTION_DAYS } from "@nexhub/shared";
 import type { CoreContext, JobDefinition } from "../../core/modules/types.ts";
 import { withRetentionDelete } from "./service.ts";
 

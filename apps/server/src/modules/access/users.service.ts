@@ -1,4 +1,4 @@
-import { displayNameSchema, emailSchema, usernameSchema } from "@mi/shared";
+import { displayNameSchema, emailSchema, usernameSchema } from "@nexhub/shared";
 import { hashPassword } from "../../core/crypto/password.ts";
 import { validatePassword } from "../../core/crypto/password-policy.ts";
 import { temporaryPassword } from "../../core/crypto/tokens.ts";
