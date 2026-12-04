@@ -8,6 +8,13 @@ A release no GitHub usa a seção da versão como notas (ver `.github/workflows/
 
 ## [Não lançado]
 
+- Validação manual completa da especificação 001 em servidores Windows e Linux (T115).
+
+## [0.1.0-alpha.2] - 2026-12-03
+
+Segunda pré-release: completa a especificação 001 (backup, auditoria e site público) e o
+acabamento. Para testes em ambiente controlado.
+
 ### Adicionado
 
 - **Backup e restauração pelo painel (US4):**
@@ -25,16 +32,23 @@ A release no GitHub usa a seção da versão como notas (ver `.github/workflows/
 
 - Acessibilidade: o foco agora entra nas janelas de confirmação e volta para o botão que as abriu; com uma janela aberta, o Tab não escapa para as notificações.
 - Mensagens de validação que ainda saíam em inglês agora aparecem em português; datas e tamanhos de arquivo no formato brasileiro em todo o painel.
+- A senha temporária gerada para um usuário não some mais da tela antes de ser anotada.
+- Mudar o horário do backup automático vale na hora, sem reiniciar o serviço; a limpeza de backups antigos não roda depois de um backup que falhou.
+- O instalador grava corretamente caminhos com apóstrofo no `.env` (ex.: uma pasta de usuário "O'Neil").
 
 ### Segurança
 
 - Backups cifrados por arquivo (X25519 + HKDF + AES-256-GCM em blocos), assinados (Ed25519) e validados antes de qualquer mudança (tars com `..`, links ou arquivos fora do manifesto são recusados).
 - 5 senhas de backup erradas em 15 minutos bloqueiam novas restaurações por 15 minutos.
 - Exportação da auditoria protegida contra fórmulas de planilha e registrada na própria auditoria.
+- Bloqueio de login não é mais contornável com tentativas simultâneas; senha atual errada na troca de senha conta como tentativa.
+- Quem não é administrador não consegue redefinir senha, alterar ou excluir contas com permissões maiores que as suas, nem dar a si mesmo permissões que não tem.
+- A restauração descarta do banco restaurado gatilhos e tabelas que não vêm do sistema; a revisão independente de segurança da criptografia do backup está registrada.
+- No Linux, a troca para a conta do serviço remove os grupos do root.
 
-### Próximas etapas
+### Documentação
 
-- Acabamento da especificação 001 (Phase 9): revisão de textos, documentação de operação e arquitetura, avisos de licença.
+- README com operação, backup e restauração e solução de problemas; `docs/arquitetura.md`; pasta `LICENSES/` no pacote.
 
 ## [0.1.0-alpha.1] - 2026-12-02
 
@@ -69,5 +83,6 @@ Primeira pré-release da especificação 001 (Fundação), para testes em ambien
   - Quem não é administrador só concede permissões que já tem e não altera o próprio perfil.
 - Alterações administrativas registradas na auditoria, com o resumo do que mudou.
 
-[Não lançado]: https://github.com/Ep3rii/modelo-intranet/compare/v0.1.0-alpha.1...HEAD
+[Não lançado]: https://github.com/Ep3rii/modelo-intranet/compare/v0.1.0-alpha.2...HEAD
+[0.1.0-alpha.2]: https://github.com/Ep3rii/modelo-intranet/releases/tag/v0.1.0-alpha.2
 [0.1.0-alpha.1]: https://github.com/Ep3rii/modelo-intranet/releases/tag/v0.1.0-alpha.1

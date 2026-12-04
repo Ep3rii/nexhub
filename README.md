@@ -1,7 +1,7 @@
 # Modelo Intranet
 
 [![CI](https://github.com/Ep3rii/modelo-intranet/actions/workflows/ci.yml/badge.svg)](https://github.com/Ep3rii/modelo-intranet/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/release-0.1.0--alpha.1-orange)](https://github.com/Ep3rii/modelo-intranet/releases)
+[![Release](https://img.shields.io/badge/release-0.1.0--alpha.2-orange)](https://github.com/Ep3rii/modelo-intranet/releases)
 
 Intranet auto-hospedada com painel administrativo e construtor visual de páginas. Substitui o site
 WordPress legado.
@@ -10,7 +10,7 @@ WordPress legado.
 - Não tem dependências nativas.
 - O mesmo pacote serve para Windows e Linux; Docker é opcional.
 
-> **Estado: alfa.** A versão `0.1.0-alpha.1` serve para testar em ambiente controlado, não para
+> **Estado: alfa.** A versão `0.1.0-alpha.2` serve para testar em ambiente controlado, não para
 > produção.
 
 ## O que já faz
