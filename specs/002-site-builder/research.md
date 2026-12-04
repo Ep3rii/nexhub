@@ -322,7 +322,12 @@ substituídas pela D1. As pendências novas, P16 a P20, estão no fim do documen
       texto alternativo ou "decorativa"). Falha dá `400 validation/content_invalid` com o
       caminho do nó.
   - **Ao servir** (FR-047): o servidor valida de novo. Nó inválido é retirado; valor de estilo
-    inválido é descartado e o nó continua sem aquele estilo. O servidor registra um aviso no log.
+    inválido é descartado e o nó continua sem aquele estilo. O servidor registra um aviso no log
+    só com o tipo do documento (`page`, `header`, `footer`, `section`, `template`), o id da
+    versão ou do documento, o caminho do nó e o código do motivo; nunca o valor recusado, o
+    conteúdo do documento nem dados pessoais (Constituição V). A mesma regra vale para a folha
+    gerada com valor descartado (R4) e para o login do site, que não registra nomes de usuário
+    nem senhas fora do evento de auditoria da 001.
   - **Limites** (FR-012): até 200 nós (contagem recursiva; `Column` não conta, porque é parte da
     `Section`); até 4 níveis (o nível de um nó é 1 mais o número de `Section` e `Grid` acima
     dele); até 1 MiB (`Buffer.byteLength` do JSON). A rota de gravação usa a opção genérica de
@@ -525,8 +530,12 @@ substituídas pela D1. As pendências novas, P16 a P20, estão no fim do documen
   - **No painel** (código só do admin): a imagem é reduzida no navegador antes do envio **só
     quando o lado passa de 2.560 px** (`createImageBitmap` e canvas, depois WebP ou JPEG com
     qualidade 0,85). O painel **não** reduz para caber no limite de tamanho: se o arquivo (já
-    reduzido, quando for o caso) passa de `NEXHUB_IMAGE_MAX_BYTES`, a tela recusa antes de enviar
-    com a mensagem "A imagem tem X MB; o limite é 5 MB". `img.decode()` precisa dar certo antes
+    reduzido, quando for o caso) passa do limite efetivo, a tela recusa antes de enviar com a
+    mensagem "A imagem tem X MB; o limite é Y MB". O limite efetivo vem de `maxBytes` em
+    `GET /site/images` (o valor configurado de `NEXHUB_IMAGE_MAX_BYTES`, padrão 5 MiB, faixa
+    1–20 MiB), nunca de um valor fixo no código. Na mensagem, "MB" é a unidade de 1.048.576 bytes
+    (MiB), com uma casa decimal truncada (5 MiB → "5,0 MB"), para que a tela e o servidor usem o
+    mesmo limite. `img.decode()` precisa dar certo antes
     de enviar. O servidor valida e saneia tudo de novo, e um envio direto pela API acima do
     limite recebe `413`.
   - A mesma imagem serve ao bloco Imagem, ao logo e ao **fundo de nó** (R23).
@@ -561,9 +570,10 @@ substituídas pela D1. As pendências novas, P16 a P20, estão no fim do documen
     Regras da rota de imagens:
     - o nome é validado por uma regex estrita;
     - o `Content-Type` vem do banco e não da extensão;
-    - cabeçalhos: `Content-Security-Policy: default-src 'none'; sandbox`,
-      `Content-Disposition: inline`, `nosniff` e `CORP same-origin`, mais o `Cache-Control` de
-      cada caso abaixo.
+    - cabeçalhos: `Content-Security-Policy: default-src 'none'; frame-ancestors 'none';
+      sandbox`, `Content-Disposition: inline`, `nosniff`, `CORP same-origin` e
+      `Referrer-Policy: same-origin`, mais o `Cache-Control` de cada caso abaixo
+      (`frame-ancestors` não herda do `default-src`, por isso vem explícito; Constituição I).
   - **Acesso pelo uso**: o `lookup` recebe a sessão resolvida pelo núcleo e classifica a imagem
     com uma consulta indexada em `site_refs`:
     - **pública**: referenciada pela versão publicada de uma página sem "somente com login" ou
@@ -584,8 +594,8 @@ substituídas pela D1. As pendências novas, P16 a P20, estão no fim do documen
   - **Exibição**: a `<img>` usa `width` e `height` do banco, `loading="lazy"` e
     `decoding="async"`. Fundo de nó vira `background-image` na folha gerada (R4).
   - **Limpeza**: um job diário (`site.images.gc`) apaga as imagens sem nenhuma referência em
-    `site_refs` (rascunho, versão guardada, layout, tema, seção salva ou modelo) há mais de 30
-    dias. Também apaga arquivos sem linha no banco com mais de 1 h. A exclusão manual de uma
+    `site_refs` (rascunho, versão guardada, cabeçalho ou rodapé, seção salva ou modelo; o tema
+    não referencia imagens) há mais de 30 dias (`site_images.unused_since`). Também apaga arquivos sem linha no banco com mais de 1 h. A exclusão manual de uma
     imagem com referência é recusada (`409 conflict/image_in_use`), e a tela mostra onde ela é
     usada. Toda exclusão é auditada.
   - **Migração para a 005**: a fase 005 move a linha e o arquivo para o módulo `media` e mantém a
@@ -1022,6 +1032,15 @@ substituídas pela D1. As pendências novas, P16 a P20, estão no fim do documen
   - **Mínimos**: 4,5:1 para texto normal; 3:1 para texto grande. "Grande" = tamanho do nó `xl`
     (24 px) ou maior. Negrito não reduz o mínimo (conservador); títulos dentro de um Texto contam
     como texto normal.
+  - **Contraste não textual (WCAG 1.4.11)**: não há verificação bloqueante de 3:1 para o fundo
+    do `Button` contra o fundo do pai nem para bordas. Justificativa: o `Button` é identificado
+    pelo próprio rótulo, que passa pela verificação de texto (4,5:1, ou 3:1 se grande) contra o
+    fundo efetivo do botão; pela WCAG (Understanding 1.4.11), um controle identificado pelo
+    texto não exige contraste do limite. Bordas e sombras são decorativas (nenhum bloco depende
+    delas para indicar estado ou função), e os indicadores de foco e de estado do site e do
+    painel usam o anel de foco de duas cores do casco, fora do estilo do conteúdo. Se um bloco
+    futuro usar borda ou fundo para indicar estado, ele entra no `textBearing`/contraste por
+    regra própria no registro.
   - **Cores efetivas**: percorre a árvore levando o fundo e a cor de texto herdados. Fundo
     efetivo = o do próprio nó, senão o do ancestral mais próximo com fundo, senão `surface` do
     tema. Texto efetivo = a cor do próprio nó, senão a herdada, senão a cor "sobre" automática
@@ -1066,7 +1085,7 @@ substituídas pela D1. As pendências novas, P16 a P20, estão no fim do documen
         (`{ hidden: { pages: 3, personalSections: [{ owner: "Maria Souza", count: 1 }] } }` →
         "3 páginas de outras áreas e 1 seção pessoal de Maria Souza também têm problemas"; só o
         nome de exibição da dona, para que ela seja avisada). A recusa continua valendo. Ver a
-        pendência P20.
+        P20 (aprovada, opção (a)).
 - **Justificativa**: a D2 pede bloqueio no servidor e na interface. Uma função só evita
   divergência. Bloquear a publicação do tema em vez de deixar documentos inválidos impede o
   impasse de um rascunho que deixaria de poder ser salvo depois da troca de tema. O pior caso do
@@ -1131,7 +1150,7 @@ substituídas pela D1. As pendências novas, P16 a P20, estão no fim do documen
       alcance de outros perfis (FR-032), por isso precisa de rastro próprio.
     - **Janela sem evento limitada**: com a duração máxima de 8 h, quem só usa o salvamento
       automático gera pelo menos um evento a cada 8 h de edição, sempre em nome de quem edita.
-    - **O que a auditoria imutável não guarda** (aceito pela FR-035 emendada, pendência P19): a
+    - **O que a auditoria imutável não guarda** (aceito pela FR-035 emendada, P19 aprovada): a
       quantidade de salvamentos e a última revisão de cada sessão ficam só em
       `site_edit_sessions` (mutável, 180 dias). O conteúdo do rascunho nunca foi auditado (nem no
       Salvar manual, FR-035 "sem o conteúdo inteiro"), e o `rev` publicado entra no evento de
@@ -1187,7 +1206,7 @@ substituídas pela D1. As pendências novas, P16 a P20, estão no fim do documen
   - **Seção salva**: documento com `scope: "section"` cuja raiz é **exatamente um** nó `Section`
     (com os descendentes). Tabela `site_sections` (nome, descrição, dono, compartilhada ou
     pessoal, documento, `version`). Criada a partir do menu "Ações" de uma seção no editor
-    ("Salvar como seção reutilizável").
+    ("Salvar como seção salva").
   - **Inserir** uma seção salva é uma **cópia independente**: o editor recebe o documento
     (migrado), gera **ids novos** para todos os nós (`cloneWithNewIds`) e insere como qualquer
     bloco. Mudar a cópia não muda a seção salva nem as outras páginas, e mudar a seção salva não
@@ -1200,7 +1219,8 @@ substituídas pela D1. As pendências novas, P16 a P20, estão no fim do documen
     (R14). Sem histórico de versões (YAGNI); edição com `version` e `409`.
   - **Validação**: as mesmas de rascunho (R5) e o contraste (R24). Imagens usadas por seções e
     modelos entram em `site_refs`, então a limpeza não as apaga.
-  - **Limites**: até 200 seções salvas por pessoa e 500 compartilhadas; até 100 modelos.
+  - **Limites**: até 200 seções salvas pessoais por pessoa, 500 pessoais no total da instalação e
+    500 compartilhadas; até 100 modelos. Mudar `shared` conta como criar no grupo de destino.
 - **Justificativa**: a cópia independente é o que a US7-3 pede e evita o problema de
   "componente global" que muda várias páginas sem publicação.
 - **Alternativas**: seções vinculadas (instâncias que mudam juntas: fere a US7-3 e o fluxo de
@@ -1218,7 +1238,7 @@ substituídas pela D1. As pendências novas, P16 a P20, estão no fim do documen
 | ProseMirror direto ainda não medido sob a CSP real | violação inesperada | `prosemirror-view` só usa CSSOM (lido no código); e2e `editor-csp` como primeira tarefa; TipTap como alternativa |
 | Consultas de contêiner (`@container`) | navegador antigo sem suporte | navegadores evergreen são o alvo da 001 (Chrome 105+, Firefox 110+, Safari 16+) |
 | Troca de tema recusada por contraste em muitos documentos | atrito para quem cuida do tema | "Verificar contraste" antes de publicar, com a lista de onde corrigir |
-| `keepalive` limitado a 64 KiB | perder o último salvamento ao fechar a aba com documento grande | cópia no `sessionStorage` e aviso `beforeunload` |
+| `keepalive` com teto de 64 KiB no navegador (usado só até 60 KiB, R25) | perder o último salvamento ao fechar a aba com documento grande | cópia no `sessionStorage`, aviso `beforeunload` e "Recuperar alterações não salvas" (FR-017a) |
 | Canvas com 200 nós e 4 níveis | lentidão ao arrastar | memorização por identidade; meta de desempenho no plano; medição no e2e |
 
 ## Pendências do responsável
@@ -1236,8 +1256,8 @@ substituídas pela D1. As pendências novas, P16 a P20, estão no fim do documen
 | P13 | Visibilidade dos campos só pelo Administrador; sigla e nome únicos; categoria desconhecida do CSV criada automaticamente | **Aprovado (2026-12-04)** (R14, R17, R18) |
 | P14 | Salvamento automático | **Aprovado com alteração (2026-12-04)**: no servidor, a cada 30 s de edição com alterações e ao sair, um evento de auditoria por sessão de edição, com controle de versão (FR-017a, R25) |
 | P15 | Um evento de auditoria por importação CSV | **Aprovado (2026-12-04)**; FR-035 e SC-008 emendadas (R18) |
-| **P16** (**aprovado 2026-12-04**) | **Emenda PATCH 1.0.3 → 1.0.4 da constituição**: no Princípio IV, "construtor visual (Puck)" passa a "construtor visual próprio do painel"; em Restrições Técnicas, "Construtor visual: Puck (licença MIT)" passa a "Construtor visual: editor próprio (React) sobre `@dnd-kit` (licença MIT), com versões exatas". Nenhum princípio muda de sentido | **Pendente.** Recomendado: aprovar como PATCH. A Governança exige proposta escrita e aprovação; sem ela, a constituição continua citando uma ferramenta que a D1 descartou (plan.md, gate 1) |
-| **P17** (**aprovado 2026-12-04**) | Fontes oferecidas pelo tema: **Inter** (já no casco, padrão) e **"Fonte do sistema"** (sem download). Nenhuma fonte externa; outras fontes só embarcadas no build em fase futura | **Pendente.** Recomendado: aprovar. Cada fonte embarcada soma ~25–50 KB à primeira visita (SC-005) e precisa vir de `'self'` (R26) |
-| **P18** (**aprovado 2026-12-04**) | Texto sobre imagem de fundo **exige véu** (camada de cor do tema ou livre, com opacidade 60, 75 ou 90 %), com o contraste conferido no pior caso (pixel preto e pixel branco). O véu com cor do tema acompanha a publicação do tema (variável da folha do tema); o com cor livre é fixo | **Pendente.** Recomendado: aprovar. É a única forma determinística de bloquear contraste insuficiente sobre fotos (R24); sem véu, só imagens sem texto por cima |
-| **P19** (**aprovado 2026-12-04**) | Definição da **sessão de edição** para a auditoria: termina com 30 min sem salvamento, com **8 h de duração**, com publicação, envio, devolução, restauração ou exclusão, com um Salvar manual, ou com um salvamento automático que muda **área, endereço ou "somente com login"** (que abre sessão nova com evento próprio e `campos`); o evento é gravado no primeiro salvamento automático da sessão; cada Salvar manual continua gerando o próprio evento. A quantidade de salvamentos e a última revisão de cada sessão ficam só na tabela de sessões (180 dias), não na auditoria imutável | **Pendente.** Recomendado: aprovar. Detalha a FR-017a e a FR-035 sem mudar o texto delas (R25). Alternativa mais rastreável: um evento também no encerramento da sessão, com `{ ultimaRev, salvamentos }`, o que exige emendar a FR-035 (dois eventos por sessão) |
-| **P20** (**aprovado 2026-12-04**) | **Documentos que o responsável pelo tema não vê** e que bloqueiam a publicação do tema: páginas de outras áreas e seções salvas pessoais de outras pessoas entram na verificação global (invariante 6), mas a resposta só os mostra agregados ("3 páginas de outras áreas e 1 seção pessoal de outra pessoa"). Quem publica o tema pode ficar travado por um documento que não consegue abrir nem corrigir (por exemplo, a seção pessoal de um usuário excluído) | **Pendente.** Recomendado: (a) manter o bloqueio (invariante 6) e a resposta agregada, como está nos artefatos; o Administrador, que tem `all` em páginas, vê as páginas de todas as áreas, e o agregado diz quantas seções pessoais e de quem é cada uma (nome de exibição da dona), para a pessoa ser avisada. Alternativa (b): seções pessoais não bloqueiam o tema; ficam marcadas "precisa de ajuste" e só podem ser inseridas depois de corrigidas (a gravação da página já confere o contraste), o que exige mudar a invariante 6 e o data-model. Seção pessoal de usuário excluído continua sendo o risco do dono órfão (plan.md, riscos) |
+| **P16** (**aprovado 2026-12-04**) | **Emenda PATCH 1.0.3 → 1.0.4 da constituição**: no Princípio IV, "construtor visual (Puck)" passa a "construtor visual próprio do painel"; em Restrições Técnicas, "Construtor visual: Puck (licença MIT)" passa a "Construtor visual: editor próprio (React) sobre `@dnd-kit` (licença MIT), com versões exatas". Nenhum princípio muda de sentido | **Aprovado (2026-12-04).** Recomendação aceita: aprovar como PATCH. A Governança exige proposta escrita e aprovação; sem ela, a constituição continua citando uma ferramenta que a D1 descartou (plan.md, gate 1) |
+| **P17** (**aprovado 2026-12-04**) | Fontes oferecidas pelo tema: **Inter** (já no casco, padrão) e **"Fonte do sistema"** (sem download). Nenhuma fonte externa; outras fontes só embarcadas no build em fase futura | **Aprovado (2026-12-04).** Recomendação aceita: aprovar. Cada fonte embarcada soma ~25–50 KB à primeira visita (SC-005) e precisa vir de `'self'` (R26) |
+| **P18** (**aprovado 2026-12-04**) | Texto sobre imagem de fundo **exige véu** (camada de cor do tema ou livre, com opacidade 60, 75 ou 90 %), com o contraste conferido no pior caso (pixel preto e pixel branco). O véu com cor do tema acompanha a publicação do tema (variável da folha do tema); o com cor livre é fixo | **Aprovado (2026-12-04).** Recomendação aceita: aprovar. É a única forma determinística de bloquear contraste insuficiente sobre fotos (R24); sem véu, só imagens sem texto por cima |
+| **P19** (**aprovado 2026-12-04**) | Definição da **sessão de edição** para a auditoria: termina com 30 min sem salvamento, com **8 h de duração**, com publicação, envio, devolução, restauração ou exclusão, com um Salvar manual, ou com um salvamento automático que muda **área, endereço ou "somente com login"** (que abre sessão nova com evento próprio e `campos`); o evento é gravado no primeiro salvamento automático da sessão; cada Salvar manual continua gerando o próprio evento. A quantidade de salvamentos e a última revisão de cada sessão ficam só na tabela de sessões (180 dias), não na auditoria imutável | **Aprovado (2026-12-04).** Recomendação aceita: aprovar. Detalha a FR-017a e a FR-035 sem mudar o texto delas (R25); depois emendadas na análise de 2026-12-04 (definição curta da sessão de edição na FR-017a). Alternativa mais rastreável: um evento também no encerramento da sessão, com `{ ultimaRev, salvamentos }`, o que exige emendar a FR-035 (dois eventos por sessão) |
+| **P20** (**aprovado 2026-12-04**) | **Documentos que o responsável pelo tema não vê** e que bloqueiam a publicação do tema: páginas de outras áreas e seções salvas pessoais de outras pessoas entram na verificação global (invariante 6), mas a resposta só os mostra agregados ("3 páginas de outras áreas e 1 seção pessoal de outra pessoa"). Quem publica o tema pode ficar travado por um documento que não consegue abrir nem corrigir (por exemplo, a seção pessoal de um usuário excluído) | **Aprovado (2026-12-04), opção (a).** Recomendação aceita: (a) manter o bloqueio (invariante 6) e a resposta agregada, como está nos artefatos; o Administrador, que tem `all` em páginas, vê as páginas de todas as áreas, e o agregado diz quantas seções pessoais e de quem é cada uma (nome de exibição da dona), para a pessoa ser avisada. Alternativa (b): seções pessoais não bloqueiam o tema; ficam marcadas "precisa de ajuste" e só podem ser inseridas depois de corrigidas (a gravação da página já confere o contraste), o que exige mudar a invariante 6 e o data-model. Seção pessoal de usuário excluído continua sendo o risco do dono órfão (plan.md, riscos) |

@@ -119,15 +119,18 @@ FR-010d).
 | version | INTEGER | |
 | created_at / updated_by / updated_at | TEXT / INTEGER NULL / TEXT | |
 
-Índices: `(owner_id, shared)`, `(shared)`. Limites no serviço: 200 pessoais por pessoa, 500
-compartilhadas. Sem histórico de versões.
+Índices: `(owner_id, shared)`, `(shared)`. Limites no serviço (`409 limit_reached` quando
+qualquer um seria ultrapassado): 200 pessoais por pessoa, 500 pessoais no total da instalação e
+500 compartilhadas. Mudar `shared` conta como criar no grupo de destino: compartilhar conta para
+as 500 compartilhadas; deixar de compartilhar conta para as 200 pessoais da dona e para as 500
+pessoais no total. Sem histórico de versões.
 
 ### site_templates (modelos de página, FR-010c)
 
 | Campo | Tipo | Regras |
 |---|---|---|
 | id | INTEGER PK | |
-| name | TEXT UNIQUE COLLATE NOCASE | 1–80 |
+| name | TEXT UNIQUE COLLATE NOCASE | 1–80; duplicado → `409 name_taken` (conferido no serviço antes da gravação) |
 | description | TEXT NULL | até 300 |
 | doc | TEXT (JSON) | documento `scope: "page"`; CHECK `json_valid` e ≤ 1 MiB |
 | position | INTEGER | ordem na lista "Nova página" |
@@ -178,7 +181,7 @@ ninguém retomou e apaga as encerradas há mais de 180 dias.
 | bytes | INTEGER | ≤ `NEXHUB_IMAGE_MAX_BYTES` |
 | width / height | INTEGER | dimensões de **exibição** (trocadas nas orientações 5–8 do EXIF); lado ≤ 8192; produto ≤ 40.000.000 |
 | alt_default | TEXT NULL | até 300; sugestão para o bloco Imagem |
-| unused_since | TEXT NULL | preenchido pelo job quando a imagem fica sem referência; limpo quando volta a ter |
+| unused_since | TEXT NULL | preenchido pelo job quando a imagem fica sem referência; limpo quando volta a ter; a imagem é apagada pelo `site.images.gc` quando `unused_since` tem mais de 30 dias |
 | version | INTEGER | |
 | uploaded_by / uploaded_at | INTEGER NULL / TEXT | |
 
@@ -215,7 +218,7 @@ as origens e confere que o CHECK recusa combinações trocadas.
 |---|---|---|
 | id | INTEGER PK | |
 | kind | TEXT | `department` \| `system` |
-| name | TEXT | 1–80; `UNIQUE(kind, name COLLATE NOCASE)` |
+| name | TEXT | 1–80; `UNIQUE(kind, name COLLATE NOCASE)`; duplicado no mesmo tipo → `409 name_taken` (conferido no serviço) |
 | position | INTEGER | ordem de exibição |
 | version | INTEGER | |
 | created_at / updated_at | TEXT | |
@@ -448,7 +451,7 @@ seguinte".
 ## Backup e restauração (FR-046, SC-009)
 
 - As tabelas `site_*` (inclusive tema, seções salvas, modelos e sessões de edição) e
-  `directory_*` vão no snapshot do banco. As imagens vão em `uploads/site/`, que já faz parte de
+  `directory_*` (itens, categorias e visibilidade) vão no snapshot do banco (FR-046). As imagens vão em `uploads/site/`, que já faz parte de
   `uploads` (`backup.paths` do módulo `backup`).
 - As folhas de estilo não são guardadas: depois da restauração, são geradas de novo a partir das
   versões restauradas, com o mesmo hash (saída determinística).

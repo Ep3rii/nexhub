@@ -12,7 +12,7 @@
 
 ### Session 2026-12-04
 
-- Q: Como as imagens chegam ao sistema antes da biblioteca de mídia (fase 005)? → A: Envio direto pelo bloco de imagem (PNG/JPEG/WebP, até 5 MB), guardado pelo módulo do site e migrado para a biblioteca na 005.
+- Q: Como as imagens chegam ao sistema antes da biblioteca de mídia (fase 005)? → A: Envio direto pelo bloco de imagem (PNG/JPEG/WebP, até 5 MiB por padrão, configurável), guardado pelo módulo do site e migrado para a biblioteca na 005.
 - Q: Páginas podem ser restritas por área? → A: Sim; cada página pertence opcionalmente a uma área e a restrição por área da fase 001 se aplica.
 - Q: Como é o diretório? → A: Cadastro completo de departamentos e sistemas (campos em FR-027); departamento e área de permissão são cadastros separados, com vínculo opcional.
 - Q: Como uma página de quem não pode publicar chega a quem publica? → A: "Enviar para revisão": a página entra na lista "Aguardando publicação" do painel; quem publica publica ou devolve com comentário curto; sem e-mail.
@@ -29,6 +29,17 @@
 - Q: Qual motor de construtor usar? → A: Editor próprio (decisão de 2026-12-04, substitui o Puck), sem nenhuma exceção à política de segurança do site, com teclado e português nativos.
 - Q: Que cores o editor pode usar? → A: Cores do tema e qualquer cor livre, com verificação de contraste que bloqueia combinações ilegíveis.
 - Q: Quanta liberdade de aparência? → A: Estilos por bloco, opções por tamanho de tela, seções salvas, modelos de página e tema global, todos nesta fase, em duas etapas de entrega.
+
+### Session 2026-12-04 (análise)
+
+- Q: O MVP (Setup, Foundational, US1 e US2) pode ser liberado? → A: É um incremento **interno**: pode entrar na `main` pelo merge automático, mas nenhuma tag de versão (`vX.Y.Z`) da 002 é criada antes de a US5 (histórico e restauração) e a US6 (teclado) estarem prontas.
+- Q: Qual o limite de seções salvas pessoais? → A: 200 por pessoa **e** 500 pessoais no total da instalação; acima de qualquer um dos dois, `409 limit_reached`. Mudar o compartilhamento de uma seção conta como criar no grupo de destino (pessoal ou compartilhada).
+- Q: Contas com o perfil Administrador entram pelo site público? → A: Não (P10 aprovada): a recusa é indistinguível de senha errada e é auditada; o login do site também fica desligado enquanto nenhum módulo declara demanda (FR-037b).
+- Q: Onde fica o bloco público Diretório (Constituição III)? → A: Na pasta neutra do site (`apps/web/src/site/blocks/`, registro fechado e divisão de bundle), com o validador no módulo `directory`; a justificativa fica no plano (Constitution Check III e Complexity Tracking).
+- Q: Que cabeçalhos de segurança têm `/site-css/*` e `/media/site/*`? → A: Os próprios, mais `frame-ancestors 'none'` na CSP e `Referrer-Policy: same-origin` nas duas rotas (Constituição I).
+- Q: Como o painel conhece o limite de imagem configurado? → A: `GET /site/images` devolve `maxBytes` (o valor efetivo de `NEXHUB_IMAGE_MAX_BYTES`); o painel usa esse valor na recusa antes do envio e na mensagem.
+- Q: Como verificar a SC-005? → A: No e2e, com cache limpo e rede emulada de 10 Mbit/s e 20 ms de RTT; "por completo" = evento `load` seguido de 500 ms sem requisição pendente.
+- Q: Os limites da FR-012 são exemplos? → A: Não: 200 nós (`Column` não conta), 4 níveis, 1 MiB e 48 filhos por `Grid`, como em contracts/blocks.md.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -173,7 +184,7 @@ uma página publicada e buscar por nome, sigla, ramal e nome de sistema como vis
 ### User Story 5 - Histórico e restauração de versões (Priority: P3)
 
 Depois de uma publicação errada, a responsável abre o histórico da página, vê as versões
-publicadas com data, autor e resumo, pré-visualiza uma versão anterior e a restaura. A versão
+publicadas com data, autor e número, pré-visualiza uma versão anterior e a restaura. A versão
 restaurada volta como rascunho, para ela revisar e publicar de novo.
 
 **Why this priority**: reduz o risco de editar o site, mas o site funciona sem ela.
@@ -216,8 +227,8 @@ de tela ligado, e passar na verificação automática de acessibilidade das tela
 ### User Story 7 - Personalizar a aparência e reutilizar seções (Priority: P3)
 
 A responsável pelo site ajusta o tema (cores da marca e cantos) e publica; todas as páginas
-mudam juntas. Uma editora monta uma seção "Destaques" com fundo colorido, salva como seção
-reutilizável e a insere em outra página; depois cria uma página nova a partir do modelo
+mudam juntas. Uma editora monta uma seção "Destaques" com fundo colorido, salva-a como seção
+salva e a insere em outra página; depois cria uma página nova a partir do modelo
 "Página de serviço".
 
 **Why this priority**: dá liberdade visual sem código, mas o site funciona com a aparência
@@ -243,30 +254,34 @@ seção; criar página por modelo; tentar uma cor de texto ilegível sobre o fun
 
 - Duas pessoas editam o mesmo rascunho ao mesmo tempo: a segunda gravação baseada em versão
   desatualizada é recusada com aviso para recarregar (mesmo padrão da fase 001).
-- Excluir a página marcada como inicial: recusado até outra página ser marcada como inicial.
-- Despublicar a página inicial: recusado pelo mesmo motivo.
-- Site recém-instalado, sem nenhuma página publicada: o público vê uma página inicial padrão
-  com o nome do site e uma frase neutra, criada pelo sistema na primeira vez (editável como
-  qualquer outra).
+- Excluir ou despublicar a página marcada como inicial: recusado até outra página ser marcada
+  como inicial (FR-004).
+- Site recém-instalado, sem nenhuma página publicada: vale a página inicial padrão da FR-005.
 - Excluir uma página que é alvo de itens do menu ou de botões em outras páginas: o painel avisa
   quantas referências existem antes de confirmar; após a exclusão, os itens de menu somem do
   site e os botões que apontavam para ela deixam de ser exibidos.
 - Página com muitos blocos ou aninhamento excessivo: o sistema recusa conteúdo acima dos
-  limites (ver FR-012) com mensagem clara.
+  limites da FR-012 com mensagem clara (qual limite foi ultrapassado e o valor encontrado).
 - Endereço com maiúsculas, acentos ou espaços: o painel sugere a forma válida (ex.: "Serviços
   Gerais" → `servicos-gerais`).
 - Imagem enviada com tipo não permitido, tamanho acima do limite ou conteúdo que não bate com a
   extensão: recusada com mensagem clara.
 - Restauração de backup durante a edição: o editor recebe a mensagem de manutenção da fase 001 e
-  o rascunho não salvo é preservado no navegador para a pessoa decidir o que fazer ao voltar.
+  o rascunho não salvo é preservado na cópia local da FR-017a, com a oferta de recuperação ao
+  voltar.
 - Um bloco cujo formato mudou numa versão futura do sistema: o conteúdo antigo continua sendo
   exibido e é convertido para o formato novo ao ser aberto no editor, sem perda.
-- A sessão de quem lê uma página "somente com login" expira: na próxima navegação o conteúdo
-  some e aparece o aviso para entrar.
+- A sessão de quem lê uma página "somente com login" expira: o conteúdo some e aparece o aviso
+  para entrar nos gatilhos da FR-037c (próxima requisição, navegação ou volta à aba).
 - Uma conta desativada enquanto está lendo páginas restritas perde o acesso na próxima
-  requisição (sessões invalidadas, como na fase 001).
-- Visitante abre uma página com o app instalado e conexão lenta: o cabeçalho e o rodapé
-  aparecem assim que possível e a página indica que está carregando.
+  requisição (sessões invalidadas, como na fase 001; FR-037c).
+- Visitante abre uma página com o app instalado e conexão lenta: o cabeçalho e o rodapé são
+  exibidos antes do conteúdo da página, e o lugar do conteúdo mostra o indicador "Carregando…"
+  até ele chegar.
+
+"Mensagem clara", nesta spec, é uma mensagem em pt-BR (FR-044) que diz o motivo e a ação
+esperada da pessoa; nos limites, diz também qual limite foi ultrapassado e o valor encontrado
+(contracts/blocks.md, "Limites").
 
 ## Requirements *(mandatory)*
 
@@ -277,8 +292,9 @@ seção; criar página por modelo; tentar uma cor de texto ilegível sobre o fun
 - **FR-001**: O sistema MUST permitir criar, editar, excluir e listar páginas, cada uma com
   título, endereço (slug) e conteúdo montado a partir de blocos.
 - **FR-002**: O endereço de uma página MUST usar apenas letras minúsculas sem acento, números e
-  hífen (2 a 60 caracteres), ser único e não pode ser uma palavra reservada (`admin`, `p`, `api`
-  e outras definidas pelo sistema). O painel MUST sugerir a forma válida a partir do título.
+  hífen (2 a 60 caracteres), ser único e não pode ser uma palavra reservada (lista canônica em
+  data-model.md, "Palavras reservadas"; ex.: `admin`, `p`, `api`, `inicio`). O painel MUST
+  sugerir a forma válida a partir do título.
 - **FR-003**: O endereço MUST poder mudar enquanto a página nunca foi publicada; depois da
   primeira publicação, MUST ficar fixo (links antigos não quebram).
 - **FR-004**: Exatamente uma página MUST estar marcada como página inicial, exibida em `#/`. O
@@ -292,7 +308,7 @@ seção; criar página por modelo; tentar uma cor de texto ilegível sobre o fun
 - **FR-006**: O painel MUST oferecer um construtor visual de arrastar e soltar em que a página é
   montada com blocos de uma lista fechada, mostrando o resultado como o visitante o verá.
 - **FR-007**: A lista de blocos desta fase MUST ser: seção (com 1 a 4 colunas e o modelo
-  "conteúdo + barra lateral"), texto, imagem, botão, tabela, barra de links, logo/nome do
+  "conteúdo + barra lateral"; as colunas são estruturas internas da seção), grade, texto, imagem, botão, tabela, barra de links, logo/nome do
   site, rodapé/contatos e diretório (US4). Cada bloco MUST ter campos com validação própria.
 - **FR-008**: O texto MUST aceitar apenas formatação estruturada e limitada (parágrafos,
   títulos de nível 2 a 4, listas, negrito, itálico e links); MUST NOT existir bloco nem campo
@@ -310,11 +326,12 @@ seção; criar página por modelo; tentar uma cor de texto ilegível sobre o fun
   arredondados, sombra, tamanho de texto da escala do tema e alinhamento. Espaçamentos, cantos,
   sombras e tamanhos de texto MUST vir de escalas fixas do tema. Cores MUST poder ser do tema ou
   livres (código de cor), e o sistema MUST bloquear a gravação de combinações de texto e fundo
-  com contraste abaixo de 4,5:1 (3:1 para texto grande). Ninguém MUST poder escrever código de
-  estilo, HTML ou script livre.
-- **FR-010a**: Seções MUST aceitar de 1 a 4 colunas em proporções pré-definidas (ex.: 1-1, 1-2,
-  2-1, 1-2-1), grade e aninhamento (até o limite da FR-012).
-- **FR-010b**: Cada bloco MUST poder ser ocultado no celular ou no computador, e seções MUST
+  com contraste abaixo de 4,5:1 (3:1 para texto grande). "Texto grande" é o texto cujo tamanho
+  efetivo na escala do tema é `xl` (24 px) ou maior; negrito não reduz o mínimo (research R24).
+  O painel MUST NOT oferecer campo que aceite código de estilo, HTML ou script livre (FR-008).
+- **FR-010a**: Seções MUST aceitar de 1 a 4 colunas, só nas proporções da lista fechada de
+  contracts/blocks.md ("Section", prop `layout`), grade e aninhamento (até o limite da FR-012).
+- **FR-010b**: Cada bloco MUST poder ser ocultado no celular, no tablet ou no computador, e seções MUST
   permitir escolher se as colunas empilham no celular e em que ordem. O editor MUST oferecer
   pré-visualização nas larguras de celular, tablet e computador.
 - **FR-010c**: Quem pode editar páginas MUST poder salvar uma seção montada para reutilizá-la em
@@ -324,14 +341,15 @@ seção; criar página por modelo; tentar uma cor de texto ilegível sobre o fun
   cores da marca, fonte (entre as oferecidas pelo sistema), cantos e espaçamento base; o tema
   segue o mesmo fluxo de rascunho, pré-visualização, publicação e histórico do cabeçalho e
   rodapé.
-- **FR-010e**: O site público MUST aplicar a aparência escolhida sem aceitar nem executar código
-  vindo do conteúdo; valores de aparência inválidos MUST ser descartados (nunca exibidos como
-  vieram).
+- **FR-010e**: O site público MUST aplicar a aparência escolhida conforme a regra de exibição
+  segura da FR-047 (que inclui o descarte de valores de aparência inválidos).
 - **FR-011**: O servidor MUST validar todo conteúdo salvo contra a lista de blocos registrados e
   seus campos, e MUST recusar blocos desconhecidos, campos extras e valores inválidos, mesmo que
   o navegador não tenha recusado.
-- **FR-012**: O sistema MUST limitar o tamanho de uma página (ex.: até 200 blocos, até 4 níveis
-  de aninhamento e até 1 MB de conteúdo) e recusar o que ultrapassar, com mensagem clara.
+- **FR-012**: O sistema MUST limitar o tamanho de um documento a: até 200 nós (contêineres e
+  blocos; `Column` não conta), até 4 níveis de aninhamento, até 1 MiB (1.048.576 bytes) de
+  conteúdo e até 48 filhos por `Grid`; e MUST recusar o que ultrapassar, com mensagem clara. A
+  fonte normativa dos limites é contracts/blocks.md, "Limites".
 - **FR-013**: Cada bloco MUST ter uma versão de formato; conteúdo gravado com formato antigo MUST
   continuar sendo exibido e MUST ser convertido ao formato atual quando aberto no editor.
 - **FR-014**: Blocos de fases futuras (notícias, aniversariantes, datas, mídia) MUST poder ser
@@ -345,16 +363,26 @@ seção; criar página por modelo; tentar uma cor de texto ilegível sobre o fun
   site; na fase 005 elas MUST ser migradas para a biblioteca de mídia sem quebrar as páginas que
   as usam.
 - **FR-016**: Imagens enviadas MUST ser aceitas apenas nos tipos PNG, JPEG e WebP, verificados
-  pelo conteúdo e não só pela extensão, com tamanho máximo configurado (padrão 5 MB); SVG e
-  qualquer outro tipo MUST ser recusados.
+  pelo conteúdo e não só pela extensão, com tamanho máximo configurado (padrão 5 MiB, faixa de
+  1 a 20 MiB); SVG e qualquer outro tipo MUST ser recusados. O painel MUST conhecer o limite
+  efetivo configurado e usá-lo na recusa antes do envio e na mensagem.
 
 #### Rascunho, pré-visualização e publicação
 
-- **FR-017**: Páginas, menu, cabeçalho e rodapé MUST ter rascunho separado da versão publicada;
-  salvar MUST alterar só o rascunho.
+- **FR-017**: Páginas, menu, cabeçalho, rodapé e tema MUST ter rascunho separado da versão
+  publicada; salvar MUST alterar só o rascunho.
 - **FR-017a**: O rascunho MUST ser salvo automaticamente no servidor a cada 30 segundos de
-  edição com alterações (e ao sair do editor), sem publicar nada; a pessoa vê quando foi o último
-  salvamento. Salvamentos automáticos seguem o controle de versão (FR-022).
+  edição com alterações, sem publicar nada; a pessoa vê quando foi o último salvamento.
+  Salvamentos automáticos seguem o controle de versão (FR-022). Ao sair do editor, o rascunho
+  MUST ser enviado ao servidor quando possível (troca de tela no painel sempre; ao fechar a aba,
+  só quando o envio cabe no limite garantido pelo navegador, 60 KiB); em todos os casos, o
+  editor MUST guardar uma cópia local das alterações não salvas e oferecer recuperá-las ao
+  reabrir o documento (inclusive depois de uma manutenção). Uma **sessão de edição** agrupa os
+  salvamentos automáticos de uma pessoa num documento: começa no primeiro salvamento automático
+  e termina com 30 min sem salvamento, com 8 h de duração, com um Salvar manual, com publicação,
+  envio, devolução, restauração ou exclusão, ou com um salvamento automático que muda área,
+  endereço ou "somente com login" (que abre outra sessão); detalhes em data-model.md,
+  `site_edit_sessions` (P19).
 - **FR-018**: O painel MUST permitir pré-visualizar o rascunho exatamente como o visitante o
   verá, incluindo menu, cabeçalho e rodapé (rascunhos ou publicados, à escolha), sem que a
   pré-visualização fique acessível ao público.
@@ -366,8 +394,12 @@ seção; criar página por modelo; tentar uma cor de texto ilegível sobre o fun
   quem tem permissão de publicá-las (respeitando alcance e área), que MUST poder publicar ou
   devolver com um comentário curto (até 500 caracteres), visível para quem enviou. Uma nova
   edição do rascunho tira a página da revisão. Não há envio de e-mail nesta fase.
+- **FR-020b**: A lista de páginas do painel MUST exibir a situação de cada página (rascunho,
+  publicada, com alterações não publicadas ou despublicada) e, à parte, o estado de revisão
+  (nenhum, em revisão ou devolvida, com o comentário), conforme data-model.md, "Situação da
+  página".
 - **FR-021**: O sistema MUST guardar as últimas 50 versões publicadas de cada página e de menu,
-  cabeçalho e rodapé, com data, autor e número de versão, e MUST permitir pré-visualizar e
+  cabeçalho, rodapé e tema, com data, autor e número de versão, e MUST permitir pré-visualizar e
   restaurar qualquer uma delas como rascunho.
 - **FR-022**: A gravação MUST usar controle de versão: uma gravação baseada em versão
   desatualizada MUST ser recusada com aviso para recarregar.
@@ -400,24 +432,27 @@ seção; criar página por modelo; tentar uma cor de texto ilegível sobre o fun
   vez (se a gravação falhar, nada muda) e as recusadas são ignoradas. Linhas são casadas com
   itens existentes pela sigla (departamentos) ou pelo nome (sistemas). Limite: 2.000 linhas por
   arquivo. A exportação MUST proteger contra fórmulas (mesmo cuidado do CSV da auditoria da
-  fase 001). Importar e exportar MUST gerar um evento de auditoria cada, com as contagens.
+  fase 001). A auditoria de importar e exportar segue a FR-035.
 - **FR-028**: O bloco Diretório MUST permitir escolher o que exibir (departamentos, sistemas ou
   ambos; todas as categorias ou algumas) e MUST oferecer busca por nome, sigla, ramal, telefone
-  e nome de sistema, sem diferenciar maiúsculas, minúsculas e acentos, com resultado imediato
-  para até 2.000 itens.
+  e nome de sistema, sem diferenciar maiúsculas, minúsculas e acentos, com o resultado em menos
+  de 500 ms por tecla para até 2.000 itens (SC-004).
 - **FR-029**: A busca desta fase MUST cobrir apenas o diretório; busca no conteúdo das páginas e
   em notícias fica para fases futuras.
 - **FR-030**: O administrador MUST definir, para cada campo do diretório, se ele é exibido a
   todos, só a quem entrou com login, ou a ninguém no site (oculto), com a mesma regra para todos
   os itens. Padrão: todos os campos públicos, exceto o responsável (oculto). O site público MUST
   enviar ao navegador somente os campos permitidos para quem está vendo e apenas de itens
-  ativos; a busca MUST considerar só esses campos.
+  ativos; a busca MUST considerar só esses campos. Campos vazios MUST NOT ser enviados nem
+  exibidos.
 
 #### Permissões e auditoria
 
 - **FR-031**: O sistema MUST registrar na matriz de permissões da fase 001 recursos separados
-  para páginas, navegação (menu), layout global (cabeçalho e rodapé) e diretório, com as ações
-  ver, criar, editar, excluir e publicar onde se aplicarem.
+  para páginas, navegação (menu), layout global (cabeçalho, rodapé, tema, modelos de página e
+  seções salvas compartilhadas) e diretório, com as ações ver, criar, editar, excluir e publicar
+  onde se aplicarem, e um recurso só do Administrador para a visibilidade dos campos do
+  diretório (FR-030).
 - **FR-032**: Páginas MUST respeitar o alcance Próprios/Todos (quem criou a página é o dono).
   Cada página MAY pertencer a uma área; quando pertence, a restrição por área da
   fase 001 se aplica (um perfil restrito a áreas só vê no painel, edita, publica e exclui
@@ -429,9 +464,11 @@ seção; criar página por modelo; tentar uma cor de texto ilegível sobre o fun
   excluir no diretório, e ver, editar e publicar em navegação e layout;
   Autor com ver e criar páginas e editar as próprias, sem publicar.
 - **FR-035**: Toda criação, alteração, envio para revisão, devolução, publicação, despublicação, restauração de versão e
-  exclusão de página, menu, cabeçalho, rodapé, item do diretório e imagem MUST gerar exatamente
-  um evento de auditoria com identificador, endereço e número de versão, sem o conteúdo inteiro.
-  Exceções: os salvamentos automáticos de uma mesma sessão de edição (FR-017a) geram um único
+  exclusão de página, menu, cabeçalho, rodapé, tema, seção salva, modelo de página, item e
+  categoria do diretório, visibilidade dos campos do diretório e imagem, e toda exportação do
+  diretório, MUST gerar exatamente um evento de auditoria com identificador, endereço e número
+  de versão (quando houver), sem o conteúdo inteiro. Exceções: os salvamentos automáticos de
+  uma mesma sessão de edição (FR-017a), de página ou de global (inclusive o tema), geram um único
   evento de alteração; uma importação CSV do diretório (FR-027a) gera um único evento com as
   contagens de criados, atualizados e recusados.
 - **FR-036**: Toda recusa de permissão nestas operações MUST ser registrada na auditoria (mesmo
@@ -449,10 +486,17 @@ seção; criar página por modelo; tentar uma cor de texto ilegível sobre o fun
 - **FR-037b**: O site público MUST oferecer entrar e sair com as contas da fase 001 (mesmas
   regras de senha, bloqueio, sessão e troca obrigatória de senha), sem exigir as faixas de IP do
   painel e sem levar ao painel. Entrar pelo site MUST NOT conceder acesso a nada além das páginas
-  "somente com login".
+  "somente com login" (e dos campos do diretório visíveis só com login). Contas com o perfil
+  Administrador MUST NOT entrar pelo site: a recusa MUST ser indistinguível de senha errada
+  (mesma resposta e mesmo tempo) e MUST ser auditada (P10). Entrar e trocar a senha pelo site
+  MUST ficar desligados enquanto nenhum módulo declara demanda (nenhuma página publicada
+  "somente com login" e nenhum campo do diretório com visibilidade "só com login"); sair fica
+  sempre disponível (P10).
 - **FR-037c**: Itens de menu que apontam para páginas "somente com login" MUST aparecer só para
   quem entrou. O conteúdo dessas páginas MUST NOT ser guardado no app instalado nem em cache
-  compartilhado, e MUST deixar de ser exibido assim que a sessão terminar.
+  compartilhado, e MUST deixar de ser exibido: ao sair explicitamente, na hora, em todas as abas
+  abertas do site; quando a sessão expira ou a conta é desativada, na próxima requisição ao
+  servidor, na próxima navegação ou quando a pessoa volta à aba, o que vier primeiro.
 - **FR-038**: Endereço inexistente ou não publicado MUST mostrar a página "não encontrada" sem
   revelar se existe rascunho com aquele endereço.
 - **FR-039**: O site público MUST NOT carregar o código do painel nem do construtor, e MUST NOT
@@ -464,7 +508,7 @@ seção; criar página por modelo; tentar uma cor de texto ilegível sobre o fun
   disponíveis sem conexão nesta fase.
 - **FR-042**: O site público MUST seguir as diretrizes de acessibilidade WCAG 2.2 nível AA,
   incluindo link para pular ao conteúdo, foco visível, menu acessível por teclado em tela larga
-  e estreita, e contraste adequado nas opções de cor oferecidas pelos blocos.
+  e estreita, e contraste de texto conforme a FR-010.
 
 #### Painel e acessibilidade do editor
 
@@ -472,28 +516,40 @@ seção; criar página por modelo; tentar uma cor de texto ilegível sobre o fun
   oferecer, para cada ação de arrastar, uma alternativa por teclado (inserir, mover antes/
   depois, mover para dentro/fora de colunas, excluir, desfazer).
 - **FR-044**: Todo o texto do painel, inclusive do construtor, MUST estar em português do Brasil.
-- **FR-045**: O construtor MUST respeitar a preferência do sistema por menos animação.
+- **FR-045**: O construtor e o site público (casco, menu e bloco Diretório) MUST respeitar a
+  preferência do sistema por menos animação, suprimindo as animações e transições não
+  essenciais.
 
 #### Dados e backup
 
-- **FR-046**: Páginas, versões, menu, cabeçalho, rodapé, diretório e imagens MUST entrar no
-  backup e na restauração da fase 001, voltando todos ao mesmo momento.
+- **FR-046**: Páginas, versões, menu, cabeçalho, rodapé, tema, seções salvas, modelos de página,
+  sessões de edição, diretório (itens, categorias e visibilidade) e imagens MUST entrar no backup
+  e na restauração da fase 001, voltando todos ao mesmo momento. Restaurar um backup anterior a
+  esta fase MUST criar as estruturas desta fase com a semente (página inicial, menu, cabeçalho,
+  rodapé, tema e modelo padrão).
 - **FR-047**: A segurança de conteúdo MUST ser preservada também na exibição: o site público
-  MUST exibir o conteúdo publicado sem executar nada que venha dele, mesmo que dados inválidos
-  tenham chegado ao banco por outro caminho (ex.: restauração de backup antigo).
+  MUST exibir o conteúdo publicado e a aparência escolhida sem aceitar nem executar nada que
+  venha dele, mesmo que dados inválidos tenham chegado ao banco por outro caminho (ex.:
+  restauração de backup antigo); nós inválidos MUST ser retirados e valores de aparência
+  inválidos MUST ser descartados (nunca exibidos como vieram).
 
 ### Key Entities
 
-- **Página**: título, endereço (slug), indicador de página inicial, indicador "somente com login", dono, área (opcional, FR-032), situação (rascunho, em revisão, publicada, com alterações não publicadas, despublicada),
-  último comentário de devolução, conteúdo
-  do rascunho, versão publicada atual, datas e autores da última edição e publicação.
-- **Versão publicada**: cópia imutável do conteúdo de uma página, do menu, do cabeçalho ou do
-  rodapé no momento da publicação, com número, data e autor; as 50 mais recentes são mantidas.
+- **Página**: título, endereço (slug), indicador de página inicial, indicador "somente com login", dono, área (opcional, FR-032), situação (rascunho, publicada, com alterações não publicadas, despublicada),
+  estado de revisão à parte (nenhum, em revisão, devolvida; FR-020b), último comentário de
+  devolução, conteúdo do rascunho, versão publicada atual, datas e autores da última edição e
+  publicação.
+- **Versão publicada**: cópia imutável do conteúdo de uma página, do menu, do cabeçalho, do
+  rodapé ou do tema no momento da publicação, com número, data e autor; as 50 mais recentes são
+  mantidas.
+- **Sessão de edição**: agrupamento dos salvamentos automáticos de uma pessoa num documento,
+  para a auditoria (FR-017a, FR-035), com início, último salvamento e motivo do encerramento.
 - **Bloco**: elemento da lista fechada, com tipo, versão de formato e campos validados; seções
   contêm outros blocos.
 - **Menu de navegação**: lista ordenada de itens (página interna, link externo ou grupo), até 2
   níveis, com rascunho e versão publicada.
-- **Layout global**: cabeçalho e rodapé do site, com rascunho e versão publicada.
+- **Layout global**: cabeçalho e rodapé do site, com rascunho e versão publicada; a permissão de
+  layout cobre também o tema, os modelos e as seções salvas compartilhadas (FR-031).
 - **Imagem**: arquivo enviado (PNG, JPEG ou WebP), com texto alternativo padrão, tamanho, tipo,
   quem enviou e onde é usada.
 - **Departamento**: unidade da organização exibida no diretório (campos em FR-027), com
@@ -522,20 +578,24 @@ seção; criar página por modelo; tentar uma cor de texto ilegível sobre o fun
   até 2.000 itens).
 - **SC-005**: As páginas públicas abrem por completo em até 2 segundos numa rede interna comum, e
   a primeira visita à página inicial transfere no máximo 500 KB, sem contar as imagens do
-  conteúdo (o construtor não pesa para o visitante).
+  conteúdo (o construtor não pesa para o visitante). Condições de medição: e2e com cache limpo e
+  rede emulada de 10 Mbit/s e 20 ms de RTT; "por completo" = evento `load` da página seguido de
+  500 ms sem requisição pendente.
 - **SC-006**: 100% das telas do site público e do construtor passam na verificação automática de
   acessibilidade WCAG 2.2 AA, e uma página completa pode ser montada e publicada só com teclado.
 - **SC-007**: 100% das tentativas de gravar conteúdo fora da lista fechada (bloco desconhecido,
   link com esquema proibido, campo extra, HTML livre) são recusadas pelo servidor.
-- **SC-008**: 100% das operações de edição, publicação e exclusão geram exatamente um evento de
-  auditoria (com as exceções da FR-035: sessão de salvamento automático e importação CSV), e 100% das operações testadas sem permissão são recusadas.
-- **SC-009**: Depois de restaurar um backup, páginas, menu, layout, diretório e imagens voltam
-  exatamente ao estado do momento do backup.
+- **SC-008**: 100% das operações listadas na FR-035 (inclusive tema, seções salvas, modelos e
+  exportação do diretório) geram exatamente um evento de auditoria (com as exceções da FR-035:
+  sessão de salvamento automático e importação CSV), e 100% das operações testadas sem
+  permissão são recusadas.
+- **SC-009**: Depois de restaurar um backup, páginas, menu, cabeçalho, rodapé, tema, seções
+  salvas, modelos, diretório e imagens voltam exatamente ao estado do momento do backup.
 
 ## Assumptions
 
 - Rascunho, pré-visualização, publicação e histórico valem igualmente para páginas, menu,
-  cabeçalho e rodapé (um único modelo mental; o sistema antigo não tinha pré-visualização de
+  cabeçalho, rodapé e tema (um único modelo mental; o sistema antigo não tinha pré-visualização de
   menu).
 - O texto é estruturado e limitado (FR-008), não HTML livre; isso dispensa um bloco de HTML e
   reduz o risco de conteúdo malicioso.
@@ -543,7 +603,7 @@ seção; criar página por modelo; tentar uma cor de texto ilegível sobre o fun
   banco e dos backups.
 - O endereço da página fica fixo depois da primeira publicação; não há redirecionamento de
   endereços antigos nesta fase.
-- Qualquer página pode ser a inicial; a inicial não pode ser excluída nem despublicada.
+- Qualquer página pode ser a inicial (regras da inicial na FR-004).
 - A busca desta fase cobre só o diretório (FR-029).
 - Menu e layout global têm permissões próprias, sem dono nem área.
 - Não há agendamento de publicação nesta fase (pode vir com as notícias na 003).

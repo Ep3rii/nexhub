@@ -62,7 +62,7 @@ manutenção. Aqui ficam só as rotas e regras novas.
   | `contrast_insufficient` | 400 `validation` | par de texto e fundo abaixo de 4,5:1 (3:1 para texto grande), no documento, no tema, ou num documento guardado ao publicar o tema; `fields: [{ path, ratio, minimum, foreground, background, doc? }]` (research R24) |
   | `contrast_image_overlay` | 400 `validation` | texto sobre imagem de fundo sem véu (P18); `fields` com o caminho do nó |
   | `section_root` | 400 `validation` | seção salva cuja raiz não é exatamente um nó `Section` |
-  | `limit_reached` | 409 `conflict` | mais de 200 seções salvas pessoais, 500 compartilhadas ou 100 modelos |
+  | `limit_reached` | 409 `conflict` | mais de 200 seções salvas pessoais da mesma pessoa, mais de 500 seções pessoais no total da instalação, mais de 500 compartilhadas ou mais de 100 modelos |
   | `unsupported_type` | 400 `validation` | imagem que não é PNG, JPEG nem WebP pelos bytes (FR-016) |
   | `image_dimensions` | 400 `validation` | lado acima de 8.192 px ou mais de 40 MP |
   | `image_animated` | 400 `validation` | APNG ou WebP animado |
@@ -74,7 +74,7 @@ manutenção. Aqui ficam só as rotas e regras novas.
   | `category_in_use` | 409 `conflict` | excluir uma categoria com itens |
   | `category_kind` | 400 `validation` | categoria de outro tipo (departamento × sistema) |
   | `department_cycle` | 400 `validation` | departamento superior que forma ciclo |
-  | `acronym_taken` / `name_taken` | 409 `conflict` | sigla ou nome de sistema duplicados |
+  | `acronym_taken` / `name_taken` | 409 `conflict` | sigla duplicada (`acronym_taken`); nome de sistema, de modelo de página ou de categoria do mesmo tipo duplicado, sem diferenciar maiúsculas (`name_taken`) |
   | `csv_invalid` | 422 `unprocessable` | arquivo ilegível, cabeçalho errado ou codificação inválida (csv-diretorio.md) |
   | `csv_too_large` | 413 `payload_too_large` | mais de 2 MiB ou mais de 2.000 linhas |
   | `plan_changed` | 409 `conflict` | o resultado da importação mudou entre a pré-visualização e a confirmação |
@@ -103,7 +103,7 @@ despublicada.
 
 | Método | Rota | Corpo | Resposta / regras |
 |---|---|---|---|
-| POST | `/public/auth/login` | `{ username, password }` | `200 { displayName, csrfToken, mustChangePassword }` + cookie de sessão `channel = "site"`; `401 unauthenticated` genérico; `429 locked` com `retryAfterSeconds`. Mesmas regras da 001 (scrypt, hash fictício, tempo constante, `Origin` obrigatório, isento só do token CSRF). Bloqueio pela chave `s:<usuário>`, com os parâmetros de `security.params`. No máximo 10 logins do site na fila do scrypt; acima disso, `429 locked` com `retryAfterSeconds: 1`. **Contas com o perfil Administrador não entram pelo site** (pendência P10): a resposta é o mesmo `401` genérico de senha errada, com o mesmo tempo, e a tentativa conta falha na chave `s:`. A tela de login do site diz, sem condicionar ao usuário digitado, que administradores entram pelo painel. Substitui a sessão anterior do navegador. Auditoria `auth.login` com `{ canal: "site" }` (a recusa de Administrador grava `outcome: denied` com `{ canal: "site", motivo: "perfil_administrador" }`). |
+| POST | `/public/auth/login` | `{ username, password }` | `200 { displayName, csrfToken, mustChangePassword }` + cookie de sessão `channel = "site"`; `401 unauthenticated` genérico; `429 locked` com `retryAfterSeconds`. Mesmas regras da 001 (scrypt, hash fictício, tempo constante, `Origin` obrigatório, isento só do token CSRF). Bloqueio pela chave `s:<usuário>`, com os parâmetros de `security.params`. No máximo 10 logins do site na fila do scrypt; acima disso, `429 locked` com `retryAfterSeconds: 1`. **Contas com o perfil Administrador não entram pelo site** (P10 aprovada; spec FR-037b): a resposta é o mesmo `401` genérico de senha errada, com o mesmo tempo, e a tentativa conta falha na chave `s:`. A tela de login do site diz, sem condicionar ao usuário digitado, que administradores entram pelo painel. Substitui a sessão anterior do navegador. Auditoria `auth.login` com `{ canal: "site" }` (a recusa de Administrador grava `outcome: denied` com `{ canal: "site", motivo: "perfil_administrador" }`). |
 | POST | `/public/auth/logout` | — | `204`; apaga a sessão (`sessionChannels: ["panel", "site"]`) e o cookie. Exige o token CSRF. Sempre ativa. Auditoria `auth.logout`. |
 | GET | `/public/auth/session` | — | `200 { authenticated: false }` ou `200 { authenticated: true, displayName, csrfToken, mustChangePassword }`. Nunca traz permissões, id ou perfil (Constituição I). Sempre ativa. |
 | POST | `/public/auth/password` | `{ currentPassword, newPassword }` | **Só a troca obrigatória**: aceita apenas sessão `site` com `mustChangePassword = true`. Rota `{ authenticated: true }`, `allowDuringPasswordChange`, `sessionChannels: ["site"]`: sessão `panel` recebe `401` (canal não aceito), e sessão `site` sem troca pendente recebe `403 forbidden`, auditado. A troca voluntária continua só em `/auth/password`, sob as faixas de IP. `204`; mesma política de senha da 001 (`400 validation/password_policy`); encerra as outras sessões `site` da conta e **mantém** as `panel`. Exige o token CSRF. A senha atual errada conta falha na chave `s:` e pode levar a `429 locked`. Auditoria `auth.password` com `{ canal: "site" }`. |
@@ -112,8 +112,8 @@ despublicada.
 
 | Método | Rota | Resposta |
 |---|---|---|
-| GET | `/site-css/<escopo>-<id>-<hash>.css` | Folha gerada (research R4; gramática em [blocks.md](blocks.md), "Geração das folhas de estilo"). Nome validado por `^(page\|header\|footer\|theme)-[0-9]{1,12}-[0-9a-f]{16}\.css$`. `escopo` + `id` apontam para `site_page_versions.id` (`page`) ou `site_global_versions.id` da chave (`header`, `footer`, `theme`). O servidor gera a folha a partir da versão, calcula o hash e responde `404` se o hash do nome não bate (versão do gerador mudou) ou se a versão não existe. Acesso: `theme`, `header` e `footer` públicos; `page` segue a página **atual**: publicada e sem "somente com login" → pública; "somente com login" → exige sessão válida (qualquer canal, sem troca de senha pendente); despublicada ou excluída → `404`; quem não tem acesso recebe o mesmo `404`. Cabeçalhos: `Content-Type: text/css; charset=utf-8`, `X-Content-Type-Options: nosniff`, `Cross-Origin-Resource-Policy: same-origin`, `Content-Security-Policy: default-src 'none'`; pública: `Cache-Control: public, max-age=31536000, immutable`; restrita: `Cache-Control: no-store` e `Vary: Cookie`. Sem faixas de IP. Durante a manutenção, `503`. |
-| GET | `/media/site/<sha256>.<png\|jpg\|webp>` | Bytes da imagem. O nome é validado por `^[0-9a-f]{64}\.(png\|jpg\|webp)$`, e o arquivo precisa ter linha em `site_images`. Sem faixas de IP. `Content-Type` vem do banco. O acesso depende de onde a imagem é usada, calculado pelo `site` a partir de `site_refs` numa consulta indexada (research R12): **(a) pública** — referenciada pela versão publicada de uma página sem "somente com login" ou pela versão publicada de `header`/`footer`: sem sessão, `Cache-Control: private, max-age=31536000, immutable`; **(b) restrita** — fora de (a) e referenciada pela versão publicada de uma página "somente com login": exige sessão válida de qualquer canal, sem troca de senha pendente; **(c) interna** — só em rascunhos, histórico, seções salvas, modelos ou sem referência: exige sessão `panel` com `site.pages: view` (ou `site.layout: view` quando a referência é de `header`/`footer`). Em (b) e (c), `Cache-Control: no-store` e `Vary: Cookie`, e quem não tem acesso recebe o mesmo `404` de imagem inexistente. Cabeçalhos em todos os casos: `Content-Security-Policy: default-src 'none'; sandbox`, `Content-Disposition: inline`, `X-Content-Type-Options: nosniff`, `Cross-Origin-Resource-Policy: same-origin`, `Referrer-Policy: same-origin`. `404` sem corpo útil quando não existe. Durante a manutenção, `503`. |
+| GET | `/site-css/<escopo>-<id>-<hash>.css` | Folha gerada (research R4; gramática em [blocks.md](blocks.md), "Geração das folhas de estilo"). Nome validado por `^(page\|header\|footer\|theme)-[0-9]{1,12}-[0-9a-f]{16}\.css$`. `escopo` + `id` apontam para `site_page_versions.id` (`page`) ou `site_global_versions.id` da chave (`header`, `footer`, `theme`). O servidor gera a folha a partir da versão, calcula o hash e responde `404` se o hash do nome não bate (versão do gerador mudou) ou se a versão não existe. Acesso: `theme`, `header` e `footer` públicos; `page` segue a página **atual**: publicada e sem "somente com login" → pública; "somente com login" → exige sessão válida (qualquer canal, sem troca de senha pendente); despublicada ou excluída → `404`; quem não tem acesso recebe o mesmo `404`. Cabeçalhos: `Content-Type: text/css; charset=utf-8`, `X-Content-Type-Options: nosniff`, `Cross-Origin-Resource-Policy: same-origin`, `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`, `Referrer-Policy: same-origin`; pública: `Cache-Control: public, max-age=31536000, immutable`; restrita: `Cache-Control: no-store` e `Vary: Cookie`. Sem faixas de IP. Durante a manutenção, `503`. |
+| GET | `/media/site/<sha256>.<png\|jpg\|webp>` | Bytes da imagem. O nome é validado por `^[0-9a-f]{64}\.(png\|jpg\|webp)$`, e o arquivo precisa ter linha em `site_images`. Sem faixas de IP. `Content-Type` vem do banco. O acesso depende de onde a imagem é usada, calculado pelo `site` a partir de `site_refs` numa consulta indexada (research R12): **(a) pública** — referenciada pela versão publicada de uma página sem "somente com login" ou pela versão publicada de `header`/`footer`: sem sessão, `Cache-Control: private, max-age=31536000, immutable`; **(b) restrita** — fora de (a) e referenciada pela versão publicada de uma página "somente com login": exige sessão válida de qualquer canal, sem troca de senha pendente; **(c) interna** — só em rascunhos, histórico, seções salvas, modelos ou sem referência: exige sessão `panel` com `site.pages: view` (ou `site.layout: view` quando a referência é de `header`/`footer`). Em (b) e (c), `Cache-Control: no-store` e `Vary: Cookie`, e quem não tem acesso recebe o mesmo `404` de imagem inexistente. Cabeçalhos em todos os casos: `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'; sandbox`, `Content-Disposition: inline`, `X-Content-Type-Options: nosniff`, `Cross-Origin-Resource-Policy: same-origin`, `Referrer-Policy: same-origin`. `404` sem corpo útil quando não existe. Durante a manutenção, `503`. |
 
 As duas rotas são montadas pelo núcleo a partir de uma extensão **genérica** do contrato de
 módulo (Constituição III), com duas variantes:
@@ -157,9 +157,11 @@ acima. `immutable` vira `Cache-Control: public, max-age=31536000, immutable` nas
 **depois** de `next()` e sobrescreve os existentes (`overwrite` ligado por padrão), então
 trocaria a CSP `sandbox` pela CSP global. Por isso o núcleo registra o `secureHeaders` global
 com exceção dos `mount` de `publicFiles` (o middleware chama `next()` direto quando o caminho
-começa por um `mount`), e a rota de arquivos aplica o próprio conjunto fixo. Um teste de
-integração confere o valor **exato** de `Content-Security-Policy`, `Cache-Control`,
-`X-Content-Type-Options` e `Cross-Origin-Resource-Policy` na resposta de
+começa por um `mount`), e a rota de arquivos aplica o próprio conjunto fixo, que repete os
+cabeçalhos exigidos pelo Princípio I da constituição (CSP restritiva com `frame-ancestors
+'none'`, que não herda do `default-src`; `X-Content-Type-Options`; `Referrer-Policy`). Um teste
+de integração confere o valor **exato** de `Content-Security-Policy`, `Cache-Control`,
+`X-Content-Type-Options`, `Cross-Origin-Resource-Policy` e `Referrer-Policy` na resposta de
 `/media/site/<sha>.png` nos três casos de acesso e de `/site-css/page-…` nos casos público,
 restrito e com hash errado.
 
@@ -263,7 +265,7 @@ alcance), só a dona lê e altera (de outra pessoa → `404`). Seções **compar
 | GET | `/site/sections?scope=mine\|shared\|all&q=` | `{ items: [{ id, name, description, shared, owner: { id, displayName }, updatedAt, nodeCount }] }` |
 | GET | `/site/sections/:id` | `{ id, name, description, shared, doc, theme, version }`; `doc` migrado e resolvido; `theme` publicado, como nas páginas |
 | POST | `/site/sections` | `{ name, description?, shared?, doc }` → `201 { id, version }`. `doc` com `scope: "section"` e exatamente um `Section` na raiz (`400 section_root`); validação de rascunho e contraste; `409 limit_reached` acima dos limites |
-| PATCH | `/site/sections/:id` | `{ name?, description?, shared?, doc?, version }` → `{ version }` |
+| PATCH | `/site/sections/:id` | `{ name?, description?, shared?, doc?, version }` → `{ version }`. Mudar `shared` conta como criar no grupo de destino (data-model.md, `site_sections`): `409 limit_reached` se compartilhar passar das 500 compartilhadas ou se deixar de compartilhar passar das 200 pessoais da dona ou das 500 pessoais no total |
 | DELETE | `/site/sections/:id?version=` | `204`. Não afeta as páginas que já usaram a seção (cópias independentes) |
 
 Inserir uma seção salva numa página não tem rota própria: o editor lê a seção, troca os ids
@@ -277,7 +279,7 @@ Leitura com `site.pages: create`; gestão com `site.layout: edit`.
 |---|---|---|
 | GET | `/site/templates` | `{ items: [{ id, name, description, position, updatedAt }] }`, em ordem de `position` |
 | GET | `/site/templates/:id` | `{ id, name, description, position, doc, theme, version }`; `doc` migrado e resolvido; `theme` publicado, como nas páginas |
-| POST | `/site/templates` | `{ name, description?, doc }` → `201 { id, version }`. Também a partir de uma página: o editor envia o documento da página aberta ("Salvar como modelo"). Validação de rascunho e contraste; `409 limit_reached` acima de 100 |
+| POST | `/site/templates` | `{ name, description?, doc }` → `201 { id, version }`. Também a partir de uma página: o editor envia o documento da página aberta ("Salvar como modelo"). Validação de rascunho e contraste; `409 limit_reached` acima de 100; `409 name_taken` com nome já usado (também no `PATCH`) |
 | PATCH | `/site/templates/:id` | `{ name?, description?, position?, doc?, version }` → `{ version }` |
 | DELETE | `/site/templates/:id?version=` | `204`. As páginas criadas a partir dele não mudam |
 
@@ -286,7 +288,7 @@ Leitura com `site.pages: create`; gestão com `site.layout: edit`.
 | Método | Rota | Ação | Corpo / resposta |
 |---|---|---|---|
 | POST | `/site/images` | edit | Corpo bruto (`application/octet-stream`), em stream para `data/tmp` com contador. Acima do limite dá `413 payload_too_large` e o parcial é removido. Validação e saneamento conforme research R11. Resposta `201 { id, sha256, src, mime, bytes, width, height, altDefault, duplicate }`, ou `200` com `duplicate: true` se o mesmo conteúdo já existe. |
-| GET | `/site/images?q=&page=&pageSize=` | view | paginado: `{ items: [{ id, src, mime, bytes, width, height, altDefault, uploadedAt, uploadedBy, usageCount }] }` |
+| GET | `/site/images?q=&page=&pageSize=` | view | paginado: `{ items: [{ id, src, mime, bytes, width, height, altDefault, uploadedAt, uploadedBy, usageCount }], maxBytes }`. `maxBytes` é o limite efetivo de envio (`NEXHUB_IMAGE_MAX_BYTES`), que o painel usa na recusa antes do envio e na mensagem (FR-016, research R11) |
 | GET | `/site/images/:id` | view | `{ ...item, usage: [{ kind: "page" \| "nav" \| "header" \| "footer" \| "section" \| "template", id?, title?, where: "draft" \| "live" \| "history" \| "saved" }], hidden: { pages, personalSections }, version }` ("onde é usada"). Usos em páginas que quem pede não pode ver e em seções pessoais de outras pessoas só entram nas contagens de `hidden` (data-model, "Permissões") |
 | PATCH | `/site/images/:id` | edit | `{ altDefault, version }` → `{ version }` |
 | DELETE | `/site/images/:id?version=` | delete | `204`; `409 image_in_use` com a lista de usos, filtrada como em `GET /site/images/:id` |
@@ -296,7 +298,7 @@ Leitura com `site.pages: create`; gestão com `site.layout: edit`.
 | Método | Rota | Ação | Corpo / resposta |
 |---|---|---|---|
 | GET | `/directory/categories?kind=` | view | `{ items: [{ id, kind, name, position, itemCount, version }] }` |
-| POST | `/directory/categories` | create | `{ kind, name }` → `201 { id, version }` |
+| POST | `/directory/categories` | create | `{ kind, name }` → `201 { id, version }`; `409 name_taken` com nome já usado no mesmo tipo (também no `PATCH`) |
 | PATCH | `/directory/categories/:id` | edit | `{ name, version }` |
 | DELETE | `/directory/categories/:id?version=` | delete | `204`; `409 category_in_use` |
 | GET | `/directory/departments?q=&categoryId=&active=&page=&pageSize=` | view | paginado; todos os campos, inclusive os ocultos no site |
