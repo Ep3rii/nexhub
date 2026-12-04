@@ -261,6 +261,10 @@ type Responsive = { hide?: { mobile?: true; tablet?: true; desktop?: true } };
   nó). O teste `blocks-registry.test.ts` renderiza cada tipo com as props de exemplo
   preenchidas (todos os textos opcionais com conteúdo) e falha se o resultado tem texto visível
   e `textBearing` devolve `false`, para que um bloco novo com texto não escape do contraste.
+- **Contraste não textual (WCAG 1.4.11)**: não é verificado para o fundo do `Button` contra o
+  pai nem para bordas e sombras. O rótulo do `Button` identifica o controle e é verificado como
+  texto contra o fundo efetivo do próprio botão; bordas e sombras são decorativas nos blocos da
+  v1. Justificativa em research R24.
 - **Imagem de fundo**: se há nó verificado sob ela sem fundo próprio, `overlay` é obrigatório
   (`contrast_image_overlay`). O fundo efetivo é o véu composto sobre preto e sobre branco
   (`a·C + (1−a)·P`); os dois precisam passar. Um véu com `{ token }` é resolvido com o tema
