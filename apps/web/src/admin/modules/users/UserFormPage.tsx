@@ -37,6 +37,7 @@ export default function UserFormPage({ params }: { params: Params }) {
   const isNew = params.id === undefined;
   const id = Number(params.id);
   const { api, can } = useSession();
+  const [temporary, setTemporary] = useState<string | null>(null);
   const me = useMe();
   const toast = useToast();
 
@@ -59,23 +60,65 @@ export default function UserFormPage({ params }: { params: Params }) {
   if (roles.busy && !roles.data) return <Loading />;
 
   return (
-    <UserForm
-      // remonta o formulário quando os dados mudam (ex.: após salvar ou desativar)
-      key={user.data ? `${user.data.id}:${user.data.version}` : "novo"}
-      user={user.data}
-      roleOptions={(roles.data?.items ?? []).filter(
-        (r) => me.isAdmin || !r.isSystem || r.id === user.data?.role.id,
-      )}
-      canEdit={isNew ? can("access.users", "create") : can("access.users", "edit")}
-      canDelete={can("access.users", "delete")}
-      onSaved={(u, created) => {
-        toast({ title: created ? "Usuário criado" : "Alterações salvas", variant: "success" });
-        if (created) navigate(`/admin/usuarios/${u.id}`, { replace: true });
-        else user.setData(u);
-      }}
-      onReload={user.reload}
-      api={api}
-    />
+    <>
+      <UserForm
+        // remonta o formulário quando os dados mudam (ex.: após salvar ou desativar)
+        key={user.data ? `${user.data.id}:${user.data.version}` : "novo"}
+        user={user.data}
+        roleOptions={(roles.data?.items ?? []).filter(
+          (r) => me.isAdmin || !r.isSystem || r.id === user.data?.role.id,
+        )}
+        canEdit={isNew ? can("access.users", "create") : can("access.users", "edit")}
+        canDelete={can("access.users", "delete")}
+        onSaved={(u, created) => {
+          toast({ title: created ? "Usuário criado" : "Alterações salvas", variant: "success" });
+          if (created) navigate(`/admin/usuarios/${u.id}`, { replace: true });
+          else user.setData(u);
+        }}
+        onReload={user.reload}
+        onTemporary={setTemporary}
+      />
+      {temporary ? <TemporaryPasswordDialog password={temporary} onClose={() => setTemporary(null)} /> : null}
+    </>
+  );
+}
+
+/** Senha temporária exibida uma única vez (FR-018). */
+function TemporaryPasswordDialog({ password, onClose }: { password: string; onClose: () => void }) {
+  const toast = useToast();
+  return (
+    <Dialog
+      open
+      role="alertdialog"
+      onClose={() => onClose()}
+      title="Senha temporária"
+      description="Anote ou copie agora: ela não aparece de novo. Entregue-a pessoalmente."
+      footer={<Button onClick={() => onClose()}>Já anotei</Button>}
+    >
+      <p className="flex items-center gap-2">
+        <code className="rounded bg-slate-100 px-3 py-2 font-mono text-lg tracking-wide text-slate-900">
+          {password}
+        </code>
+        <Button
+          variant="ghost"
+          aria-label="Copiar senha temporária"
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(password);
+              toast({ title: "Senha copiada", variant: "success" });
+            } catch {
+              toast({
+                title: "Não foi possível copiar",
+                description: "Selecione e copie manualmente.",
+                variant: "error",
+              });
+            }
+          }}
+        >
+          <Copy aria-hidden="true" className="size-4" />
+        </Button>
+      </p>
+    </Dialog>
   );
 }
 
@@ -86,7 +129,7 @@ function UserForm({
   canDelete,
   onSaved,
   onReload,
-  api,
+  onTemporary,
 }: {
   user: UserDto | null;
   roleOptions: { id: number; name: string; isSystem: boolean }[];
@@ -94,8 +137,10 @@ function UserForm({
   canDelete: boolean;
   onSaved: (u: UserDto, created: boolean) => void;
   onReload: () => void;
-  api: ReturnType<typeof useSession>["api"];
+  /** A senha temporária fica com a página: o formulário remonta quando a versão muda. */
+  onTemporary: (password: string) => void;
 }) {
+  const { api } = useSession();
   const me = useMe();
   const toast = useToast();
   const [username, setUsername] = useState("");
@@ -107,7 +152,6 @@ function UserForm({
   const [problem, setProblem] = useState<Problem | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState<Confirm>(null);
-  const [temporary, setTemporary] = useState<string | null>(null);
 
   // conta de administrador só é gerenciada por administrador (o servidor recusa com 403)
   const locked = Boolean(user?.role.isSystem && !me.isAdmin);
@@ -177,7 +221,7 @@ function UserForm({
           undefined,
           resetPasswordResponseSchema,
         );
-        setTemporary(res.temporaryPassword);
+        onTemporary(res.temporaryPassword);
         onReload();
       } else {
         await api.delete(`/users/${user.id}`);
@@ -364,41 +408,6 @@ function UserForm({
             </>
           }
         />
-      ) : null}
-
-      {temporary ? (
-        <Dialog
-          open
-          role="alertdialog"
-          onClose={() => setTemporary(null)}
-          title="Senha temporária"
-          description="Anote ou copie agora: ela não aparece de novo. Entregue-a pessoalmente."
-          footer={<Button onClick={() => setTemporary(null)}>Já anotei</Button>}
-        >
-          <p className="flex items-center gap-2">
-            <code className="rounded bg-slate-100 px-3 py-2 font-mono text-lg tracking-wide text-slate-900">
-              {temporary}
-            </code>
-            <Button
-              variant="ghost"
-              aria-label="Copiar senha temporária"
-              onClick={async () => {
-                try {
-                  await navigator.clipboard.writeText(temporary);
-                  toast({ title: "Senha copiada", variant: "success" });
-                } catch {
-                  toast({
-                    title: "Não foi possível copiar",
-                    description: "Selecione e copie manualmente.",
-                    variant: "error",
-                  });
-                }
-              }}
-            >
-              <Copy aria-hidden="true" className="size-4" />
-            </Button>
-          </p>
-        </Dialog>
       ) : null}
     </section>
   );

@@ -142,6 +142,30 @@ describe("usuários", () => {
     }
   });
 
+  it("a senha temporária continua visível depois da recarga com a versão nova (revisão T114)", async () => {
+    fakeFetch({
+      "GET /auth/me": () => json(200, me()),
+      "GET /users/3": [
+        () => json(200, user()),
+        () => json(200, user({ version: 2, mustChangePassword: true })),
+      ],
+      "GET /users/role-options": () => json(200, roleOptions),
+      "POST /users/3/reset-password": () => json(200, { temporaryPassword: "Tmp-abc-123-xyz" }),
+    });
+    await render("/admin/usuarios/3");
+    await until(() => byText("button", "Gerar senha temporária") !== undefined);
+    act(() => byText("button", "Gerar senha temporária")?.click());
+    await until(() => text(document.body).includes("Gerar senha temporária?"));
+    const confirm = [...document.body.querySelectorAll<HTMLElement>('[role="alertdialog"] button')].find(
+      (b) => b.textContent?.trim() === "Gerar senha",
+    );
+    act(() => confirm?.click());
+    await until(() => text(document.body).includes("Tmp-abc-123-xyz"));
+    // a ficha recarregou (versão 2) e a senha segue na tela
+    await new Promise((r) => setTimeout(r, 50));
+    expect(text(document.body)).toContain("Tmp-abc-123-xyz");
+  });
+
   it("desativar pede confirmação e manda a versão atual", async () => {
     let sent: unknown;
     fakeFetch({
