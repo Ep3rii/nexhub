@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 // `npm run package` (T054): build do web e do servidor → release/modelo-intranet-<versão>.zip
-// com dist/ (inclui THIRD-PARTY-LICENSES.txt), setup.mjs, scripts/setup/ e deploy/. Um único pacote para Windows e Linux.
+// com dist/, LICENSES/ (avisos de terceiros, T113), setup.mjs, scripts/setup/ e deploy/. Um único
+// pacote para Windows e Linux.
 
 import { execSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
+import { writeLicenses } from "./licenses.mjs";
 import { ensureWinsw } from "./winsw.mjs";
 import { writeZip } from "./zip.mjs";
 
@@ -36,42 +38,6 @@ function assertNoCrlf(paths) {
   }
 }
 
-/** Licenças das dependências de produção (transitivas) que vão dentro do bundle. */
-function writeThirdPartyLicenses(outFile) {
-  const seen = new Map();
-  const resolvePkg = (dep, fromDir) => {
-    for (let dir = fromDir; ; dir = dirname(dir)) {
-      const candidate = join(dir, "node_modules", dep, "package.json");
-      if (existsSync(candidate)) return dirname(candidate);
-      if (dirname(dir) === dir) return null;
-    }
-  };
-  const visit = (dir) => {
-    const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
-    for (const dep of Object.keys(pkg.dependencies ?? {})) {
-      if (dep.startsWith("@mi/")) continue;
-      const depDir = resolvePkg(dep, dir);
-      if (!depDir || seen.has(depDir)) continue;
-      const depPkg = JSON.parse(readFileSync(join(depDir, "package.json"), "utf8"));
-      const licenseFile = readdirSync(depDir).find((f) => /^(licen[cs]e|copying)/i.test(f));
-      seen.set(depDir, {
-        id: `${depPkg.name}@${depPkg.version}`,
-        license: typeof depPkg.license === "string" ? depPkg.license : "desconhecida",
-        text: licenseFile
-          ? readFileSync(join(depDir, licenseFile), "utf8").trim()
-          : "(sem arquivo de licença no pacote)",
-      });
-      visit(depDir);
-    }
-  };
-  visit(join(root, "apps", "server"));
-  visit(join(root, "apps", "web"));
-  const entries = [...seen.values()].sort((a, b) => a.id.localeCompare(b.id));
-  const rule = "=".repeat(72);
-  const body = entries.map((e) => `${rule}\n${e.id} (${e.license})\n${rule}\n${e.text}\n`);
-  writeFileSync(outFile, `Licenças de terceiros incluídas no Modelo Intranet\n\n${body.join("\n")}`);
-}
-
 console.log("1/4 build do web e do servidor…");
 rmSync(join(root, "dist"), { recursive: true, force: true });
 execSync("npm run build", { cwd: root, stdio: "inherit" });
@@ -80,7 +46,7 @@ console.log("2/4 WinSW (download com hash conferido)…");
 await ensureWinsw(join(root, "deploy", "windows"));
 
 console.log("3/4 licenças de terceiros…");
-writeThirdPartyLicenses(join(root, "dist", "THIRD-PARTY-LICENSES.txt"));
+console.log(`   ${writeLicenses(root, join(root, "dist", "LICENSES"))} componentes em LICENSES/`);
 
 console.log("4/4 zip…");
 const include = [
@@ -99,7 +65,10 @@ const outFile = join(outDir, `${name}.zip`);
 writeZip(
   outFile,
   include.map((p) => {
-    const rel = relative(root, p).replaceAll("\\", "/");
+    // dist/LICENSES/ vai para a raiz do pacote
+    const rel = relative(root, p)
+      .replaceAll("\\", "/")
+      .replace(/^dist\/LICENSES\//, "LICENSES/");
     return { name: `${name}/${rel}`, path: p, mode: /\.(mjs|sh)$/.test(rel) ? 0o755 : 0o644 };
   }),
 );

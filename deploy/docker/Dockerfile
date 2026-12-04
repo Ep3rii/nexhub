@@ -11,7 +11,7 @@ COPY apps/web/package.json apps/web/
 COPY packages/shared/package.json packages/shared/
 RUN npm ci --no-audit --no-fund
 COPY . .
-RUN npm run build
+RUN npm run build && node scripts/licenses.mjs dist/LICENSES
 
 FROM node:26-slim
 ENV NODE_ENV=production \

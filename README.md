@@ -145,4 +145,5 @@ Para reportar uma vulnerabilidade, veja o [SECURITY.md](SECURITY.md). O históri
 está no [CHANGELOG.md](CHANGELOG.md).
 
 Software proprietário, todos os direitos reservados; o uso depende de autorização dos mantenedores.
-As licenças dos componentes de terceiros vão no pacote, em `dist/THIRD-PARTY-LICENSES.txt`.
+Os avisos e licenças dos componentes de terceiros vão no pacote, na pasta `LICENSES/` (índice em
+`LICENSES/LEIA-ME.txt`), e na imagem Docker, em `dist/LICENSES/`.
