@@ -1,7 +1,7 @@
 # Contrato: CSV do Diretório (FR-027a)
 
 Importação e exportação de departamentos e sistemas. As rotas estão em [api.md](api.md)
-(`/directory/template.csv`, `/directory/export.csv`, `/directory/import/preview` e
+(`/directory/sample.csv`, `/directory/export.csv`, `/directory/import/preview` e
 `/directory/import/commit`), e as decisões em [../research.md](../research.md) (R18). Cada
 arquivo tem **um tipo só**: `kind=departments` ou `kind=systems`.
 
@@ -130,9 +130,9 @@ importação nunca a altera.
 
 ## Planilha de exemplo para download
 
-`GET /directory/template.csv?kind=` devolve o cabeçalho completo e uma linha de exemplo
+`GET /directory/sample.csv?kind=` devolve o cabeçalho completo e uma linha de exemplo
 fictícia:
 - departamentos: `ADM;Administração;;Áreas-meio;(61) 3333-0000;1234;adm@exemplo.org;Bloco A, sala 1;8h às 18h;;10;sim`;
 - sistemas: `Protocolo;https://protocolo.exemplo.org;Atendimento;Abertura e consulta de processos;ADM;interno;10;sim`.
 
-A planilha de exemplo também tem BOM (o termo "modelo" fica reservado ao modelo de página). Baixá-lo não gera evento de auditoria.
+A planilha de exemplo também tem BOM (o termo "modelo" fica reservado ao modelo de página). Baixá-la não gera evento de auditoria.

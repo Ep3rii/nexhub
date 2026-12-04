@@ -106,6 +106,8 @@ FR-010d).
 | rev | INTEGER | |
 | created_by / created_at | INTEGER NULL / TEXT | |
 
+Retenção (FR-021): a mesma poda das páginas, por `key` (versões com `number ≤ n + 1 − 50`).
+
 ### site_sections (seções salvas, FR-010c)
 
 | Campo | Tipo | Regras |
@@ -300,7 +302,7 @@ O nome é sempre público.
 | return | `publish` | `pending`; comentário 1–500 | `returned` com o comentário; encerra as sessões abertas | `site.page.return` |
 | publish | `publish` | conferidos **nesta ordem**: `draftRev` igual (senão `409 rev_mismatch`), `version` igual (senão `409 version_mismatch`), validação de publicação (completude, imagens existentes) e contraste com o tema publicado (senão `400`), página inicial nunca "somente com login" | versão n+1; `live_version_id`, `live_rev`, `first_published_at` (se nulo), `published_*`; `review_state = none`; encerra as sessões abertas; poda > 50 | `site.page.publish` |
 | unpublish | `publish` | publicada; não é a inicial | `live_version_id = NULL` (`first_published_at` fica) | `site.page.unpublish` |
-| restore(n) | `edit` | versão n existe; `version` igual; contraste da versão n com o tema publicado atual | documento, título e "somente com login" da versão n viram o rascunho; `draft_rev++`; `pending` → `none`; encerra as sessões abertas | `site.page.restore` |
+| restore(n) | `edit` | versão n existe; `version` igual; contraste da versão n com o tema publicado atual; na página inicial, versão n não "somente com login" (senão `409 home_login_only`) | documento, título e "somente com login" da versão n viram o rascunho; `draft_rev++`; `pending` → `none`; encerra as sessões abertas | `site.page.restore` |
 | setHome | `publish` na página nova **e** na atual | alvo publicado e não "somente com login" | troca o `is_home` numa transação | `site.page.sethome` |
 | delete | `delete` (Editor tem `all`) | não é a inicial; `version` igual | apaga a página, as versões (`CASCADE`), as `site_refs` de origem e as sessões de edição; as referências de destino ficam e passam a apontar para uma página indisponível | `site.page.delete` |
 
@@ -310,8 +312,8 @@ para `nav`; `site.layout` para `header`, `footer` e `theme`. O contraste de `hea
 é conferido com o tema publicado ao salvar, publicar e restaurar, como nas páginas. O `theme`
 ao salvar e ao restaurar confere só as regras do próprio tema, porque vira **rascunho** (que
 nenhum documento usa). Publicar o **tema** verifica o contraste do tema novo em todos os
-documentos guardados (rascunhos e versões publicadas de páginas, `header` e `footer`, seções
-salvas e modelos) e recusa com a lista se algum falhar (research R24). A verificação pesada roda
+documentos guardados (rascunhos e versão publicada atual de páginas, `header` e `footer`, seções
+salvas e modelos; o histórico não entra) e recusa com a lista se algum falhar (research R24). A verificação pesada roda
 antes, numa leitura; a transação de publicação só reconfere os documentos cuja marca
 (`draft_rev` ou `version`) mudou desde então, e os novos. Auditoria
 `site.<chave>.update|publish|restore`.
