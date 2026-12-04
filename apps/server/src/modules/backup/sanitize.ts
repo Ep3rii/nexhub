@@ -1,6 +1,6 @@
 import { DatabaseSync } from "node:sqlite";
 import { type ModuleMigrations, migrate } from "../../core/db/migrator.ts";
-import { AppError } from "../../core/http/errors.ts";
+import { invalidBackup } from "./format.ts";
 
 /**
  * Higiene do banco restaurado (revisão T097, F1). Um backup, principalmente um não verificado,
@@ -20,9 +20,6 @@ interface SchemaItem {
   tbl_name: string;
   sql: string | null;
 }
-
-const invalid = (message = "O arquivo não é um backup válido ou foi alterado.") =>
-  new AppError("unprocessable", { reason: "invalid_backup", message });
 
 function objects(db: DatabaseSync): SchemaItem[] {
   return db
@@ -55,7 +52,7 @@ export function openStaged(path: string): DatabaseSync {
   const check = db.prepare("PRAGMA integrity_check").all() as Array<{ integrity_check: string }>;
   if (check.length !== 1 || check[0]?.integrity_check !== "ok") {
     db.close();
-    throw invalid("O banco de dados do backup está corrompido.");
+    throw invalidBackup("O banco de dados do backup está corrompido.");
   }
   return db;
 }
@@ -88,7 +85,7 @@ export function sanitizeSchema(staged: DatabaseSync, reference: Map<string, Sche
   }
   // as tabelas oficiais precisam existir depois da migração
   for (const ref of reference.values()) {
-    if (ref.type === "table" && !present.has(ref.name)) throw invalid();
+    if (ref.type === "table" && !present.has(ref.name)) throw invalidBackup();
   }
   return removed;
 }

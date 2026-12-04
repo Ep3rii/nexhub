@@ -7,7 +7,7 @@ import { ZodError } from "zod";
 import { DbClosedError } from "../db/connection.ts";
 import { maintenanceMiddleware } from "../maintenance/index.ts";
 import type { Core } from "../modules/registry.ts";
-import type { AppEnv } from "../modules/types.ts";
+import type { AppEnv, SessionInfo } from "../modules/types.ts";
 import { CidrList } from "./cidr.ts";
 import { resolveClientIp } from "./client-ip.ts";
 import { AppError } from "./errors.ts";
@@ -162,4 +162,20 @@ export async function readJson<T>(c: import("hono").Context, schema: { parse(v: 
     throw new AppError("validation", { message: "Corpo da requisição não é um JSON válido." });
   }
   return schema.parse(raw);
+}
+
+/** Sessão da requisição (rotas autenticadas); sem sessão → `401`. */
+export function requireSession(c: import("hono").Context<AppEnv>): SessionInfo {
+  const session = c.get("session");
+  if (!session) throw new AppError("unauthenticated");
+  return session;
+}
+
+/** Parâmetro `:id` numérico positivo; qualquer outra coisa → `404` com a mensagem dada. */
+export function idParam(c: import("hono").Context, message?: string): number {
+  const id = Number(c.req.param("id"));
+  if (!Number.isSafeInteger(id) || id < 1) {
+    throw new AppError("not_found", message ? { message } : {});
+  }
+  return id;
 }

@@ -1,5 +1,6 @@
 import { AUDIT_EXPORT_MAX_ROWS, type AuditEventDto, auditFilterSchema, auditQuerySchema } from "@mi/shared";
-import type { CoreContext, Router, SessionInfo } from "../../core/modules/types.ts";
+import { requireSession } from "../../core/http/app.ts";
+import type { CoreContext, Router } from "../../core/modules/types.ts";
 import type { AuditRepo } from "./repo.ts";
 
 /**
@@ -47,7 +48,7 @@ export function auditRoutes(r: Router, ctx: CoreContext, repo: AuditRepo): void 
     const filter = auditFilterSchema.parse(c.req.query());
     const total = repo.count(filter);
     const truncated = total > AUDIT_EXPORT_MAX_ROWS;
-    const { user } = c.get("session") as SessionInfo;
+    const { user } = requireSession(c);
     ctx.audit.record({
       userId: user.id,
       username: user.username,

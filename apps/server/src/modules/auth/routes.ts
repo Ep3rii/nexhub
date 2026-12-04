@@ -1,7 +1,7 @@
 import { changePasswordRequestSchema, loginRequestSchema } from "@mi/shared";
 import type { Context } from "hono";
 import { passwordProblem } from "../../core/crypto/password-policy.ts";
-import { readJson } from "../../core/http/app.ts";
+import { readJson, requireSession } from "../../core/http/app.ts";
 import { AppError } from "../../core/http/errors.ts";
 import { clearSessionCookie, setSessionCookie } from "../../core/http/session-middleware.ts";
 import type { AppEnv, CoreContext, Router, SessionInfo } from "../../core/modules/types.ts";
@@ -123,7 +123,7 @@ export function authRoutes(router: Router, ctx: CoreContext, passwords: AuthPass
     "/auth/logout",
     { access: { authenticated: true }, allowDuringPasswordChange: true, fixture: { expect: 204 } },
     (c) => {
-      const session = c.get("session") as SessionInfo;
+      const session = requireSession(c);
       sessions().destroy(session.sessionId);
       clearSessionCookie(c, ctx.config);
       ctx.audit.record({
@@ -141,7 +141,7 @@ export function authRoutes(router: Router, ctx: CoreContext, passwords: AuthPass
     "/auth/me",
     { access: { authenticated: true }, allowDuringPasswordChange: true, fixture: { expect: 200 } },
     async (c) => {
-      const session = c.get("session") as SessionInfo;
+      const session = requireSession(c);
       const { isAdmin, grants } = await ctx.providers.permissionProvider.grantsFor(session.user.id);
       return c.json({
         user: publicUser(session.user),
@@ -179,7 +179,7 @@ export function authRoutes(router: Router, ctx: CoreContext, passwords: AuthPass
       },
     },
     async (c) => {
-      const session = c.get("session") as SessionInfo;
+      const session = requireSession(c);
       const body = await readJson(c, changePasswordRequestSchema);
       const ip = c.get("ip");
       const deny = (field: string, message: string) => {

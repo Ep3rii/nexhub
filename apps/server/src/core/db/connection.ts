@@ -114,7 +114,3 @@ export function transaction<T>(db: DatabaseSync, fn: () => T): T {
     throw err;
   }
 }
-
-export function nowIso(clock: () => Date = () => new Date()): string {
-  return clock().toISOString();
-}

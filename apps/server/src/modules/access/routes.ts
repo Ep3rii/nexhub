@@ -8,9 +8,8 @@ import {
   userPatchSchema,
 } from "@mi/shared";
 import type { Context } from "hono";
-import { readJson } from "../../core/http/app.ts";
-import { AppError } from "../../core/http/errors.ts";
-import type { AppEnv, CoreContext, Router, SessionInfo } from "../../core/modules/types.ts";
+import { idParam, readJson, requireSession } from "../../core/http/app.ts";
+import type { AppEnv, CoreContext, Router } from "../../core/modules/types.ts";
 import type { AreasService } from "./areas.service.ts";
 import type { RolesService } from "./roles.service.ts";
 import { FIXTURES } from "./routes.fixtures.ts";
@@ -30,12 +29,6 @@ export interface AccessRouteServices {
 
 type C = Context<AppEnv>;
 
-function idParam(c: C): number {
-  const id = Number(c.req.param("id"));
-  if (!Number.isSafeInteger(id) || id < 1) throw new AppError("not_found");
-  return id;
-}
-
 /** Campos que mudaram, no formato `{ campo: { de, para } }` da auditoria. */
 function diff(before: Record<string, unknown>, after: Record<string, unknown>, keys: string[]) {
   const out: Record<string, { de: unknown; para: unknown }> = {};
@@ -48,7 +41,7 @@ function diff(before: Record<string, unknown>, after: Record<string, unknown>, k
 }
 
 export function accessRoutes(r: Router, ctx: CoreContext, s: AccessRouteServices): void {
-  const session = (c: C) => c.get("session") as SessionInfo;
+  const session = requireSession;
 
   async function actor(c: C): Promise<Actor> {
     const { user, sessionId } = session(c);

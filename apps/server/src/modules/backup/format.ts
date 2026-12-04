@@ -33,12 +33,7 @@ import {
   unwrapExport,
   verifyDigest,
 } from "../../core/crypto/backup-keyring.ts";
-import {
-  CHUNK_SIZE,
-  createDecryptStream,
-  createEncryptStream,
-  StreamAuthError,
-} from "../../core/crypto/stream-aead.ts";
+import { CHUNK_SIZE, createDecryptStream, createEncryptStream } from "../../core/crypto/stream-aead.ts";
 import { AppError } from "../../core/http/errors.ts";
 
 /**
@@ -127,7 +122,8 @@ export type HeaderInput = Pick<
   "appVersion" | "createdAt" | "snapshotAt" | "originKind" | "schemaVersions" | "paths"
 >;
 
-const invalid = (message = "O arquivo não é um backup válido ou foi alterado.") =>
+/** `422 invalid_backup`; usado também pela restauração e pela higiene do banco. */
+export const invalidBackup = (message = "O arquivo não é um backup válido ou foi alterado.") =>
   new AppError("unprocessable", { reason: "invalid_backup", message });
 
 // ---------------------------------------------------------------- manifesto
@@ -362,7 +358,7 @@ function readExactly(fd: number, length: number, position: number): Buffer {
     if (n === 0) break;
     read += n;
   }
-  if (read !== length) throw invalid();
+  if (read !== length) throw invalidBackup();
   return buf;
 }
 
@@ -374,24 +370,24 @@ export function readBackupHeader(path: string): OpenedBackup {
   const fd = openSync(path, "r");
   try {
     const size = fstatSync(fd).size;
-    if (size < PREFIX_LENGTH + KEY_CHECK_LENGTH + TRAILER_LENGTH) throw invalid();
+    if (size < PREFIX_LENGTH + KEY_CHECK_LENGTH + TRAILER_LENGTH) throw invalidBackup();
     const prefix = readExactly(fd, PREFIX_LENGTH, 0);
-    if (!prefix.subarray(0, 4).equals(MAGIC)) throw invalid();
-    if (prefix.readUInt16BE(4) !== FORMAT_VERSION) throw invalid("Formato de backup não suportado.");
+    if (!prefix.subarray(0, 4).equals(MAGIC)) throw invalidBackup();
+    if (prefix.readUInt16BE(4) !== FORMAT_VERSION) throw invalidBackup("Formato de backup não suportado.");
     const headerLength = prefix.readUInt32BE(6);
-    if (headerLength === 0 || headerLength > MAX_HEADER_LENGTH) throw invalid();
+    if (headerLength === 0 || headerLength > MAX_HEADER_LENGTH) throw invalidBackup();
     const bodyStart = PREFIX_LENGTH + headerLength + KEY_CHECK_LENGTH;
     // ao menos um bloco cifrado (4 B de tamanho + 16 B de tag) entre o header e a assinatura
-    if (bodyStart + 4 + 16 + TRAILER_LENGTH > size) throw invalid();
+    if (bodyStart + 4 + 16 + TRAILER_LENGTH > size) throw invalidBackup();
     const json = readExactly(fd, headerLength, PREFIX_LENGTH);
     let parsed: unknown;
     try {
       parsed = JSON.parse(json.toString("utf8"));
     } catch {
-      throw invalid();
+      throw invalidBackup();
     }
     const header = backupHeaderSchema.safeParse(parsed);
-    if (!header.success) throw invalid();
+    if (!header.success) throw invalidBackup();
     return {
       path,
       header: header.data,
@@ -420,7 +416,7 @@ export function checkCompatibility(
       });
     }
   }
-  if (!header.paths.every((p) => current.paths.includes(p))) throw invalid();
+  if (!header.paths.every((p) => current.paths.includes(p))) throw invalidBackup();
 }
 
 // ---------------------------------------------------------------- leitura: assinatura
@@ -465,7 +461,7 @@ export async function unlockBackup(
   if (keyring.keys.some((k) => k.keyId === header.keyId)) {
     const vault = await openVault(keyring, password);
     const k = vault.get(header.keyId);
-    if (!k) throw invalid();
+    if (!k) throw invalidBackup();
     privateKey = k;
   } else {
     privateKey = await unwrapExport(header.wrappedPrivateKey, password);
@@ -478,9 +474,9 @@ export async function unlockBackup(
       Buffer.from(header.hkdfSalt, "base64"),
     );
   } catch {
-    throw invalid();
+    throw invalidBackup();
   }
-  if (!keyCheckMatches(keys.checkKey, opened.preamble, opened.keyCheck)) throw invalid();
+  if (!keyCheckMatches(keys.checkKey, opened.preamble, opened.keyCheck)) throw invalidBackup();
   return keys;
 }
 
@@ -544,8 +540,13 @@ export async function extractBackup(
     if (err) streamError = err;
   });
 
-  const fail = (message?: string): never => {
-    throw invalid(message);
+  const allowedRel = (p: string): string => {
+    const rel = safeRelative(p);
+    if (!rel || !allowed.has(rel.split("/")[0] ?? "")) throw invalidBackup();
+    return rel;
+  };
+  const check = (ok: boolean) => {
+    if (!ok) throw invalidBackup();
   };
 
   let manifest: Manifest | null = null;
@@ -557,45 +558,37 @@ export async function extractBackup(
   try {
     for await (const entry of tarEntries(plain as unknown as AsyncIterable<Uint8Array>, { strict: true })) {
       if (!manifest) {
-        if (entry.path !== "manifest.json" || entry.type !== "File" || entry.size > MAX_MANIFEST_BYTES)
-          fail();
+        check(entry.path === "manifest.json" && entry.type === "File" && entry.size <= MAX_MANIFEST_BYTES);
         const parsed = manifestSchema.safeParse(
           JSON.parse(Buffer.from(await entry.bytes()).toString("utf8")),
         );
-        if (!parsed.success) fail();
-        manifest = (parsed as { data: Manifest }).data;
+        if (!parsed.success) throw invalidBackup();
+        manifest = parsed.data;
         expected = new Map(manifest.files.map((f) => [f.path, { size: f.size, sha256: f.sha256 }]));
         dirs = new Set(manifest.dirs);
-        if (expected.size !== manifest.files.length) fail();
-        for (const f of manifest.files) {
-          const rel = safeRelative(f.path);
-          if (!rel || !allowed.has(rel.split("/")[0] as string)) fail();
-        }
+        check(expected.size === manifest.files.length);
+        for (const f of manifest.files) allowedRel(f.path);
         // espaço em disco: o conteúdo inteiro mais uma folga
         const total = manifest.files.reduce((s, f) => s + f.size, 0);
         const fs = statfsSync(staging);
         if (total + DISK_MARGIN > fs.bavail * fs.bsize) {
-          throw new AppError("unprocessable", {
-            reason: "invalid_backup",
-            message: "Não há espaço em disco suficiente para restaurar este backup.",
-          });
+          throw invalidBackup("Não há espaço em disco suficiente para restaurar este backup.");
         }
         continue;
       }
 
-      const rel = safeRelative(entry.path);
-      if (!rel || !allowed.has(rel.split("/")[0] as string)) fail();
-      const target = join(staging, ...(rel as string).split("/"));
+      const rel = allowedRel(entry.path);
+      const target = join(staging, ...rel.split("/"));
       if (entry.type === "Directory") {
         // só as pastas declaradas no manifesto (sem criar pastas à vontade)
-        if (!dirs.has(rel as string)) fail();
+        check(dirs.has(rel));
         mkdirSync(target, { recursive: true });
         continue;
       }
-      if (entry.type !== "File") fail();
-      const want = expected.get(rel as string);
-      if (!want || seen.has(rel as string) || entry.size !== want.size) fail();
-      seen.add(rel as string);
+      check(entry.type === "File");
+      const want = expected.get(rel);
+      if (!want || seen.has(rel) || entry.size !== want.size) throw invalidBackup();
+      seen.add(rel);
 
       mkdirSync(join(target, ".."), { recursive: true });
       const h: Hash = createHash("sha256");
@@ -604,7 +597,7 @@ export async function extractBackup(
       try {
         for await (const c of entry.body as unknown as AsyncIterable<Uint8Array>) {
           size += c.length;
-          if (size > (want as { size: number }).size) fail();
+          check(size <= want.size);
           h.update(c);
           if (!out.write(c)) await new Promise<void>((r) => out.once("drain", () => r()));
         }
@@ -612,25 +605,17 @@ export async function extractBackup(
         out.end();
         await finished(out);
       }
-      if (size !== (want as { size: number }).size || h.digest("hex") !== (want as { sha256: string }).sha256)
-        fail();
+      check(size === want.size && h.digest("hex") === want.sha256);
       bytes += size;
     }
   } catch (err) {
     plain.destroy();
-    if (err instanceof AppError) throw err;
-    if (streamError instanceof StreamAuthError || err instanceof StreamAuthError) throw invalid();
-    throw invalid();
+    // falha de autenticação, tar inválido ou qualquer outra: o arquivo não é um backup válido
+    throw err instanceof AppError ? err : invalidBackup();
   }
   // fim do stream: o último bloco autenticado garante que nada foi truncado
   await finished(plain).catch(() => {});
-  if (streamError) throw invalid();
-  if (!manifest) fail();
-  if (seen.size !== expected.size) fail();
-  for (const d of (manifest as Manifest).dirs) {
-    const rel = safeRelative(d);
-    if (!rel || !allowed.has(rel.split("/")[0] as string)) fail();
-    mkdirSync(join(staging, ...(rel as string).split("/")), { recursive: true });
-  }
+  if (streamError || !manifest || seen.size !== expected.size) throw invalidBackup();
+  for (const d of manifest.dirs) mkdirSync(join(staging, ...allowedRel(d).split("/")), { recursive: true });
   return { files: seen.size, bytes };
 }

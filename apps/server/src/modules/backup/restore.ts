@@ -2,14 +2,16 @@ import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { RestoreRequest } from "@mi/shared";
+import type { FileKeys } from "../../core/crypto/backup-keyring.ts";
 import { migrate, targetVersions } from "../../core/db/migrator.ts";
 import { removeJournal, writeJournal } from "../../core/db/restore-journal.ts";
 import { AppError } from "../../core/http/errors.ts";
-import type { CoreContext } from "../../core/modules/types.ts";
+import type { CoreContext, ServerModule } from "../../core/modules/types.ts";
 import type { SettingsService } from "../service-contracts.ts";
 import {
   checkCompatibility,
   extractBackup,
+  invalidBackup,
   type OpenedBackup,
   readBackupHeader,
   signatureStatus,
@@ -54,11 +56,8 @@ const unverified = () =>
       "Este backup não foi gerado por esta instalação (não verificado). Confirme para restaurar mesmo assim.",
   });
 
-const invalidBackup = () =>
-  new AppError("unprocessable", {
-    reason: "invalid_backup",
-    message: "O arquivo não é um backup válido ou foi alterado.",
-  });
+const migrationsOf = (modules: readonly ServerModule[]) =>
+  modules.map((m) => ({ module: m.name, migrations: m.migrations }));
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -121,7 +120,7 @@ export function createRestorer(
   async function run(
     restoreId: string,
     opened: OpenedBackup,
-    keys: Awaited<ReturnType<typeof unlockBackup>>,
+    keys: FileKeys,
     req: RestoreRequest,
     actor: RestoreActor,
     token: symbol,
@@ -182,7 +181,7 @@ export function createRestorer(
       try {
         staged.exec("PRAGMA foreign_keys = ON");
         const modules = ctx.platform.modules();
-        const migrations = modules.map((m) => ({ module: m.name, migrations: m.migrations }));
+        const migrations = migrationsOf(modules);
         migrate(staged, migrations, ctx.clock);
         // esquema só das migrações: triggers, views e tabelas estranhas saem antes dos ganchos
         const removed = sanitizeSchema(staged, referenceSchema(migrations, ctx.clock));
@@ -315,11 +314,11 @@ export function createRestorer(
         const opened = readBackupHeader(runner.filePath(fileName));
         const modules = ctx.platform.modules();
         checkCompatibility(opened.header, {
-          schemaVersions: targetVersions(modules.map((m) => ({ module: m.name, migrations: m.migrations }))),
+          schemaVersions: targetVersions(migrationsOf(modules)),
           paths: [...ctx.platform.backupPaths()],
         });
         if (row.signature !== "valid" && !req.acceptUnverified) throw unverified();
-        let keys: Awaited<ReturnType<typeof unlockBackup>>;
+        let keys: FileKeys;
         try {
           const keyring = ctx.service<SettingsService>("system").get("backup.keyring").value;
           keys = await unlockBackup(opened, keyring, req.backupPassword);

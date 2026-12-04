@@ -58,7 +58,3 @@ export class AppError extends Error {
     };
   }
 }
-
-export function isAppError(e: unknown): e is AppError {
-  return e instanceof AppError;
-}

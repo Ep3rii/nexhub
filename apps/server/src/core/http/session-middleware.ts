@@ -7,18 +7,14 @@ import { AppError } from "./errors.ts";
 
 // Contrato: contracts/api.md (Autenticação, CSRF) — FR-014/015/018.
 
-export const SECURE_COOKIE = "__Host-mi_session";
-export const PLAIN_COOKIE = "mi_session";
+/** Nome do cookie de sessão; com HTTPS vai com o prefixo `__Host-`. */
+export const SESSION_COOKIE = "mi_session";
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
-
-export function sessionCookieName(config: Config): string {
-  return config.secure ? SECURE_COOKIE : PLAIN_COOKIE;
-}
 
 /** Grava o cookie de sessão conforme o modo (Secure + __Host- quando a requisição é segura). */
 export function setSessionCookie(c: Context, config: Config, token: string, maxAgeSeconds: number): void {
   if (config.secure) {
-    setCookie(c, "mi_session", token, {
+    setCookie(c, SESSION_COOKIE, token, {
       prefix: "host",
       httpOnly: true,
       secure: true,
@@ -27,7 +23,7 @@ export function setSessionCookie(c: Context, config: Config, token: string, maxA
       maxAge: maxAgeSeconds,
     });
   } else {
-    setCookie(c, PLAIN_COOKIE, token, {
+    setCookie(c, SESSION_COOKIE, token, {
       httpOnly: true,
       sameSite: "Strict",
       path: "/",
@@ -37,12 +33,12 @@ export function setSessionCookie(c: Context, config: Config, token: string, maxA
 }
 
 export function clearSessionCookie(c: Context, config: Config): void {
-  if (config.secure) deleteCookie(c, "mi_session", { prefix: "host", path: "/", secure: true });
-  else deleteCookie(c, PLAIN_COOKIE, { path: "/" });
+  if (config.secure) deleteCookie(c, SESSION_COOKIE, { prefix: "host", path: "/", secure: true });
+  else deleteCookie(c, SESSION_COOKIE, { path: "/" });
 }
 
 export function readSessionToken(c: Context, config: Config): string | undefined {
-  const value = config.secure ? getCookie(c, "mi_session", "host") : getCookie(c, PLAIN_COOKIE);
+  const value = config.secure ? getCookie(c, SESSION_COOKIE, "host") : getCookie(c, SESSION_COOKIE);
   return value && /^[A-Za-z0-9_-]{20,100}$/.test(value) ? value : undefined;
 }
 

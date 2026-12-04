@@ -14,11 +14,11 @@ import type { ReadableStream as WebReadableStream } from "node:stream/web";
 import { backupPasswordRequestSchema, backupScheduleRequestSchema, restoreRequestSchema } from "@mi/shared";
 import type { Context } from "hono";
 import { randomToken } from "../../core/crypto/tokens.ts";
-import { readJson } from "../../core/http/app.ts";
+import { idParam as idParamOf, readJson, requireSession } from "../../core/http/app.ts";
 import { AppError } from "../../core/http/errors.ts";
-import type { AppEnv, CoreContext, Router, SessionInfo } from "../../core/modules/types.ts";
+import type { AppEnv, CoreContext, Router } from "../../core/modules/types.ts";
 import type { SettingsService } from "../service-contracts.ts";
-import { kindFromFileName, newFileName, readBackupHeader, signatureStatus } from "./format.ts";
+import { newFileName, readBackupHeader, signatureStatus } from "./format.ts";
 import { changeBackupPassword } from "./password.ts";
 import { toRunDto } from "./repo.ts";
 import { FIXTURES } from "./routes.fixtures.ts";
@@ -33,15 +33,10 @@ import type { BackupService } from "./service.ts";
 
 type C = Context<AppEnv>;
 
-function idParam(c: C): number {
-  const id = Number(c.req.param("id"));
-  if (!Number.isSafeInteger(id) || id < 1)
-    throw new AppError("not_found", { message: "Backup não encontrado." });
-  return id;
-}
+const idParam = (c: C) => idParamOf(c, "Backup não encontrado.");
 
 export function backupRoutes(r: Router, ctx: CoreContext, s: BackupService): void {
-  const session = (c: C) => c.get("session") as SessionInfo;
+  const session = requireSession;
   const settings = () => ctx.service<SettingsService>("system");
 
   function audit(
@@ -199,7 +194,7 @@ export function backupRoutes(r: Router, ctx: CoreContext, s: BackupService): voi
         mkdirSync(s.runner.dirs.backups, { recursive: true });
         renameSync(tmp, s.runner.filePath(fileName));
         const id = s.repo.insertCompleted({
-          kind: kindFromFileName(fileName) as "uploaded",
+          kind: "uploaded",
           fileName,
           size: received,
           sha256: null,
