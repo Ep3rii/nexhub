@@ -12,7 +12,16 @@ import {
 import { Trash2 } from "lucide-react";
 import { type FormEvent, useCallback, useId, useMemo, useState } from "react";
 import { navigate, type Params } from "../../../router/index.ts";
-import { Alert, Button, Checkbox, Dialog, FormErrors, TextField, useToast } from "../../../ui/index.ts";
+import {
+  Alert,
+  Button,
+  Checkbox,
+  ConfirmDialog,
+  Dialog,
+  FormErrors,
+  TextField,
+  useToast,
+} from "../../../ui/index.ts";
 import { ApiError, describeError } from "../../api/client.ts";
 import { useSession } from "../../session.tsx";
 import { Loading, PageHeader, type Problem, ProblemAlert, useLoad } from "../common.tsx";
@@ -338,26 +347,18 @@ function RoleEditor({
       ) : null}
 
       {deleting ? (
-        <Dialog
-          open
-          role="alertdialog"
-          onClose={() => setDeleting(false)}
+        <ConfirmDialog
           title="Excluir perfil?"
           description={
             role.userCount > 0
               ? `Há ${role.userCount} usuário(s) com este perfil. Mova-os para outro perfil antes de excluir.`
               : `O perfil ${role.name} e as permissões dele são removidos de vez.`
           }
-          footer={
-            <>
-              <Button variant="secondary" onClick={() => setDeleting(false)}>
-                Cancelar
-              </Button>
-              <Button variant="danger" loading={busy} disabled={role.userCount > 0} onClick={remove}>
-                Excluir
-              </Button>
-            </>
-          }
+          confirmLabel="Excluir"
+          busy={busy}
+          confirmDisabled={role.userCount > 0}
+          onConfirm={remove}
+          onClose={() => setDeleting(false)}
         />
       ) : null}
     </section>

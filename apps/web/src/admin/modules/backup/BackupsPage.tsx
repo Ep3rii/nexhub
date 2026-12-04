@@ -25,6 +25,7 @@ import {
   Button,
   Checkbox,
   type Column,
+  ConfirmDialog,
   Dialog,
   FormErrors,
   PasswordField,
@@ -32,9 +33,9 @@ import {
   TextField,
   useToast,
 } from "../../../ui/index.ts";
-import { API_BASE, ApiError, describeError } from "../../api/client.ts";
+import { API_BASE, describeError } from "../../api/client.ts";
 import { useSession } from "../../session.tsx";
-import { formatDateTime, PageHeader, type Problem, ProblemAlert, useLoad } from "../common.tsx";
+import { formatDateTime, PageHeader, type Problem, ProblemAlert, useLoad, useSubmit } from "../common.tsx";
 
 /**
  * Backups (T095, FR-040–046): lista com situação e selo de procedência, gerar agora, baixar,
@@ -258,22 +259,12 @@ export default function BackupsPage() {
       <BackupPasswordForm />
 
       {pending?.kind === "delete" ? (
-        <Dialog
-          open
-          role="alertdialog"
-          onClose={() => setPending(null)}
+        <ConfirmDialog
           title="Excluir este backup?"
           description={`O arquivo de ${formatDateTime(pending.run.startedAt)} é apagado do servidor de vez. Baixe uma cópia antes, se precisar dele.`}
-          footer={
-            <>
-              <Button variant="secondary" onClick={() => setPending(null)}>
-                Cancelar
-              </Button>
-              <Button variant="danger" onClick={() => remove(pending.run)}>
-                Excluir
-              </Button>
-            </>
-          }
+          confirmLabel="Excluir"
+          onConfirm={() => remove(pending.run)}
+          onClose={() => setPending(null)}
         />
       ) : null}
       {pending?.kind === "restore" ? (
@@ -317,10 +308,8 @@ function RestoreDialog({
   const [confirm, setConfirm] = useState("");
   const [password, setPassword] = useState("");
   const [accept, setAccept] = useState(false);
-  const [fields, setFields] = useState<Record<string, string> | undefined>();
-  const [problem, setProblem] = useState<Problem | null>(null);
-  const [busy, setBusy] = useState(false);
   const unverified = run.signature !== "valid";
+  const { fields, setFields, problem, busy, run: send } = useSubmit();
 
   async function submit(e?: FormEvent) {
     e?.preventDefault();
@@ -333,22 +322,15 @@ function RestoreDialog({
       setFields(problems);
       return;
     }
-    setBusy(true);
-    setFields(undefined);
-    setProblem(null);
-    try {
-      await api.post(
+    const started = await send(() =>
+      api.post(
         `/backups/${run.id}/restore`,
         { confirm, backupPassword: password, ...(unverified ? { acceptUnverified: true } : {}) },
         restoreStartResponseSchema,
-      );
-      onStarted();
-    } catch (err) {
-      if (err instanceof ApiError && err.fields) setFields(err.fields);
-      else setProblem(describeError(err));
-      setPassword("");
-      setBusy(false);
-    }
+      ),
+    );
+    if (started) onStarted();
+    else setPassword("");
   }
 
   return (
@@ -421,9 +403,7 @@ function ScheduleForm({ data, onSaved }: { data: BackupListResponse; onSaved: ()
   const [enabled, setEnabled] = useState(data.schedule.enabled);
   const [time, setTime] = useState(data.schedule.time);
   const [retention, setRetention] = useState(String(data.schedule.retentionDays));
-  const [fields, setFields] = useState<Record<string, string> | undefined>();
-  const [problem, setProblem] = useState<Problem | null>(null);
-  const [busy, setBusy] = useState(false);
+  const { fields, setFields, problem, busy, run } = useSubmit({ onConflict: onSaved });
 
   async function save(e: FormEvent) {
     e.preventDefault();
@@ -432,23 +412,16 @@ function ScheduleForm({ data, onSaved }: { data: BackupListResponse; onSaved: ()
       setFields({ retentionDays: "Informe de 1 a 365 dias." });
       return;
     }
-    setBusy(true);
-    setFields(undefined);
-    setProblem(null);
-    try {
-      await api.put(
+    const saved = await run(() =>
+      api.put(
         "/backups/schedule",
         { enabled, time, retentionDays: days, version: data.scheduleVersion },
         backupScheduleResponseSchema,
-      );
+      ),
+    );
+    if (saved) {
       toast({ title: "Agendamento salvo", variant: "success" });
       onSaved();
-    } catch (err) {
-      if (err instanceof ApiError && err.fields) setFields(err.fields);
-      else setProblem(describeError(err));
-      if (err instanceof ApiError && err.reason === "version_mismatch") onSaved();
-    } finally {
-      setBusy(false);
     }
   }
 
@@ -508,9 +481,7 @@ function BackupPasswordForm() {
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [confirm, setConfirm] = useState("");
-  const [fields, setFields] = useState<Record<string, string> | undefined>();
-  const [problem, setProblem] = useState<Problem | null>(null);
-  const [busy, setBusy] = useState(false);
+  const { fields, setFields, problem, busy, run } = useSubmit();
 
   async function save(e: FormEvent) {
     e.preventDefault();
@@ -525,26 +496,20 @@ function BackupPasswordForm() {
       setFields(problems);
       return;
     }
-    setBusy(true);
-    setFields(undefined);
-    setProblem(null);
-    try {
+    const ok = await run(async () => {
       await api.put("/backups/password", { currentPassword: current, newPassword: next }, null);
+      return true;
+    });
+    if (ok) {
       toast({
         title: "Senha de backup trocada",
         description: "Todos os backups desta instalação passam a abrir com a senha nova.",
         variant: "success",
       });
-      setCurrent("");
       setNext("");
       setConfirm("");
-    } catch (err) {
-      if (err instanceof ApiError && err.fields) setFields(err.fields);
-      else setProblem(describeError(err));
-      setCurrent("");
-    } finally {
-      setBusy(false);
     }
+    setCurrent("");
   }
 
   return (

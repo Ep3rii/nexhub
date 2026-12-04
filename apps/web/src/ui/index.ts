@@ -2,7 +2,7 @@ export { Alert, type AlertProps } from "./Alert.tsx";
 export { Button, type ButtonProps } from "./Button.tsx";
 export { Checkbox, type CheckboxProps } from "./Checkbox.tsx";
 export { cn } from "./cn.ts";
-export { Dialog, type DialogProps } from "./Dialog.tsx";
+export { ConfirmDialog, type ConfirmDialogProps, Dialog, type DialogProps } from "./Dialog.tsx";
 export { FormErrors, type FormErrorsProps } from "./FormErrors.tsx";
 export { PasswordField, type PasswordFieldProps } from "./PasswordField.tsx";
 export { Select, type SelectOption, type SelectProps } from "./Select.tsx";

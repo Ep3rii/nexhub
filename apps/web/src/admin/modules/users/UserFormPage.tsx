@@ -5,6 +5,7 @@ import { navigate, type Params } from "../../../router/index.ts";
 import {
   Alert,
   Button,
+  ConfirmDialog,
   Dialog,
   FormErrors,
   PasswordField,
@@ -387,26 +388,14 @@ function UserForm({
       ) : null}
 
       {confirm ? (
-        <Dialog
-          open
-          role="alertdialog"
-          onClose={() => setConfirm(null)}
+        <ConfirmDialog
           title={dialog[confirm].title}
           description={dialog[confirm].description}
-          footer={
-            <>
-              <Button variant="secondary" onClick={() => setConfirm(null)}>
-                Cancelar
-              </Button>
-              <Button
-                variant={confirm === "delete" || confirm === "disable" ? "danger" : "primary"}
-                loading={busy}
-                onClick={act}
-              >
-                {dialog[confirm].action}
-              </Button>
-            </>
-          }
+          confirmLabel={dialog[confirm].action}
+          danger={confirm === "delete" || confirm === "disable"}
+          busy={busy}
+          onConfirm={act}
+          onClose={() => setConfirm(null)}
         />
       ) : null}
     </section>

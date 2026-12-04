@@ -1,9 +1,8 @@
 import { sitePatchResponseSchema } from "@mi/shared";
 import { type FormEvent, useState } from "react";
 import { Button, FormErrors, TextField, useToast } from "../../../ui/index.ts";
-import { ApiError, describeError } from "../../api/client.ts";
 import { useSession } from "../../session.tsx";
-import { type Problem, ProblemAlert } from "../common.tsx";
+import { ProblemAlert, useSubmit } from "../common.tsx";
 
 /** Nome do site (US6, T108): aparece no site público, no título das abas e no app instalado (PWA). */
 export function SiteTab({
@@ -20,30 +19,22 @@ export function SiteTab({
   const { api } = useSession();
   const toast = useToast();
   const [value, setValue] = useState(name);
-  const [error, setError] = useState<string | undefined>();
-  const [problem, setProblem] = useState<Problem | null>(null);
-  const [busy, setBusy] = useState(false);
+  const { fields, setFields, problem, busy, run } = useSubmit({ onConflict });
+  const error = fields?.name;
 
   async function save(e: FormEvent) {
     e.preventDefault();
     if (!value.trim()) {
-      setError("Informe o nome do site.");
+      setFields({ name: "Informe o nome do site." });
       return;
     }
-    setBusy(true);
-    setError(undefined);
-    setProblem(null);
-    try {
-      const res = await api.patch("/settings/site", { name: value.trim(), version }, sitePatchResponseSchema);
+    const res = await run(() =>
+      api.patch("/settings/site", { name: value.trim(), version }, sitePatchResponseSchema),
+    );
+    if (res) {
       setValue(res.site.name);
       onSaved(res.site.name, res.version);
       toast({ title: "Nome do site salvo", variant: "success" });
-    } catch (err) {
-      if (err instanceof ApiError && err.fields?.name) setError(err.fields.name);
-      else setProblem(describeError(err));
-      if (err instanceof ApiError && err.reason === "version_mismatch") onConflict();
-    } finally {
-      setBusy(false);
     }
   }
 

@@ -1,6 +1,7 @@
 import { X } from "lucide-react";
 import { AlertDialog as RadixAlertDialog, Dialog as RadixDialog } from "radix-ui";
 import { type ReactNode, useEffect, useRef } from "react";
+import { Button } from "./Button.tsx";
 import { cn } from "./cn.ts";
 import { useModalLayer } from "./modal-layer.ts";
 
@@ -119,5 +120,58 @@ export function Dialog({
         </RadixDialog.Content>
       </RadixDialog.Portal>
     </RadixDialog.Root>
+  );
+}
+
+export interface ConfirmDialogProps {
+  title: string;
+  description: string;
+  confirmLabel: string;
+  busy?: boolean;
+  /** Ação irreversível: botão vermelho (padrão). */
+  danger?: boolean;
+  confirmDisabled?: boolean;
+  onConfirm: () => void;
+  onClose: () => void;
+  children?: ReactNode;
+}
+
+/** Confirmação (alertdialog): "Cancelar" + botão de confirmar; o foco começa no "Cancelar". */
+export function ConfirmDialog({
+  title,
+  description,
+  confirmLabel,
+  busy,
+  danger = true,
+  confirmDisabled,
+  onConfirm,
+  onClose,
+  children,
+}: ConfirmDialogProps) {
+  return (
+    <Dialog
+      open
+      role="alertdialog"
+      onClose={onClose}
+      title={title}
+      description={description}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            Cancelar
+          </Button>
+          <Button
+            variant={danger ? "danger" : "primary"}
+            loading={busy ?? false}
+            disabled={confirmDisabled ?? false}
+            onClick={onConfirm}
+          >
+            {confirmLabel}
+          </Button>
+        </>
+      }
+    >
+      {children}
+    </Dialog>
   );
 }

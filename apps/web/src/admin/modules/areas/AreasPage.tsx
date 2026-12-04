@@ -1,10 +1,18 @@
 import { type AreaDto, areaDtoSchema, areaListSchema } from "@mi/shared";
 import { Plus } from "lucide-react";
 import { type FormEvent, useCallback, useState } from "react";
-import { Button, type Column, Dialog, FormErrors, Table, TextField, useToast } from "../../../ui/index.ts";
-import { ApiError, describeError } from "../../api/client.ts";
+import {
+  Button,
+  type Column,
+  ConfirmDialog,
+  Dialog,
+  FormErrors,
+  Table,
+  TextField,
+  useToast,
+} from "../../../ui/index.ts";
 import { useSession } from "../../session.tsx";
-import { PageHeader, type Problem, ProblemAlert, useLoad } from "../common.tsx";
+import { PageHeader, ProblemAlert, useLoad, useSubmit } from "../common.tsx";
 
 /**
  * Áreas (T081, FR-023b): criar, renomear, desativar/reativar e excluir. Área com itens ou citada
@@ -18,16 +26,8 @@ export default function AreasPage() {
   const toast = useToast();
   const areas = useLoad(useCallback(() => api.get("/areas", areaListSchema), [api]));
   const [name, setName] = useState("");
-  const [fields, setFields] = useState<Record<string, string> | undefined>();
-  const [problem, setProblem] = useState<Problem | null>(null);
-  const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<Pending>(null);
-
-  function fail(err: unknown) {
-    if (err instanceof ApiError && err.fields) setFields(err.fields);
-    else setProblem(describeError(err));
-    if (err instanceof ApiError && err.reason === "version_mismatch") areas.reload();
-  }
+  const { fields, setFields, problem, busy, run } = useSubmit({ onConflict: areas.reload });
 
   async function create(e: FormEvent) {
     e.preventDefault();
@@ -35,33 +35,31 @@ export default function AreasPage() {
       setFields({ name: "Informe o nome da área." });
       return;
     }
-    setBusy(true);
-    setFields(undefined);
-    setProblem(null);
-    try {
+    await run(async () => {
       const area = await api.post("/areas", { name: name.trim() }, areaDtoSchema);
       setName("");
       toast({ title: `Área "${area.name}" criada`, variant: "success" });
       await areas.reload();
-    } catch (err) {
-      fail(err);
-    } finally {
-      setBusy(false);
-    }
+    });
   }
 
-  async function toggle(area: AreaDto) {
-    setProblem(null);
-    try {
+  const toggle = (area: AreaDto) =>
+    run(async () => {
       await api.patch(`/areas/${area.id}`, { active: !area.active, version: area.version }, areaDtoSchema);
       toast({
         title: area.active ? `Área "${area.name}" desativada` : `Área "${area.name}" reativada`,
         variant: "success",
       });
       await areas.reload();
-    } catch (err) {
-      fail(err);
-    }
+    });
+
+  async function remove(area: AreaDto) {
+    await run(async () => {
+      await api.delete(`/areas/${area.id}`);
+      toast({ title: `Área "${area.name}" excluída`, variant: "success" });
+      await areas.reload();
+    });
+    setPending(null);
   }
 
   const columns: Column<AreaDto>[] = [
@@ -159,40 +157,13 @@ export default function AreasPage() {
         />
       ) : null}
       {pending?.kind === "delete" ? (
-        <Dialog
-          open
-          role="alertdialog"
-          onClose={() => setPending(null)}
+        <ConfirmDialog
           title={`Excluir a área ${pending.area.name}?`}
           description="Só é possível excluir uma área sem itens e sem permissões que a citem. Caso contrário, desative-a."
-          footer={
-            <>
-              <Button variant="secondary" onClick={() => setPending(null)}>
-                Cancelar
-              </Button>
-              <Button
-                variant="danger"
-                loading={busy}
-                onClick={async () => {
-                  const area = pending.area;
-                  setBusy(true);
-                  setProblem(null);
-                  try {
-                    await api.delete(`/areas/${area.id}`);
-                    toast({ title: `Área "${area.name}" excluída`, variant: "success" });
-                    await areas.reload();
-                  } catch (err) {
-                    fail(err);
-                  } finally {
-                    setBusy(false);
-                    setPending(null);
-                  }
-                }}
-              >
-                Excluir
-              </Button>
-            </>
-          }
+          confirmLabel="Excluir"
+          busy={busy}
+          onConfirm={() => remove(pending.area)}
+          onClose={() => setPending(null)}
         />
       ) : null}
     </section>
@@ -202,25 +173,19 @@ export default function AreasPage() {
 function RenameDialog({ area, onClose, onDone }: { area: AreaDto; onClose: () => void; onDone: () => void }) {
   const { api } = useSession();
   const [name, setName] = useState(area.name);
-  const [error, setError] = useState<string | undefined>();
-  const [problem, setProblem] = useState<Problem | null>(null);
-  const [busy, setBusy] = useState(false);
+  const { fields, setFields, problem, busy, run } = useSubmit();
 
   async function submit(e?: FormEvent) {
     e?.preventDefault();
     if (!name.trim()) {
-      setError("Informe o nome.");
+      setFields({ name: "Informe o nome." });
       return;
     }
-    setBusy(true);
-    try {
+    const ok = await run(async () => {
       await api.patch(`/areas/${area.id}`, { name: name.trim(), version: area.version }, areaDtoSchema);
-      onDone();
-    } catch (err) {
-      if (err instanceof ApiError && err.fields?.name) setError(err.fields.name);
-      else setProblem(describeError(err));
-      setBusy(false);
-    }
+      return true;
+    });
+    if (ok) onDone();
   }
 
   return (
@@ -246,7 +211,7 @@ function RenameDialog({ area, onClose, onDone }: { area: AreaDto; onClose: () =>
           label="Nome"
           maxLength={80}
           value={name}
-          error={error}
+          error={fields?.name}
           onChange={(e) => setName(e.target.value)}
         />
       </form>

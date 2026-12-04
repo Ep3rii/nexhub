@@ -1,6 +1,6 @@
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Alert } from "../../ui/index.ts";
-import { describeError } from "../api/client.ts";
+import { ApiError, describeError } from "../api/client.ts";
 
 /** Peças comuns das telas de administração (usuários, perfis, áreas). */
 
@@ -42,6 +42,37 @@ export function Loading() {
  * Carrega dados com `load` e recarrega quando ele muda (memoize com `useCallback`). Respostas
  * fora de ordem são descartadas.
  */
+/**
+ * Envio de formulário (T114): ocupado, erros por campo e problema geral num lugar só. `run(fn)`
+ * devolve o resultado, ou `undefined` se falhou; edição concorrente (`version_mismatch`) mostra a
+ * mensagem padrão e chama `onConflict` (ex.: recarregar os dados).
+ */
+export function useSubmit(opts: { onConflict?: () => void } = {}) {
+  const [fields, setFields] = useState<Record<string, string> | undefined>();
+  const [problem, setProblem] = useState<Problem | null>(null);
+  const [busy, setBusy] = useState(false);
+  const onConflict = useRef(opts.onConflict);
+  onConflict.current = opts.onConflict;
+
+  const run = useCallback(async <T,>(fn: () => Promise<T>): Promise<T | undefined> => {
+    setBusy(true);
+    setFields(undefined);
+    setProblem(null);
+    try {
+      return await fn();
+    } catch (err) {
+      if (err instanceof ApiError && err.fields) setFields(err.fields);
+      else setProblem(describeError(err));
+      if (err instanceof ApiError && err.reason === "version_mismatch") onConflict.current?.();
+      return undefined;
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
+  return { fields, setFields, problem, setProblem, busy, run };
+}
+
 export function useLoad<T>(load: () => Promise<T>) {
   const [data, setData] = useState<T | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
