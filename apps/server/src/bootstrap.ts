@@ -169,6 +169,10 @@ export function dropToServiceUser(user = "modelo-intranet"): void {
   if (process.getuid() !== 0) return;
   if (typeof process.setgid !== "function" || typeof process.setuid !== "function") return;
   try {
+    // grupos suplementares primeiro: sem isso o processo manteria os do root (gid 0 e outros)
+    const posix = process as NodeJS.Process & { initgroups?: (user: string, group: string) => void };
+    if (typeof posix.initgroups === "function") posix.initgroups(user, user);
+    else if (typeof process.setgroups === "function") process.setgroups([]);
     process.setgid(user);
     process.setuid(user);
   } catch {

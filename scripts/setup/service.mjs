@@ -124,6 +124,14 @@ export function ensureServiceAccount() {
 }
 
 function linuxInstall(layout) {
+  // a unidade do systemd separa argumentos por espaço: um caminho com espaço quebraria o
+  // ExecStart e o ReadWritePaths (revisão T114)
+  const withSpace = [layout.node, layout.root, layout.dataDir].find((p) => /\s/.test(p));
+  if (withSpace) {
+    throw new SetupError(
+      `O caminho "${withSpace}" tem espaço, o que o systemd não aceita aqui. Instale numa pasta sem espaços, por exemplo /opt/modelo-intranet.`,
+    );
+  }
   if (!linuxUserExists()) {
     throw new SetupError(`O usuário "${SERVICE_USER}" não existe. Rode "node setup.mjs install" primeiro.`);
   }

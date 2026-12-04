@@ -119,3 +119,26 @@ describe("Scheduler", () => {
     s.stop();
   });
 });
+
+describe("mudança de horário (revisão T114)", () => {
+  it("desativar depois de armar impede a execução; reagendar arma o horário novo", async () => {
+    const env = fakeEnv(new Date(2026, 11, 2, 10, 0, 0));
+    let config: string | null = "14:00";
+    let runs = 0;
+    const s = new Scheduler({ logger: silentLogger, store: memoryStore(), ...env });
+    s.add({ id: "b", dailyAt: () => config, run: () => void runs++ });
+    s.start();
+
+    config = null; // desativado no painel, sem reagendar
+    await env.advance(5 * 3_600_000);
+    expect(runs).toBe(0);
+
+    config = "16:00"; // reativado em outro horário: o painel chama reschedule()
+    s.reschedule();
+    await env.advance(30 * 60_000); // 15:30
+    expect(runs).toBe(0);
+    await env.advance(31 * 60_000); // 16:01
+    expect(runs).toBe(1);
+    s.stop();
+  });
+});

@@ -78,6 +78,14 @@ export function authRoutes(router: Router, ctx: CoreContext, passwords: AuthPass
       } else {
         await passwords.dummy(body.password); // mesmo custo: não revela se a conta existe
       }
+      // requisições simultâneas passam juntas pela checagem acima; se o bloqueio surgiu enquanto
+      // esta esperava o scrypt, a resposta é "bloqueado" mesmo com a senha certa (o atacante não
+      // ganha palpites extras) e nada é registrado (o bloqueio não se prolonga)
+      const lockedNow = throttle.lockedFor(keys);
+      if (lockedNow !== null) {
+        audit("denied", null, "locked");
+        throw lockedError(lockedNow);
+      }
       const authUser = ok && user ? access().getAuthUser(user.id) : null;
       if (!user || !authUser) {
         throttle.recordFailure(keys);
@@ -189,11 +197,29 @@ export function authRoutes(router: Router, ctx: CoreContext, passwords: AuthPass
         });
       };
 
+      // a senha atual errada conta como falha de login da conta: sem isso, uma sessão roubada
+      // permitiria testar senhas sem limite (o bloqueio também vale para o login)
+      const accountKey = [userKey(session.user.username)];
+      const locked = throttle.lockedFor(accountKey);
+      if (locked !== null) {
+        ctx.audit.record({
+          userId: session.user.id,
+          username: session.user.username,
+          action: "auth.password",
+          outcome: "denied",
+          ip,
+          summary: { reason: "locked" },
+        });
+        throw lockedError(locked);
+      }
       const stored = access().findForLogin(session.user.username);
       const current = stored
         ? await passwords.verify(body.currentPassword, stored.passwordHash)
         : { ok: false };
-      if (!stored || !current.ok) deny("currentPassword", "Senha atual incorreta.");
+      if (!stored || !current.ok) {
+        throttle.recordFailure(accountKey);
+        deny("currentPassword", "Senha atual incorreta.");
+      }
       const problem = passwordProblem(body.newPassword, params().minPasswordLength);
       if (problem) deny("newPassword", problem);
       if (body.newPassword === body.currentPassword) {

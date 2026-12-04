@@ -121,6 +121,11 @@ export class Scheduler {
 
   async #fire(job: JobDefinition): Promise<void> {
     if (this.#stopped) return;
+    // o horário pode ter sido desativado depois de o timer ser armado
+    if (typeof job.dailyAt === "function" && job.dailyAt() === null) {
+      this.#arm(job);
+      return;
+    }
     if (this.#paused || this.#running.has(job.id)) {
       this.#timers.set(
         job.id,

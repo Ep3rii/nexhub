@@ -131,6 +131,8 @@ export function backupRoutes(r: Router, ctx: CoreContext, s: BackupService): voi
       expectedVersion: version,
       updatedBy: session(c).user.id,
     });
+    // o agendador lê o horário ao armar o timer: rearma já com o valor novo
+    ctx.platform.rescheduleJobs();
     audit(c, "backup.schedule", "success", { de: before, para: value });
     return c.json({ schedule: value, version: next });
   });

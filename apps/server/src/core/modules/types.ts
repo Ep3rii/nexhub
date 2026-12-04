@@ -196,6 +196,8 @@ export interface PlatformControl {
   /** Pausa e retoma os jobs agendados (sem efeito antes de o agendador subir). */
   pauseJobs(): void;
   resumeJobs(): void;
+  /** Recalcula os horários dos jobs (ex.: depois de mudar o horário do backup). */
+  rescheduleJobs(): void;
 }
 
 export interface MaintenanceState {

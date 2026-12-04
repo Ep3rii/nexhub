@@ -26,7 +26,7 @@ export interface Core {
   /** União dos `backup.paths` declarados (diretórios relativos a data/). */
   backupPaths: string[];
   /** Liga o agendador de jobs à plataforma (pausa durante a restauração). */
-  bindScheduler(s: { pause(): void; resume(): void }): void;
+  bindScheduler(s: { pause(): void; resume(): void; reschedule(): void }): void;
 }
 
 export interface BootOptions {
@@ -80,7 +80,7 @@ export async function bootCore(opts: BootOptions): Promise<Core> {
   const services = new Map<string, unknown>();
   let providers: CoreProviders | null = null;
   const maintenance = createMaintenance(logger);
-  let scheduler: { pause(): void; resume(): void } | null = null;
+  let scheduler: { pause(): void; resume(): void; reschedule(): void } | null = null;
   const backupPaths = [...new Set(modules.flatMap((m) => m.backup?.paths ?? []))];
   for (const p of backupPaths) {
     if (!/^[a-z][a-z0-9_-]{0,39}$/.test(p)) throw new Error(`Caminho de backup inválido: ${p}`);
@@ -116,6 +116,7 @@ export async function bootCore(opts: BootOptions): Promise<Core> {
       backupPaths: () => backupPaths,
       pauseJobs: () => scheduler?.pause(),
       resumeJobs: () => scheduler?.resume(),
+      rescheduleJobs: () => scheduler?.reschedule(),
     },
   };
   ctx.authz = createAuthz(ctx);

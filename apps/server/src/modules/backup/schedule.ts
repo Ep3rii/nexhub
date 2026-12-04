@@ -62,11 +62,10 @@ export function backupJobs(
         for (let waited = 0; lock.busy && waited < BUSY_MAX_MS; waited += BUSY_POLL_MS)
           await sleep(BUSY_POLL_MS);
         const { done } = runner().start("scheduled", null);
-        try {
-          await done;
-        } finally {
-          applyRetention(ctx, repo, runner());
-        }
+        // retenção só depois de um backup bem-sucedido: se os backups começarem a falhar, os
+        // antigos não somem um a um até não sobrar nenhum (revisão T114)
+        await done;
+        applyRetention(ctx, repo, runner());
       },
     },
   ];

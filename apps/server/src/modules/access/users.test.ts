@@ -263,6 +263,38 @@ describe("/users: escalada de privilégio", () => {
     expect((await create(t, manager, newUser(editorRoleId, { username: "nova.conta" }))).status).toBe(201);
   });
 
+  it("quem não é administrador não assume contas com perfil mais amplo (senha, edição, exclusão)", async () => {
+    const { t } = await setup();
+    const manager = await t.userSession({
+      role: (["view", "edit", "delete"] as const).map((action) => ({
+        resource: "access.users",
+        action,
+        scope: "all" as const,
+      })),
+    });
+    const powerful = await t.createUser({
+      username: "poderosa",
+      role: [{ resource: "access.roles", action: "edit", scope: "all" }],
+    });
+    const plain = await t.createUser({
+      username: "comum",
+      role: [{ resource: "access.users", action: "view", scope: "all" }],
+    });
+    const attempts: [string, string, Json | undefined][] = [
+      ["POST", `/users/${powerful.id}/reset-password`, undefined],
+      ["PATCH", `/users/${powerful.id}`, { status: "disabled", version: 1 }],
+      ["DELETE", `/users/${powerful.id}`, undefined],
+    ];
+    for (const [method, path, body] of attempts) {
+      const res = await t.request(method, path, { session: manager, ...(body ? { body } : {}) });
+      expect(res.status, `${method} ${path}`).toBe(403);
+      expect((await json(res)).error.message).toContain("só um administrador pode alterá-la");
+    }
+    expect((await t.request("POST", `/users/${plain.id}/reset-password`, { session: manager })).status).toBe(
+      200,
+    );
+  });
+
   it("quem não é administrador só atribui perfil coberto pelo seu e não troca o próprio", async () => {
     const { t, admin } = await setup();
     const manage = (["view", "create", "edit"] as const).map((action) => ({

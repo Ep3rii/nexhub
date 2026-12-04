@@ -37,6 +37,7 @@ export interface UserUpdateResult {
 const ADMIN_ONLY = "Só um administrador pode alterar contas e o perfil de administrador.";
 const OWN_ROLE = "Você não pode trocar o seu próprio perfil. Peça a um administrador.";
 const WIDER_ROLE = "Você só pode atribuir perfis com permissões que você também tem.";
+const WIDER_TARGET = "Esta conta tem permissões que você não tem; só um administrador pode alterá-la.";
 
 export function toUserDto(u: UserWithRoleRow): UserDto {
   return {
@@ -85,6 +86,18 @@ export function createUserAdmin(
     if (targetId === actor.id) throw new AppError("forbidden", { message: OWN_ROLE });
     if (uncoveredGrants(actor.grants, [], repo.grantsForRole(roleId)).length > 0) {
       throw new AppError("forbidden", { message: WIDER_ROLE });
+    }
+  }
+
+  /**
+   * Quem não é administrador só administra contas cujo perfil cabe nas suas permissões: sem isso,
+   * redefinir a senha de alguém com perfil mais amplo e entrar como essa pessoa contornaria a
+   * delegação (revisão T114).
+   */
+  function guardTargetCovered(actor: Actor, u: UserWithRoleRow) {
+    if (actor.isAdmin || u.id === actor.id) return;
+    if (uncoveredGrants(actor.grants, [], repo.grantsForRole(u.role_id)).length > 0) {
+      throw new AppError("forbidden", { message: WIDER_TARGET });
     }
   }
 
@@ -141,6 +154,7 @@ export function createUserAdmin(
         const u = load(id);
         const newRole = rest.roleId !== undefined ? requireRole(rest.roleId) : null;
         guardAdminTarget(actor, u.role_is_system === 1 || newRole?.is_system === 1);
+        guardTargetCovered(actor, u);
         if (newRole && newRole.id !== u.role_id) guardDelegation(actor, newRole.id, u.id);
         const staysAdmin =
           (newRole ? newRole.is_system === 1 : u.role_is_system === 1) &&
@@ -167,6 +181,7 @@ export function createUserAdmin(
       const removed = transaction(conn, () => {
         const u = load(id);
         guardAdminTarget(actor, u.role_is_system === 1);
+        guardTargetCovered(actor, u);
         guardLastAdmin(u, false);
         repo.deleteUser(id);
         return toUserDto(u);
@@ -179,6 +194,7 @@ export function createUserAdmin(
     async resetPassword(id: number, actor: Actor): Promise<{ user: UserDto; temporaryPassword: string }> {
       const u = load(id);
       guardAdminTarget(actor, u.role_is_system === 1);
+      guardTargetCovered(actor, u);
       const temporaryPassword = await base.resetTemporaryPassword(id);
       // as sessões abertas da conta caem (quem redefiniu a própria senha continua nesta)
       sessions().invalidateUser(id, id === actor.id ? actor.sessionId : undefined);

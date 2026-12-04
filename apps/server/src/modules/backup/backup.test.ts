@@ -216,6 +216,32 @@ describe("backup e restauração", () => {
     expect(svc.repo.get(recent.id)?.status).toBe("completed");
   });
 
+  it("retenção não apaga nada quando o backup automático da noite falha (revisão T114)", async () => {
+    const { t, svc } = await setup();
+    t.clock.advance(-20 * 86_400_000);
+    const old = svc.runner.start("scheduled", null);
+    await old.done;
+    t.clock.advance(20 * 86_400_000);
+    // keyring corrompido: o backup da noite falha
+    t.db.get().prepare("UPDATE system_settings SET value = '{}' WHERE key = 'backup.keyring'").run();
+    const job = t.core.jobs.find((j) => j.id === "backup.daily");
+    await expect(job?.run()).rejects.toThrow();
+    expect(svc.repo.get(old.id)?.status).toBe("completed");
+  });
+
+  it("salvar o agendamento rearma os jobs (revisão T114)", async () => {
+    const { t, admin } = await setup();
+    let calls = 0;
+    t.core.bindScheduler({ pause() {}, resume() {}, reschedule: () => void calls++ });
+    const list = await json(await t.request("GET", "/backups", { session: admin }));
+    const res = await t.request("PUT", "/backups/schedule", {
+      session: admin,
+      body: { enabled: true, time: "23:00", retentionDays: 7, version: list.scheduleVersion },
+    });
+    expect(res.status).toBe(200);
+    expect(calls).toBe(1);
+  });
+
   it("alerta FR-046: sem backup há mais de 2 dias, último automático falho, backup recente", async () => {
     const { t, admin, svc } = await setup();
     expect((await json(await t.request("GET", "/backups", { session: admin }))).alert).toBeNull(); // instalação nova

@@ -20,8 +20,10 @@ function quote(value) {
   if (/[\r\n]/.test(v)) throw new SetupError("Valores do .env não podem ter quebra de linha.");
   if (/^[A-Za-z0-9_./:,@+-]*$/.test(v)) return v;
   if (!v.includes("'")) return `'${v}'`;
-  if (!v.includes('"') && !v.includes("$")) return `"${v}"`;
-  throw new SetupError("Valor do .env com aspas simples e duplas ao mesmo tempo não é suportado.");
+  // entre aspas duplas o Node interpreta a sequência barra-n (o "\new" de C:\certs\new.pfx
+  // viraria uma quebra de linha); a crase guarda o valor exatamente como está
+  if (!v.includes("`")) return `\`${v}\``;
+  throw new SetupError("Valor do .env com aspas simples e crase ao mesmo tempo não é suportado.");
 }
 
 const HEADER = `# Modelo Intranet — configuração (contracts/config.md).

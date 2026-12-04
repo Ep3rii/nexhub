@@ -182,3 +182,41 @@ describe("POST /auth/login", () => {
     expect(cookie).toMatch(/Path=\//);
   });
 });
+
+describe("bloqueio sob concorrência e troca de senha (revisão T114)", () => {
+  /** verificação lenta: várias tentativas ficam esperando o hash ao mesmo tempo */
+  const slowPasswords: AuthPasswords = {
+    ...fakePasswords,
+    async verify(p, stored) {
+      await new Promise((r) => setTimeout(r, 30));
+      return fakePasswords.verify(p, stored);
+    },
+  };
+
+  it("tentativas simultâneas não passam de 5 palpites; a senha certa depois do bloqueio recebe 429", async () => {
+    const t = await createTestApp({ moduleOptions: { auth: { passwords: slowPasswords } } });
+    await t.createUser({ username: "alvo" });
+    const wrong = Array.from({ length: 12 }, (_, i) => login(t, "alvo", `errada-${i}-xxxxx`));
+    const right = new Promise<Response>((resolve) =>
+      setTimeout(() => resolve(login(t, "alvo", TEST_PASSWORD)), 10),
+    );
+    const results = await Promise.all([...wrong, right]);
+    const statuses = results.map((r) => r.status);
+    expect(statuses.filter((s) => s === 401).length).toBeLessThanOrEqual(5);
+    expect(statuses.at(-1)).toBe(429); // a certa não é confirmada durante o bloqueio
+  });
+
+  it("senha atual errada na troca conta como falha da conta: a 6ª é recusada e o login também", async () => {
+    const t = await createTestApp();
+    const user = await t.createUser({ username: "dora" });
+    const s = await t.loginAs(user);
+    const change = (currentPassword: string) =>
+      t.request("POST", "/auth/password", {
+        session: s,
+        body: { currentPassword, newPassword: "Senha-Nova-Bem-Longa-1" },
+      });
+    for (let i = 0; i < 5; i++) expect((await change(`errada-${i}-xxxxx`)).status).toBe(400);
+    expect((await change(TEST_PASSWORD)).status).toBe(429);
+    expect((await login(t, "dora", TEST_PASSWORD)).status).toBe(429);
+  });
+});
