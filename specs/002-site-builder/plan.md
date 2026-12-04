@@ -309,10 +309,11 @@ apps/server/test/
 ├── e2e/site.spec.ts site-login.spec.ts directory.spec.ts editor-csp.spec.ts
 │   editor-keyboard.spec.ts editor-dnd.spec.ts autosave.spec.ts freedom.spec.ts
 └── a11y/site.spec.ts builder.spec.ts
-packages/shared/test/                # tree, contrast, generate (+ generate.fuzz), richtext-convert, migrations
+packages/shared/src/**/*.test.ts       # ao lado do código (include do vitest do shared): tree, contrast, generate (+ fuzz), richtext-convert, migrations
 apps/web/
 ├── test/bundle.test.ts               # publicReachable(), bibliotecas e módulos proibidos (inclusive zod), orçamentos 150 KB, fontes e 250 KB
 ├── test/public-shell-text.test.ts    # SC-003
+├── test/pwa.test.ts                 # pré-cache sem /api, /media, /site-css nem chunks do painel (R16)
 ├── test/no-inline-style.test.ts      # AST dos módulos-fonte de src/site, src/public e do editor (e seus moduleIds no build):
 │                                     #   sem style/innerHTML; exceções de terceiros registradas (react-dom, prosemirror-view)
 └── src/
