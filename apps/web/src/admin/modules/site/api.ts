@@ -17,6 +17,7 @@ import {
 import type { Doc } from "@nexhub/shared/site/doc";
 import type { NavDoc, NavItemPublic } from "@nexhub/shared/site/nav";
 import { type ThemeDoc, themeDocSchema } from "@nexhub/shared/site/theme";
+import { unresolveDoc } from "@nexhub/shared/site/unresolve";
 import { useMemo } from "react";
 import { z } from "zod";
 import type { ApiClient, RequestOptions } from "../../api/client.ts";
@@ -27,7 +28,9 @@ import { useSession } from "../../session.tsx";
  * Usa o cliente HTTP do painel (CSRF, `ApiError`, manutenção) e valida cada resposta com os
  * esquemas abaixo: uma resposta fora do formato vira `ApiError` `bad_response`, nunca dado
  * meio lido na tela. Os documentos de nós chegam migrados, validados e resolvidos pelo servidor
- * (contracts/api.md, "Documento resolvido"); aqui só se confere que são objetos.
+ * (contracts/api.md, "Documento resolvido"); aqui só se confere que são objetos. Ao enviar um
+ * documento de volta (rascunho e pré-visualização), o cliente tira o que a resolução acrescentou
+ * (`unresolveDoc`): o servidor só aceita o formato de gravação.
  */
 
 // ------------------------------------------------------------------ peças comuns
@@ -51,6 +54,7 @@ export const navDocSchema = jsonObject<NavDoc>();
 const navPublicSchema = z.array(jsonObject<NavItemPublic>());
 
 const personSchema = z.object({ id, displayName: z.string() });
+// Páginas e versões da semente (e de contas excluídas) não têm responsável nem autor: `null`.
 export type Person = z.infer<typeof personSchema>;
 
 /** Tema publicado entregue com o documento, usado pelo editor para conferir o contraste. */
@@ -97,7 +101,7 @@ const versionItemSchema = z.object({
   title: z.string().optional(),
   loginOnly: z.boolean().optional(),
   createdAt: isoDate,
-  createdBy: personSchema,
+  createdBy: personSchema.nullable(),
   live: z.boolean(),
 });
 export type VersionItem = z.infer<typeof versionItemSchema>;
@@ -203,7 +207,7 @@ export const pageVersionSchema = z.object({
   loginOnly: z.boolean(),
   doc: docSchema,
   createdAt: isoDate,
-  createdBy: personSchema,
+  createdBy: personSchema.nullable(),
 });
 export type PageVersion = z.infer<typeof pageVersionSchema>;
 
@@ -380,6 +384,11 @@ type SignalOnly = Pick<RequestOptions, "signal">;
 type SaveOptions = Pick<RequestOptions, "signal" | "keepalive">;
 
 /** Cria o cliente do site sobre o cliente HTTP do painel. */
+/** Corpo de alteração com `doc` opcional: o documento, se houver, volta ao formato de gravação. */
+function withUnresolvedDoc<T extends { doc?: unknown }>(body: T): T {
+  return body.doc === undefined ? body : { ...body, doc: unresolveDoc(body.doc) };
+}
+
 export function createSiteApi(api: ApiClient) {
   return {
     pages: {
@@ -391,7 +400,7 @@ export function createSiteApi(api: ApiClient) {
       get: (pageId: number, o?: SignalOnly) => api.get(`/site/pages/${pageId}`, pageDetailSchema, o),
       /** `autosave: true` marca o salvamento automático (FR-017a). */
       saveDraft: (pageId: number, body: PageDraft, o?: SaveOptions) =>
-        api.put(`/site/pages/${pageId}/draft`, body, draftSavedSchema, o),
+        api.put(`/site/pages/${pageId}/draft`, { ...body, doc: unresolveDoc(body.doc) }, draftSavedSchema, o),
       submit: (pageId: number, v: number) =>
         api.post(`/site/pages/${pageId}/submit`, { version: v }, versionResponse),
       return: (pageId: number, comment: string, v: number) =>
@@ -420,11 +429,11 @@ export function createSiteApi(api: ApiClient) {
       api.get("/site/page-options", pageOptionListSchema, { ...o, query: { q } }),
     /** Pré-visualização (FR-018): não grava nada; `as` padrão "visitante sem login". */
     preview: (body: Omit<PreviewBody, "as"> & { as?: PreviewBody["as"] }, o?: SignalOnly) =>
-      api.post("/site/preview", body, previewResponseSchema, o),
+      api.post("/site/preview", { ...body, doc: unresolveDoc(body.doc) }, previewResponseSchema, o),
     globals: {
       get: (key: GlobalKey, o?: SignalOnly) => api.get(`/site/globals/${key}`, globalDetailSchema, o),
       saveDraft: (key: GlobalKey, body: GlobalDraft, o?: SaveOptions) =>
-        api.put(`/site/globals/${key}/draft`, body, draftSavedSchema, o),
+        api.put(`/site/globals/${key}/draft`, { ...body, doc: unresolveDoc(body.doc) }, draftSavedSchema, o),
       publish: (key: GlobalKey, v: number, draftRev: number) =>
         api.post(`/site/globals/${key}/publish`, { version: v, draftRev }, publishedSchema),
       /** "Verificar contraste" do tema, sem gravar nada. */
@@ -441,9 +450,10 @@ export function createSiteApi(api: ApiClient) {
         api.get("/site/sections", sectionListSchema, { ...o, query: { ...q } }),
       get: (sectionId: number, o?: SignalOnly) =>
         api.get(`/site/sections/${sectionId}`, sectionDetailSchema, o),
-      create: (body: SectionCreate) => api.post("/site/sections", body, createdResponse),
+      create: (body: SectionCreate) =>
+        api.post("/site/sections", { ...body, doc: unresolveDoc(body.doc) }, createdResponse),
       update: (sectionId: number, body: SectionPatch) =>
-        api.patch(`/site/sections/${sectionId}`, body, versionResponse),
+        api.patch(`/site/sections/${sectionId}`, withUnresolvedDoc(body), versionResponse),
       remove: (sectionId: number, v: number) =>
         api.delete(`/site/sections/${sectionId}`, { query: { version: v } }),
     },
@@ -451,9 +461,10 @@ export function createSiteApi(api: ApiClient) {
       list: (o?: SignalOnly) => api.get("/site/templates", templateListSchema, o),
       get: (templateId: number, o?: SignalOnly) =>
         api.get(`/site/templates/${templateId}`, templateDetailSchema, o),
-      create: (body: TemplateCreate) => api.post("/site/templates", body, createdResponse),
+      create: (body: TemplateCreate) =>
+        api.post("/site/templates", { ...body, doc: unresolveDoc(body.doc) }, createdResponse),
       update: (templateId: number, body: TemplatePatch) =>
-        api.patch(`/site/templates/${templateId}`, body, versionResponse),
+        api.patch(`/site/templates/${templateId}`, withUnresolvedDoc(body), versionResponse),
       remove: (templateId: number, v: number) =>
         api.delete(`/site/templates/${templateId}`, { query: { version: v } }),
     },

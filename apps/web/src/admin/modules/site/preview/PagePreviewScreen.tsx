@@ -56,8 +56,8 @@ export default function PagePreviewScreen({ params }: { params: Params }): React
         <h1 tabIndex={-1} className="text-2xl font-semibold text-ink-900 outline-none">
           {heading}
         </h1>
-        <a className={backLinkClass} href="#/admin/site/paginas">
-          Voltar para Páginas
+        <a className={backLinkClass} href={valid ? `#/admin/site/paginas/${pageId}` : "#/admin/site/paginas"}>
+          {valid ? "Voltar para a página" : "Voltar para Páginas"}
         </a>
       </div>
       {!valid ? <Notice variant="error">Página não encontrada.</Notice> : null}

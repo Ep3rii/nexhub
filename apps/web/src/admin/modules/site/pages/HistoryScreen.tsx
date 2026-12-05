@@ -104,7 +104,7 @@ export function HistoryScreen({ load, restore, canRestore, backHref, backLabel }
     },
     { key: "title", header: "Título", render: (v) => v.title ?? "—" },
     { key: "date", header: "Publicada em", render: (v) => formatDateTime(v.createdAt) },
-    { key: "author", header: "Autor", render: (v) => v.createdBy.displayName },
+    { key: "author", header: "Autor", render: (v) => v.createdBy?.displayName ?? "—" },
   ];
   if (canRestore) {
     columns.push({
