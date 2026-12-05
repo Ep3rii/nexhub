@@ -1,5 +1,6 @@
 import { Ellipsis } from "lucide-react";
-import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
+import { type KeyboardEvent, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { cn } from "../../../../../ui/cn.ts";
 import type { MoveDirection } from "../model/move-commands.ts";
 import { STRUCTURE_KEYMAP } from "./keymap.ts";
@@ -12,6 +13,11 @@ import { useMoveCommand } from "./useMoveCommand.ts";
  * APG: Enter/Espaço/↓ abrem no primeiro item, ↑ no último; ↑/↓/Home/End percorrem; Esc e Tab
  * fecham. Depois do comando, o foco vai para o nó movido (`focusNode`) e o resultado ou o motivo
  * da recusa é anunciado na região `aria-live` do editor. O restante do menu entra na US6 (T148).
+ *
+ * Com `menuHost` (Estrutura), o menu aberto vai para esse elemento (`position: relative`), fora
+ * do item da árvore: o texto visível do item continua sendo só o rótulo, que é o nome acessível
+ * dele (WCAG 2.5.3), e a árvore só tem itens e grupos. A posição é escrita pelo CSSOM (aceito pela
+ * CSP), logo abaixo do botão e alinhada à direita dele.
  */
 export interface NodeActionsMenuProps {
   nodeId: string;
@@ -21,6 +27,8 @@ export interface NodeActionsMenuProps {
   focusNode?: (id: string) => void;
   /** `-1` na Estrutura (lá o teclado usa os atalhos e o foco itinerante); padrão `0`. */
   triggerTabIndex?: number;
+  /** Onde o menu aberto é montado (fora do item da árvore); sem ele, junto do botão. */
+  menuHost?: () => HTMLElement | null;
   className?: string;
 }
 
@@ -40,6 +48,7 @@ export function NodeActionsMenu({
   nodeLabel,
   focusNode,
   triggerTabIndex = 0,
+  menuHost,
   className,
 }: NodeActionsMenuProps) {
   const menuId = useId();
@@ -54,13 +63,27 @@ export function NodeActionsMenu({
     if (!open) return;
     const list = menuItems(menuRef.current);
     (initial === "last" ? list[list.length - 1] : list[0])?.focus();
-    // Clique fora fecha sem mexer no foco.
+    // Clique fora (do botão e do menu) fecha sem mexer no foco.
     const onPointerDown = (e: PointerEvent | MouseEvent) => {
-      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
+      const target = e.target as Node;
+      if (!rootRef.current?.contains(target) && !menuRef.current?.contains(target)) setOpen(false);
     };
     document.addEventListener("mousedown", onPointerDown);
     return () => document.removeEventListener("mousedown", onPointerDown);
   }, [open, initial]);
+
+  const host = open ? (menuHost?.() ?? null) : null;
+
+  // Menu fora do botão: posição relativa ao `menuHost`, logo abaixo do botão.
+  useLayoutEffect(() => {
+    const menu = menuRef.current;
+    const trigger = triggerRef.current;
+    if (!host || !menu || !trigger) return;
+    const h = host.getBoundingClientRect();
+    const t = trigger.getBoundingClientRect();
+    menu.style.top = `${t.bottom - h.top + host.scrollTop + 4}px`;
+    menu.style.right = `${Math.max(0, h.right - t.right)}px`;
+  }, [host]);
 
   function close(returnFocus: boolean) {
     setOpen(false);
@@ -116,6 +139,40 @@ export function NodeActionsMenu({
     next?.focus();
   }
 
+  const menu = (
+    <div
+      ref={menuRef}
+      id={menuId}
+      role="menu"
+      aria-label={`Ações de ${nodeLabel}`}
+      className={cn(
+        "absolute z-20 min-w-56 rounded-md border border-ink-300 bg-white py-1 shadow-lg",
+        !host && "top-full right-0 mt-1",
+      )}
+      onKeyDown={onMenuKeyDown}
+    >
+      {STRUCTURE_KEYMAP.map((b) => (
+        <button
+          key={b.command}
+          type="button"
+          role="menuitem"
+          tabIndex={-1}
+          aria-keyshortcuts={SHORTCUT_ARIA[b.command]}
+          className="flex min-h-8 w-full items-center justify-between gap-4 px-3 py-1 text-left text-sm text-ink-900 hover:bg-ink-100 focus:bg-ink-100 focus:outline-none"
+          onClick={(e) => {
+            e.stopPropagation();
+            choose(b.command);
+          }}
+        >
+          <span>{b.label}</span>
+          <span aria-hidden="true" className="text-xs text-ink-600">
+            {b.shortcut}
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+
   return (
     <div ref={rootRef} className={cn("relative inline-flex", className)}>
       <button
@@ -136,36 +193,7 @@ export function NodeActionsMenu({
       >
         <Ellipsis aria-hidden="true" className="size-4" />
       </button>
-      {open && (
-        <div
-          ref={menuRef}
-          id={menuId}
-          role="menu"
-          aria-label={`Ações de ${nodeLabel}`}
-          className="absolute top-full right-0 z-20 mt-1 min-w-56 rounded-md border border-ink-300 bg-white py-1 shadow-lg"
-          onKeyDown={onMenuKeyDown}
-        >
-          {STRUCTURE_KEYMAP.map((b) => (
-            <button
-              key={b.command}
-              type="button"
-              role="menuitem"
-              tabIndex={-1}
-              aria-keyshortcuts={SHORTCUT_ARIA[b.command]}
-              className="flex min-h-8 w-full items-center justify-between gap-4 px-3 py-1 text-left text-sm text-ink-900 hover:bg-ink-100 focus:bg-ink-100 focus:outline-none"
-              onClick={(e) => {
-                e.stopPropagation();
-                choose(b.command);
-              }}
-            >
-              <span>{b.label}</span>
-              <span aria-hidden="true" className="text-xs text-ink-600">
-                {b.shortcut}
-              </span>
-            </button>
-          ))}
-        </div>
-      )}
+      {open && (host ? createPortal(menu, host) : menu)}
     </div>
   );
 }

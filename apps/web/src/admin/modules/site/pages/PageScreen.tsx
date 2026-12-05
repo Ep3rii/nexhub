@@ -1,9 +1,10 @@
 import { formatDateTime } from "@nexhub/shared/i18n/format";
 import { useCallback } from "react";
-import type { Params } from "../../../../router/index.ts";
+import { navigate, type Params } from "../../../../router/index.ts";
 import { useSession } from "../../../session.tsx";
 import { Loading, linkClass, PageHeader, ProblemAlert, useLoad } from "../../common.tsx";
 import { useSiteApi } from "../api.ts";
+import { pageKey, usePreviewedRev } from "../preview/previewed-rev.ts";
 import { PageBadges, ReviewText, StatusText } from "./columns.tsx";
 import { pageNotFound, statusOf } from "./labels.ts";
 import { PageActions } from "./PageActions.tsx";
@@ -12,7 +13,8 @@ import { PageActions } from "./PageActions.tsx";
  * Resumo de uma página (T078/T093): endereço, situação, revisão, rascunho e versão publicada, com as
  * ações da página (PageActions), o acesso ao histórico (T094) e o link "Editar no construtor"
  * (T090, `#/admin/site/paginas/:id/editar`), para quem pode editar. A pré-visualização (T091)
- * entra nesta tela pelas propriedades `previewRev`/`onPreview` das ações.
+ * entra nesta tela pelas propriedades `previewRev`/`onPreview` das ações: "Pré-visualizar" abre
+ * `#/admin/site/paginas/:id/previa`, e "Publicar" envia o `draftRev` que a pessoa viu lá.
  */
 export default function PageScreen({ params }: { params: Params }) {
   const site = useSiteApi();
@@ -23,6 +25,8 @@ export default function PageScreen({ params }: { params: Params }) {
     useCallback(() => (valid ? site.pages.get(id) : Promise.reject(pageNotFound())), [site, id, valid]),
   );
   const p = page.data;
+  const previewRev = usePreviewedRev(pageKey(valid ? id : 0));
+  const openPreview = useCallback(() => navigate(`/admin/site/paginas/${id}/previa`), [id]);
 
   return (
     <section className="flex flex-col gap-4">
@@ -61,7 +65,7 @@ export default function PageScreen({ params }: { params: Params }) {
               <ReviewText review={p.review.state} />
             </dd>
             <dt className="font-medium text-ink-800">Responsável</dt>
-            <dd>{p.owner.displayName}</dd>
+            <dd>{p.owner?.displayName ?? "—"}</dd>
             <dt className="font-medium text-ink-800">Rascunho salvo em</dt>
             <dd>
               {formatDateTime(p.draft.savedAt)}
@@ -76,7 +80,7 @@ export default function PageScreen({ params }: { params: Params }) {
                 : "Nenhuma"}
             </dd>
           </dl>
-          <PageActions page={p} onChanged={page.reload} />
+          <PageActions page={p} previewRev={previewRev} onPreview={openPreview} onChanged={page.reload} />
         </>
       ) : null}
     </section>

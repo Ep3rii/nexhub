@@ -114,7 +114,7 @@ export function HistoryScreen({ load, restore, canRestore, backHref, backLabel }
         <Button
           variant="secondary"
           disabled={busy}
-          aria-label={`Restaurar a versão ${v.number} como rascunho`}
+          aria-label={`Restaurar como rascunho a versão ${v.number}`}
           onClick={() => {
             setProblem(null);
             setConfirm(v);

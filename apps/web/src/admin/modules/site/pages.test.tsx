@@ -471,7 +471,7 @@ describe("histórico (T094)", () => {
     expect(rows[1]).toContain("Bia Autora");
 
     const restore = el.querySelector<HTMLButtonElement>(
-      'button[aria-label="Restaurar a versão 2 como rascunho"]',
+      'button[aria-label="Restaurar como rascunho a versão 2"]',
     );
     click(restore ?? undefined);
     await until(() => document.querySelector('[role="alertdialog"]') !== null);
@@ -502,7 +502,7 @@ describe("histórico (T094)", () => {
     const el = await render("/admin/site/paginas/5/historico");
     await until(() => text(el).includes("Versão 2"));
     click(
-      el.querySelector<HTMLButtonElement>('button[aria-label="Restaurar a versão 2 como rascunho"]') ??
+      el.querySelector<HTMLButtonElement>('button[aria-label="Restaurar como rascunho a versão 2"]') ??
         undefined,
     );
     await until(() => document.querySelector('[role="alertdialog"]') !== null);

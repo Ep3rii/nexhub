@@ -248,7 +248,7 @@ describe("orçamento do construtor (T065, R4 item c)", () => {
   it("o editor é um chunk sob demanda, fora do fecho público e do chunk de entrada do painel", () => {
     const builder = builderChunks(bundle);
     const ids = builder.flatMap((c) => c.moduleIds).map(norm);
-    // o spike (T065) e depois o editor real trazem o dnd-kit e o ProseMirror
+    // o editor real (T090) traz o dnd-kit e o ProseMirror
     expect(ids.some((id) => id.includes("/src/admin/modules/site/editor/"))).toBe(true);
     expect(ids.some((id) => /node_modules\/@dnd-kit\//.test(id))).toBe(true);
     expect(ids.some((id) => /node_modules\/prosemirror-view\//.test(id))).toBe(true);

@@ -1,5 +1,6 @@
 import type { Doc, DocNode } from "@nexhub/shared/site/doc";
 import { type KeyboardEvent, useCallback, useMemo, useRef } from "react";
+import { cn } from "../../../../../ui/cn.ts";
 import { type TreeItem, TreeView, type TreeViewHandle } from "../../shared/TreeView.tsx";
 import { useEditor } from "../model/EditorModel.tsx";
 import { nodeLabel, nodeSummary } from "./announce.ts";
@@ -42,6 +43,9 @@ export function StructurePanel({ className }: { className?: string }) {
   const { state, run } = useEditor();
   const move = useMoveCommand();
   const tree = useRef<TreeViewHandle>(null);
+  // O menu "Ações" aberto fica aqui, fora do item da árvore (NodeActionsMenu, `menuHost`).
+  const panel = useRef<HTMLElement>(null);
+  const menuHost = useCallback(() => panel.current, []);
   const items = useMemo(() => toItems(state.doc.nodes), [state.doc.nodes]);
 
   const select = useCallback((id: string) => void run({ type: "select", id }), [run]);
@@ -60,7 +64,7 @@ export function StructurePanel({ className }: { className?: string }) {
   );
 
   return (
-    <section aria-label="Estrutura" className={className}>
+    <section ref={panel} aria-label="Estrutura" className={cn("relative", className)}>
       <h2 className="mb-2 px-1 text-sm font-semibold text-ink-900">Estrutura</h2>
       {items.length === 0 ? (
         <p className="px-1 text-sm text-ink-700">A página ainda não tem blocos.</p>
@@ -78,6 +82,7 @@ export function StructurePanel({ className }: { className?: string }) {
               nodeLabel={item.label}
               focusNode={focusNode}
               triggerTabIndex={-1}
+              menuHost={menuHost}
             />
           )}
         />

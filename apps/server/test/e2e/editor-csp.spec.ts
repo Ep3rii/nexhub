@@ -1,19 +1,31 @@
 import { expect, type Page, type Response, test } from "@playwright/test";
+import { sectionNode, textNode } from "../helpers/site-docs.ts";
+import {
+  adminDraftPage,
+  type DraftPage,
+  dndIdle,
+  draftDoc,
+  expectAnnounced,
+  mouseDrag,
+  openEditor,
+  restoreAdminPassword,
+  slugPart,
+} from "./editor-helpers.ts";
 import { E2E_ADMIN } from "./env.ts";
-import { runSetup, submitLogin } from "./helpers.ts";
+import { login } from "./helpers.ts";
 
-// T065 (research R3, R28; quickstart 34): spike de CSP do editor contra o servidor real, no
-// Chromium e no Firefox. A tela de teste `#/admin/site/sonda-csp` monta o `DndRoot` mínimo (nonce
-// de `cspNonce()` no `StyleInjector`) e o campo ProseMirror mínimo. O roteiro falha com qualquer
-// `securitypolicyviolation` ou mensagem de CSP no console na carga, no arrasto com mouse e com
-// teclado e na digitação com formatação; os casos negativos (`<style>` por `innerHTML` e
-// `setAttribute("style")`) continuam bloqueados no painel e no site; nenhum cabeçalho CSP tem
-// `'unsafe-inline'`. T095 amplia o roteiro sobre o editor real e remove a tela de teste.
+// T065 e T095 (research R3, R28; quickstart 34): CSP do editor contra o servidor real, no
+// Chromium e no Firefox, com o roteiro completo sobre o editor real: carga, arrasto com mouse e
+// com teclado, cor livre, texto formatado, tabela, troca de largura, desfazer, salvar e publicar.
+// O roteiro falha com qualquer `securitypolicyviolation` ou mensagem de CSP no console; no site
+// publicado, nenhum elemento `[style]` e nenhum `<style>`. Os casos negativos (`<style>` por
+// `innerHTML` e `setAttribute("style")`) continuam bloqueados no painel (no editor) e no site, e
+// nenhum cabeçalho CSP tem `'unsafe-inline'`. A tela de teste do spike (T065) foi removida.
 
 test.describe.configure({ mode: "serial" });
-
-const ADMIN_PASSWORD = "pitanga-no-alpendre-64";
-const PROBE = "/#/admin/site/sonda-csp";
+// Tela larga e canvas na largura de tablet durante os arrastos: a alça e as colunas ficam na área
+// visível sem rolar o canvas na horizontal.
+test.use({ viewport: { width: 1920, height: 1080 } });
 
 type Violation = { directive: string; blocked: string; sample: string };
 
@@ -87,114 +99,184 @@ async function watchCsp(page: Page) {
   };
 }
 
-/** Entra como administrador; na primeira vez de cada projeto, troca a senha temporária. */
-let password = "";
-async function enterPanel(page: Page) {
-  await page.goto("/#/admin");
-  await submitLogin(page, E2E_ADMIN.username, password);
-  const current = page.getByRole("textbox", { name: "Senha atual" });
-  const home = page.getByRole("heading", { level: 1, name: /^Olá,/ });
-  await expect(current.or(home)).toBeVisible();
-  if (await current.isVisible()) {
-    await current.fill(password);
-    await page.getByRole("textbox", { name: "Nova senha" }).fill(ADMIN_PASSWORD);
-    await page.getByRole("textbox", { name: "Confirmação" }).fill(ADMIN_PASSWORD);
-    await page.getByRole("button", { name: "Salvar nova senha" }).click();
-    password = ADMIN_PASSWORD;
-    await expect(home).toBeVisible();
-  }
+/** Elementos com o atributo `style` e elementos `<style>` no DOM (o site publicado não tem nenhum). */
+const INLINE_STYLES = `({
+  attrs: [...document.querySelectorAll("[style]")].map((e) => e.tagName.toLowerCase() + "." + e.className),
+  elements: document.querySelectorAll("style").length,
+})`;
+
+interface Ids {
+  bem: string;
+  col1: string;
+  col2: string;
 }
 
-test.beforeAll(() => {
-  // a senha do admin muda em outros specs: cada projeto parte de uma senha temporária própria
-  const reset = runSetup("e2e", ["reset-admin-password", `--user=${E2E_ADMIN.username}`, "--skip-service"]);
-  expect(reset.status, reset.output).toBe(0);
-  password = /Senha temporária de "admin": (\S+)/.exec(reset.output)?.[1] ?? "";
-  expect(password, reset.output).not.toBe("");
+let draft: DraftPage;
+let title = "";
+let ids: Ids;
+
+test.beforeAll(async () => {
+  const info = test.info();
+  // a senha do admin muda em outros specs: volta à da instalação de teste
+  await restoreAdminPassword("e2e");
+  const bem = textNode("Bem-vindo");
+  const section = sectionNode([[textNode("Coluna um")], []], { label: "Destaques" });
+  ids = { bem: bem.id, col1: section.children?.[0]?.id ?? "", col2: section.children?.[1]?.id ?? "" };
+  title = `CSP ${info.project.name}`;
+  draft = await adminDraftPage("e2e", {
+    title,
+    slug: `csp-${slugPart(info.project.name)}`,
+    doc: draftDoc([bem, section]),
+  });
 });
 
-const order = (page: Page) => page.getByTestId("ordem");
+const canvas = (page: Page) => page.locator("[data-canvas]");
+const frame = (page: Page, id: string) => canvas(page).locator(`[data-node-frame="${id}"]`);
+const toolbar = (page: Page) => page.getByRole("toolbar", { name: "Ações do editor" });
+const props = (page: Page) => page.getByRole("complementary", { name: "Propriedades do bloco" });
 
-/**
- * Espera o fim da animação de soltura: até lá a operação não está ociosa e o dnd-kit ignora um
- * novo início (pelo teclado, por exemplo). Os atributos são os do plugin `Feedback`.
- */
-const dndIdle = (page: Page) =>
-  expect(page.locator("[data-dnd-dragging], [data-dnd-dropping], [data-dnd-placeholder]")).toHaveCount(0);
+/** Escolhe a largura do canvas pelo rótulo ("Tablet (768 px)"). */
+async function canvasWidth(page: Page, label: string, region: string) {
+  await page.getByText(label, { exact: true }).click();
+  await expect(page.getByRole("region", { name: `Área de edição (${region})` })).toBeVisible();
+}
 
-test("sonda do editor: carga, arrasto com mouse e teclado e texto formatado sem violação de CSP", async ({
+test("editor real: carga, arrastos, cor livre, texto formatado, tabela, largura, desfazer, salvar e publicar sem violação de CSP", async ({
   page,
 }) => {
   const csp = await watchCsp(page);
-  await enterPanel(page);
+  await login(page, E2E_ADMIN.username, E2E_ADMIN.password);
 
-  // carga da tela com o DndRoot e o ProseMirror (chunk sob demanda, CSS do ProseMirror por 'self')
-  await page.goto(PROBE);
-  await expect(page.getByRole("heading", { level: 1, name: "Sonda de CSP do editor" })).toBeVisible();
-  await expect(order(page)).toHaveText("Ordem: Bloco A, Bloco B, Bloco C");
-  await expect(page.locator(".ProseMirror")).toHaveCSS("white-space", /pre-wrap|break-spaces/);
+  // carga do editor (chunk sob demanda com o dnd-kit e o ProseMirror)
+  await openEditor(page, draft.id, title);
   await csp.expectNone("carga");
 
-  // arrasto com mouse: Bloco A para depois do Bloco C
-  const handleA = page.getByRole("button", { name: "Mover Bloco A" });
-  const boxA = await handleA.boundingBox();
-  const boxC = await page.getByTestId("bloco-c").boundingBox();
-  if (!boxA || !boxC) throw new Error("sonda sem caixas para arrastar");
-  await page.mouse.move(boxA.x + boxA.width / 2, boxA.y + boxA.height / 2);
-  await page.mouse.down();
-  const steps = 12;
-  for (let i = 1; i <= steps; i++) {
-    await page.mouse.move(
-      boxA.x + boxA.width / 2,
-      boxA.y + boxA.height / 2 + ((boxC.y + boxC.height - boxA.y) * i) / steps,
-    );
-  }
-  // durante o arrasto, o StyleInjector pôs as regras num <style> com o nonce desta resposta
-  const injected = await page.evaluate<Array<{ nonce: boolean; dnd: boolean }>>(STYLE_ELEMENTS);
+  // troca de largura: tablet para os arrastos (a mesma folha, outra consulta de contêiner)
+  await canvasWidth(page, "Tablet (768 px)", "Tablet, 768 px");
+  await csp.expectNone("troca de largura");
+
+  // arrasto com mouse: o texto vai para a coluna 2, vazia
+  await frame(page, ids.bem).click({ position: { x: 8, y: 8 } });
+  const handle = canvas(page).getByRole("button", { name: "Arrastar Texto “Bem-vindo”", exact: true });
+  let injected: Array<{ nonce: boolean; dnd: boolean }> = [];
+  await mouseDrag(page, handle, canvas(page).locator(`[data-slot-zone="${ids.col2}"]`), {
+    // durante o arrasto, o StyleInjector pôs as regras num <style> com o nonce desta resposta
+    beforeDrop: async () => {
+      injected = await page.evaluate<Array<{ nonce: boolean; dnd: boolean }>>(STYLE_ELEMENTS);
+    },
+  });
   expect(injected.filter((s) => s.dnd).length, "regras do dnd-kit injetadas no arrasto").toBeGreaterThan(0);
   expect(
     injected.filter((s) => s.dnd && !s.nonce),
     "<style> do dnd-kit sem nonce",
   ).toEqual([]);
-  await page.mouse.up();
-  await expect(order(page)).toHaveText("Ordem: Bloco B, Bloco C, Bloco A");
+  await expectAnnounced(page, "Texto movido para a coluna 2, posição 1 de 1.");
   await dndIdle(page);
   await csp.expectNone("arrasto com mouse");
 
-  // arrasto com teclado: Bloco B (agora o primeiro) desce uma posição
-  const handleB = page.getByRole("button", { name: "Mover Bloco B" });
-  await handleB.focus();
+  // arrasto com teclado no canvas: pegar com Espaço, Shift+← (50 px por passo) até a coluna 1
+  // virar o alvo, soltar com Espaço
+  await handle.focus();
   await page.keyboard.press("Space");
-  await expect(page.getByRole("button", { name: "Mover Bloco B" })).toHaveAttribute("aria-pressed", "true");
-  await page.keyboard.press("ArrowDown");
-  // o teclado anda por geometria: espera a animação do reposicionamento antes de soltar
-  await page.waitForTimeout(400);
+  await expect(handle).toHaveAttribute("aria-pressed", "true");
+  const col1Target = page.locator(
+    `[data-slot-zone="${ids.col1}"].outline-dashed, [data-slot-zone="${ids.col1}"] .outline-dashed`,
+  );
+  for (let i = 0; i < 20 && (await col1Target.count()) === 0; i++) {
+    await page.keyboard.press("Shift+ArrowLeft");
+    // o teclado anda por geometria: espera o reposicionamento antes de medir de novo
+    await page.waitForTimeout(150);
+  }
+  await expect(col1Target.first()).toBeAttached();
   await page.keyboard.press("Space");
-  await expect(order(page)).toHaveText("Ordem: Bloco C, Bloco B, Bloco A");
+  await expect(page.locator("[data-editor-announcer]")).toHaveText(
+    /^Texto movido para a coluna 1, posição [12] de 2\.\s?$/,
+  );
   await dndIdle(page);
   await csp.expectNone("arrasto com teclado");
 
-  // texto formatado: digitar, negrito por Ctrl+B e itálico pela barra
-  const field = page.getByRole("textbox", { name: "Texto de teste" });
+  // cor livre no texto (aparência): a cor chega ao canvas pela folha gerada, com nonce
+  await frame(page, ids.bem).click({ position: { x: 8, y: 8 } });
+  await props(page).getByRole("tab", { name: "Aparência" }).click();
+  const textColor = props(page).getByRole("group", { name: "Cor do texto" });
+  await textColor.getByRole("radio", { name: "Cor personalizada" }).check();
+  await textColor.getByRole("textbox", { name: "Código da cor (#RRGGBB)" }).fill("#1b1d5c");
+  await expect(frame(page, ids.bem).locator("p").first()).toHaveCSS("color", "rgb(27, 29, 92)");
+  await csp.expectNone("cor livre");
+
+  // texto formatado (ProseMirror, CSS servido por 'self'): negrito pelo atalho e itálico pela barra
+  await props(page).getByRole("tab", { name: "Conteúdo" }).click();
+  const field = props(page).getByRole("textbox", { name: "Texto" });
   await expect(field).toHaveAttribute("aria-multiline", "true");
+  await expect(props(page).locator(".ProseMirror")).toHaveCSS("white-space", /pre-wrap|break-spaces/);
   await field.click();
-  await page.keyboard.type("Olá ");
+  await page.keyboard.press("End");
+  await page.keyboard.type(" e ");
   await page.keyboard.press("ControlOrMeta+b");
-  await expect(page.getByRole("button", { name: "Negrito" })).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.type("negrito");
   await page.keyboard.press("ControlOrMeta+b");
-  await page.getByRole("button", { name: "Itálico" }).click();
-  await page.keyboard.type(" e itálico");
-  await page.keyboard.press("Enter");
-  await page.keyboard.type("Segundo parágrafo");
+  await props(page).getByRole("button", { name: "Itálico" }).click();
+  await page.keyboard.type(" itálico");
   await expect(field.locator("strong")).toHaveText("negrito");
-  await expect(field.locator("em")).toHaveText(" e itálico");
-  await expect(field.locator("p")).toHaveCount(2);
-  await expect(page.getByTestId("marcas")).toHaveText("Trechos em negrito: 1");
-  // desfazer dentro do campo (histórico do ProseMirror)
-  await page.keyboard.press("ControlOrMeta+z");
-  await expect(field).not.toContainText("Segundo parágrafo");
+  // o campo grava no documento ao perder o foco (um passo de desfazer por edição)
+  await page.keyboard.press("Tab");
+  await expect(frame(page, ids.bem).locator("strong")).toHaveText("negrito");
+  await expect(frame(page, ids.bem).locator("em")).toHaveText(" itálico");
   await csp.expectNone("texto formatado");
+
+  // tabela: inserida pela paleta depois do texto selecionado e preenchida no painel
+  await page.locator('[data-palette-item="Table"] button').first().click();
+  await expect(page.locator("[data-editor-announcer]")).toHaveText(/^Tabela inserida/);
+  const table = props(page).getByRole("group", { name: "Tabela" });
+  await table.getByRole("textbox", { name: "Legenda da tabela" }).fill("Ramais");
+  await table.getByRole("button", { name: "Adicionar linha" }).click();
+  for (const cell of await table.getByRole("textbox").all()) {
+    if ((await cell.inputValue()) === "") await cell.fill("Recepção");
+  }
+  await expect(canvas(page).locator("table caption")).toHaveText("Ramais");
+  await csp.expectNone("tabela");
+
+  // troca de largura: celular e computador
+  await canvasWidth(page, "Celular (390 px)", "Celular, 390 px");
+  await canvasWidth(page, "Computador (1280 px)", "Computador, 1280 px");
+  await csp.expectNone("troca de largura");
+
+  // desfazer (a última alteração da tabela) e refazer
+  await toolbar(page).getByRole("button", { name: "Desfazer" }).click();
+  await expectAnnounced(page, "Alteração desfeita.");
+  await toolbar(page).getByRole("button", { name: "Refazer" }).click();
+  await expectAnnounced(page, "Alteração refeita.");
+  await csp.expectNone("desfazer");
+
+  // salvar, pré-visualizar e publicar o que foi visto
+  const saved = page.waitForResponse(
+    (r) =>
+      r.request().method() === "PUT" && new URL(r.url()).pathname === `/api/v1/site/pages/${draft.id}/draft`,
+  );
+  await toolbar(page).getByRole("button", { name: "Salvar" }).click();
+  expect((await saved).status()).toBe(200);
+  await csp.expectNone("salvar");
+  const previewed = page.waitForResponse(
+    (r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/api/v1/site/preview",
+  );
+  await toolbar(page).getByRole("button", { name: "Pré-visualizar" }).click();
+  expect((await previewed).status()).toBe(200);
+  await expect(page.getByRole("heading", { level: 1, name: `Pré-visualizar: ${title}` })).toBeVisible();
+  await page.getByRole("link", { name: "Voltar para Páginas" }).click();
+  await page.getByRole("link", { name: title, exact: true }).click();
+  await page.getByRole("button", { name: "Publicar", exact: true }).click();
+  await expect(
+    page.getByText(new RegExp(`Página "${title}" publicada \\(versão \\d+\\)`)).first(),
+  ).toBeVisible();
+  await csp.expectNone("publicar");
+
+  // no site: o conteúdo publicado, sem nenhum estilo inline no DOM
+  await page.goto(`/#/p/${draft.slug}`);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.locator("strong", { hasText: "negrito" })).toBeVisible();
+  await expect(page.locator("table caption")).toHaveText("Ramais");
+  expect(await page.evaluate(INLINE_STYLES), "estilos inline no site").toEqual({ attrs: [], elements: 0 });
+  await csp.expectNone("site");
 
   // nenhuma resposta tem CSP com 'unsafe-inline'; o documento HTML tem style-src só com nonce
   expect(csp.cspHeaders.length).toBeGreaterThan(0);
@@ -206,13 +288,12 @@ test("sonda do editor: carga, arrasto com mouse e teclado e texto formatado sem 
 type Provoked = { styleApplied: boolean; attrApplied: boolean; directives: string[] };
 const provokeInlineStyles = (page: Page) => page.evaluate<Provoked>(PROVOKE);
 
-test("casos negativos: <style> por innerHTML e setAttribute('style') bloqueados no painel e no site", async ({
+test("casos negativos: <style> por innerHTML e setAttribute('style') bloqueados no editor e no site", async ({
   page,
 }) => {
   await watchCsp(page);
-  await enterPanel(page);
-  await page.goto(PROBE);
-  await expect(page.getByRole("heading", { level: 1, name: "Sonda de CSP do editor" })).toBeVisible();
+  await login(page, E2E_ADMIN.username, E2E_ADMIN.password);
+  await openEditor(page, draft.id, title);
   const panel = await provokeInlineStyles(page);
   expect(panel.styleApplied, "<style> por innerHTML aplicado no painel").toBe(false);
   expect(panel.attrApplied, "setAttribute('style') aplicado no painel").toBe(false);
