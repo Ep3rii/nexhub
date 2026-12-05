@@ -189,9 +189,11 @@ export function TreeView<T extends TreeItem>({
     const t = typeahead.current;
     t.text = now - t.at > TYPEAHEAD_MS ? char : t.text + char;
     t.at = now;
-    const query = fold(t.text);
-    // Mesmo caractere repetido: passa para o próximo que começa com ele.
-    const start = t.text.length === 1 ? fromIndex + 1 : fromIndex;
+    // Mesmo caractere repetido ("tt"): passa ao próximo que começa com ele (padrão do APG).
+    const folded = fold(t.text);
+    const repeated = [...folded].every((c) => c === folded[0]);
+    const query = repeated ? folded.slice(0, 1) : folded;
+    const start = repeated ? fromIndex + 1 : fromIndex;
     for (let k = 0; k < visible.length; k++) {
       const v = visible[(start + k) % visible.length] as Visible<T>;
       if (fold(v.item.label).startsWith(query)) return v.item.id;
