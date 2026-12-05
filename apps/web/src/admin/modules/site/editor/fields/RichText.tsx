@@ -1,68 +1,31 @@
 import type { TextDoc } from "@nexhub/shared/site/richtext";
-import { astToPm, pmToAst } from "@nexhub/shared/site/richtext-convert";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { RichTextField } from "../richtext/RichTextField.tsx";
 import type { FieldBaseProps } from "./types.ts";
 
 /**
  * Texto formatado (T086 sobre o campo ProseMirror de `richtext/`, T085): o valor do documento é a
- * AST (`TextDoc`); a conversão fica em `richtext-convert.ts` (shared). O ProseMirror guarda o
- * próprio estado, então o campo só é recriado quando o valor muda **por fora** (desfazer, refazer,
- * carregar): a alteração que o próprio campo enviou não o recria (o cursor fica onde está). Uma
- * alteração recusada pelo modelo (ex.: texto acima do limite) mostra o motivo.
+ * AST (`TextDoc`), que o campo recebe e devolve direto. O campo guarda o próprio estado e entrega a
+ * alteração ao sair dele (um passo do histórico, research R22); o valor trocado **por fora**
+ * (desfazer, refazer, carregar) recria o conteúdo quando o campo está sem foco, então o cursor não
+ * salta enquanto se digita. Uma alteração recusada pelo modelo (ex.: texto acima do limite) mostra
+ * o motivo; um valor novo vindo de fora limpa o aviso.
  */
-export function RichTextInput({ label, value, onChange }: FieldBaseProps<TextDoc>) {
-  const [mount, setMount] = useState(() => ({ key: 0, initial: astToPm(value), seen: value }));
-  const [error, setError] = useState<string | null>(null);
-  // último conteúdo aceito vindo do próprio campo (ou o valor com que ele foi montado)
-  const emitted = useRef<TextDoc>(value);
-
-  if (mount.seen !== value) {
-    const own = sameDoc(value, emitted.current);
-    setMount(own ? { ...mount, seen: value } : { key: mount.key + 1, initial: astToPm(value), seen: value });
-    if (!own && error !== null) setError(null);
-  }
-
-  // o valor que o campo mostra passa a ser a referência (também depois de recriado por fora)
-  useEffect(() => {
-    emitted.current = mount.seen;
-  }, [mount.seen]);
+export function RichTextInput({ label, value, onChange, hint }: FieldBaseProps<TextDoc>) {
+  const [error, setError] = useState<{ message: string; for: TextDoc } | null>(null);
+  // aviso de uma alteração recusada vale só enquanto o valor do modelo for o mesmo
+  const shown = error && error.for === value ? error.message : undefined;
 
   return (
-    <div className="flex flex-col gap-1">
-      <RichTextField
-        key={mount.key}
-        label={label}
-        defaultValue={mount.initial}
-        onChange={(pm) => {
-          const doc = pmToAst(pm);
-          const r = onChange(doc);
-          if (r.ok) emitted.current = doc;
-          setError(r.ok ? null : r.message);
-        }}
-      />
-      {error && (
-        <p role="alert" className="text-sm font-medium text-red-800">
-          {error}
-        </p>
-      )}
-    </div>
+    <RichTextField
+      label={label}
+      value={value}
+      hint={hint}
+      error={shown}
+      onCommit={(doc) => {
+        const r = onChange(doc);
+        setError(r.ok ? null : { message: r.message, for: value });
+      }}
+    />
   );
-}
-
-/** Mesmo conteúdo, sem depender da ordem das chaves (o modelo devolve o objeto validado). */
-function sameDoc(a: unknown, b: unknown): boolean {
-  return canonical(a) === canonical(b);
-}
-
-function canonical(v: unknown): string {
-  if (Array.isArray(v)) return `[${v.map(canonical).join(",")}]`;
-  if (typeof v === "object" && v !== null) {
-    const o = v as Record<string, unknown>;
-    const keys = Object.keys(o)
-      .filter((k) => o[k] !== undefined)
-      .sort();
-    return `{${keys.map((k) => `${JSON.stringify(k)}:${canonical(o[k])}`).join(",")}}`;
-  }
-  return JSON.stringify(v);
 }
