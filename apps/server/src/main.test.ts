@@ -42,6 +42,8 @@ describe("main: sequência de boot", () => {
       "audit",
       "auth",
       "backup",
+      "directory",
+      "site",
       "system",
     ]);
     expect(app.core.jobs.map((j) => j.id)).toContain("auth.cleanup");

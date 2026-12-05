@@ -115,7 +115,18 @@ export function fileNameFromDisposition(header: string | null): string | undefin
 export interface RequestOptions {
   query?: Record<string, string | number | boolean | undefined | null>;
   signal?: AbortSignal;
+  /** Token CSRF desta requisição no lugar do da sessão (o pré-sessão do login, T051). */
+  csrfToken?: string;
 }
+
+/** Resposta de `GET /auth/csrf`: o token pré-sessão (o cookie vem junto, HttpOnly). */
+const preSessionCsrfSchema: Schema<{ csrfToken: string }> = {
+  parse(value) {
+    const token = (value as { csrfToken?: unknown } | null)?.csrfToken;
+    if (typeof token !== "string" || token === "") throw new Error("csrfToken ausente");
+    return { csrfToken: token };
+  },
+};
 
 const SAFE = new Set(["GET", "HEAD"]);
 
@@ -187,7 +198,8 @@ export function createApiClient(opts: ApiClientOptions = {}) {
     const headers: Record<string, string> = { Accept: accept };
     const raw = body instanceof Blob;
     if (body !== undefined) headers["Content-Type"] = raw ? "application/octet-stream" : "application/json";
-    if (!SAFE.has(method) && csrfToken) headers["X-CSRF-Token"] = csrfToken;
+    const csrf = o.csrfToken ?? csrfToken;
+    if (!SAFE.has(method) && csrf) headers["X-CSRF-Token"] = csrf;
     let res: Response;
     try {
       res = await doFetch(url(path, o.query), {
@@ -243,6 +255,12 @@ export function createApiClient(opts: ApiClientOptions = {}) {
     setCsrfToken(token: string | null) {
       csrfToken = token;
     },
+    /**
+     * Busca um token CSRF pré-sessão novo (`GET /auth/csrf`, T051; research R15a). O login chama
+     * logo antes de cada envio: cada chamada troca o par (o cookie anterior deixa de valer).
+     */
+    preSessionCsrf: async (path = "/auth/csrf"): Promise<string> =>
+      (await request("GET", path, preSessionCsrfSchema, undefined)).csrfToken,
     get: <T>(path: string, schema: Schema<T>, o?: RequestOptions) =>
       request("GET", path, schema, undefined, o),
     post: <T>(path: string, body: unknown, schema: Schema<T> | null, o?: RequestOptions) =>

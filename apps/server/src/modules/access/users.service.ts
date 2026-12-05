@@ -5,6 +5,7 @@ import { temporaryPassword } from "../../core/crypto/tokens.ts";
 import { AppError } from "../../core/http/errors.ts";
 import type { AuthUser, CoreContext } from "../../core/modules/types.ts";
 import type { AccessService, CreateUserInput, SettingsService } from "../service-contracts.ts";
+import type { AccessLookups } from "./lookups.ts";
 import type { AccessRepo } from "./repo.ts";
 
 export interface UsersServiceOptions {
@@ -20,7 +21,7 @@ export function createUsersService(
   ctx: Pick<CoreContext, "clock" | "service">,
   repo: AccessRepo,
   opts: UsersServiceOptions = {},
-): AccessService {
+): Omit<AccessService, keyof AccessLookups> {
   const hash = opts.hash ?? ((p: string) => hashPassword(p));
   const now = () => ctx.clock().toISOString();
   const policy = () => ctx.service<SettingsService>("system").get("security.params").value;

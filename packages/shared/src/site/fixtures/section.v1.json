@@ -1,0 +1,57 @@
+{
+  "format": 1,
+  "scope": "page",
+  "types": { "Section": 1, "Column": 1, "Text": 1 },
+  "nodes": [
+    {
+      "id": "sec1a2b3c4d",
+      "type": "Section",
+      "props": {
+        "layout": "1-2",
+        "width": "contained",
+        "gap": "6",
+        "stackOn": "mobile",
+        "mobileOrder": [1, 0],
+        "label": "Destaques"
+      },
+      "style": { "bg": { "color": { "token": "surface-alt" } }, "padding": { "y": "8" } },
+      "responsive": { "hide": { "mobile": true } },
+      "children": [
+        {
+          "id": "col1a2b3c4d",
+          "type": "Column",
+          "props": {},
+          "children": [
+            {
+              "id": "txt1a2b3c4d",
+              "type": "Text",
+              "props": {
+                "content": {
+                  "v": 1,
+                  "blocks": [{ "t": "p", "c": [{ "t": "text", "text": "Coluna estreita" }] }]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "col2a2b3c4d",
+          "type": "Column",
+          "props": {},
+          "children": [
+            {
+              "id": "txt2a2b3c4d",
+              "type": "Text",
+              "props": {
+                "content": {
+                  "v": 1,
+                  "blocks": [{ "t": "p", "c": [{ "t": "text", "text": "Coluna larga" }] }]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

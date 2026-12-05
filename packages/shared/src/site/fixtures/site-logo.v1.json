@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "scope": "header",
+  "types": { "SiteLogo": 1 },
+  "nodes": [
+    {
+      "id": "logo1a2b3c4",
+      "type": "SiteLogo",
+      "props": { "showName": true, "imageId": 1, "size": "md", "linkHome": true },
+      "style": { "padding": { "y": "2" } }
+    }
+  ]
+}

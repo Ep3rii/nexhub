@@ -19,6 +19,7 @@ Validado por esquema no boot; valor inválido → a aplicação não sobe e regi
 | `NEXHUB_SESSION_SECRET` | sim | gerado | 32 bytes base64url; usado em HMAC internos |
 | `NEXHUB_LOG_LEVEL` | não | `info` | `debug` \| `info` \| `warn` \| `error` |
 | `NEXHUB_UPLOAD_MAX_BYTES` | não | `10737418240` | Limite de upload de backup |
+| `NEXHUB_IMAGE_MAX_BYTES` | não | `5242880` (5 MiB) | **Fase 002.** Limite de envio de imagem do site, em bytes; faixa aceita de `1048576` a `20971520` (1 a 20 MiB), fora dela o boot falha. Vale em `POST /site/images` (acima dele, `413 payload_too_large` e o arquivo parcial é removido) e é exposto ao painel em `maxBytes` de `GET /site/images`, para a recusa antes do envio e a mensagem ([api.md da 002](../../002-site-builder/contracts/api.md), "Imagens") |
 
 Não vão para o `.env`: senha do administrador e senha de backup (só usadas para gerar o hash da
 senha e para cifrar a chave privada do keyring de backup no banco). O nome do site vai para

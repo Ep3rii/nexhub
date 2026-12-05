@@ -89,6 +89,17 @@ describe("recusas 403 auditadas", () => {
     expect(events[0]).toMatchObject({ username: "ana", action: "auth.csrf", resource: "/auth/password" });
   });
 
+  it("login sem o token pré-sessão grava `auth.csrf` como `anônimo` (T051, quickstart 53)", async () => {
+    const t = await createTestApp();
+    await t.createUser({ username: "ana" });
+    const events = await newDenied(t, () =>
+      t.request("POST", "/auth/login", { csrf: null, body: { username: "ana", password: "x" } }),
+    );
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ username: "anônimo", action: "auth.csrf", resource: "/auth/login" });
+    expect(JSON.parse(events[0]?.summary ?? "{}")).toEqual({ metodo: "POST" });
+  });
+
   it("Origin inválido grava `auth.origin` (anônimo: a sessão não é lida)", async () => {
     const t = await createTestApp();
     const s = await t.userSession({ username: "ana" });

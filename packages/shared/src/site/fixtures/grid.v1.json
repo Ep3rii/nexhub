@@ -1,0 +1,37 @@
+{
+  "format": 1,
+  "scope": "page",
+  "types": { "Grid": 1, "Button": 1 },
+  "nodes": [
+    {
+      "id": "grd1a2b3c4d",
+      "type": "Grid",
+      "props": { "columns": { "desktop": 3, "tablet": 2, "mobile": 1 }, "gap": "4", "label": "Serviços" },
+      "children": [
+        {
+          "id": "gbt1a2b3c4d",
+          "type": "Button",
+          "props": { "label": "Protocolo", "link": { "kind": "page", "pageId": 2 }, "variant": "primary" }
+        },
+        {
+          "id": "gbt2a2b3c4d",
+          "type": "Button",
+          "props": {
+            "label": "Ouvidoria",
+            "link": { "kind": "email", "address": "ouvidoria@exemplo.gov.br" },
+            "variant": "secondary"
+          }
+        },
+        {
+          "id": "gbt3a2b3c4d",
+          "type": "Button",
+          "props": {
+            "label": "Central",
+            "link": { "kind": "tel", "number": "(61) 3333-4444" },
+            "variant": "primary"
+          }
+        }
+      ]
+    }
+  ]
+}

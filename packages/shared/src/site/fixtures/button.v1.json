@@ -1,0 +1,23 @@
+{
+  "format": 1,
+  "scope": "page",
+  "types": { "Button": 1 },
+  "nodes": [
+    {
+      "id": "btn1a2b3c4d",
+      "type": "Button",
+      "props": { "label": "Saiba mais", "link": { "kind": "page", "pageId": 2 }, "variant": "primary" },
+      "style": { "margin": { "top": "4" } },
+      "responsive": { "hide": { "desktop": true } }
+    },
+    {
+      "id": "btn2a2b3c4d",
+      "type": "Button",
+      "props": {
+        "label": "Portal externo",
+        "link": { "kind": "url", "href": "https://exemplo.gov.br" },
+        "variant": "secondary"
+      }
+    }
+  ]
+}

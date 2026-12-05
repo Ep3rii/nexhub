@@ -1,0 +1,40 @@
+{
+  "format": 1,
+  "scope": "page",
+  "types": {
+    "Section": 1,
+    "Column": 1
+  },
+  "nodes": [
+    {
+      "id": "sec1a2b3c4d",
+      "type": "Section",
+      "props": {
+        "layout": "1-1-1",
+        "width": "contained",
+        "gap": "4",
+        "stackOn": "never"
+      },
+      "children": [
+        {
+          "id": "col1a2b3c4d",
+          "type": "Column",
+          "props": {},
+          "children": []
+        },
+        {
+          "id": "col2a2b3c4d",
+          "type": "Column",
+          "props": {},
+          "children": []
+        },
+        {
+          "id": "col3a2b3c4d",
+          "type": "Column",
+          "props": {},
+          "children": []
+        }
+      ]
+    }
+  ]
+}

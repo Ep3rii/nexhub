@@ -1,7 +1,8 @@
 import { randomToken, sha256Hex } from "../../core/crypto/tokens.ts";
-import type { CoreContext, SessionInfo, SessionResolver } from "../../core/modules/types.ts";
+import type { CoreContext, SessionChannel, SessionInfo, SessionResolver } from "../../core/modules/types.ts";
 import type { AccessService, SessionService, SettingsService } from "../service-contracts.ts";
 import { userKey } from "./attempts.ts";
+import { createLoginDemand } from "./login-demand.ts";
 
 const USER_AGENT_MAX = 300;
 /** `last_seen_at` é regravado no máximo uma vez por minuto (data-model.md). */
@@ -11,6 +12,7 @@ interface SessionRow {
   id_hash: string;
   user_id: number;
   csrf_token: string;
+  channel: SessionChannel;
   last_seen_at: string;
   expires_at: string;
 }
@@ -23,7 +25,10 @@ function params(ctx: Ctx) {
 
 export function createSessionService(ctx: Ctx): SessionService {
   const db = () => ctx.db.get();
+  const loginDemand = createLoginDemand();
   return {
+    registerPublicLoginDemand: loginDemand.register,
+    publicLoginAvailable: loginDemand.available,
     create(userId, meta) {
       const { maxSessionHours } = params(ctx);
       const now = ctx.clock();
@@ -31,15 +36,17 @@ export function createSessionService(ctx: Ctx): SessionService {
       const sessionId = sha256Hex(token);
       const csrfToken = randomToken(32);
       const maxAgeSeconds = maxSessionHours * 3600;
+      const channel: SessionChannel = meta.channel ?? "panel";
       db()
         .prepare(
-          `INSERT INTO auth_sessions (id_hash, user_id, csrf_token, created_at, last_seen_at, expires_at, ip, user_agent)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO auth_sessions (id_hash, user_id, csrf_token, channel, created_at, last_seen_at, expires_at, ip, user_agent)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .run(
           sessionId,
           userId,
           csrfToken,
+          channel,
           now.toISOString(),
           now.toISOString(),
           new Date(now.getTime() + maxAgeSeconds * 1000).toISOString(),
@@ -76,7 +83,7 @@ export function createSessionResolver(ctx: Ctx): SessionResolver {
       const id = sha256Hex(token);
       const row = ctx.db
         .prepare(
-          "SELECT id_hash, user_id, csrf_token, last_seen_at, expires_at FROM auth_sessions WHERE id_hash = ?",
+          "SELECT id_hash, user_id, csrf_token, channel, last_seen_at, expires_at FROM auth_sessions WHERE id_hash = ?",
         )
         .get(id) as SessionRow | undefined;
       if (!row) return null;
@@ -95,7 +102,7 @@ export function createSessionResolver(ctx: Ctx): SessionResolver {
           .prepare("UPDATE auth_sessions SET last_seen_at = ? WHERE id_hash = ?")
           .run(now.toISOString(), id);
       }
-      return { sessionId: id, user, csrfToken: row.csrf_token };
+      return { sessionId: id, user, csrfToken: row.csrf_token, channel: row.channel };
     },
   };
 }

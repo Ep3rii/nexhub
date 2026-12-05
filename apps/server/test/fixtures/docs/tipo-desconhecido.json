@@ -1,0 +1,36 @@
+{
+  "format": 1,
+  "scope": "page",
+  "types": {
+    "Text": 1
+  },
+  "nodes": [
+    {
+      "id": "htm1a2b3c4d",
+      "type": "Html",
+      "props": {
+        "html": "<script>alert(1)</script>"
+      }
+    },
+    {
+      "id": "txt1a2b3c4d",
+      "type": "Text",
+      "props": {
+        "content": {
+          "v": 1,
+          "blocks": [
+            {
+              "t": "p",
+              "c": [
+                {
+                  "t": "text",
+                  "text": "Depois do bloco desconhecido"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

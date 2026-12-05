@@ -7,7 +7,7 @@ import { DbHandle } from "../../src/core/db/connection.ts";
 import { buildApp } from "../../src/core/http/app.ts";
 import { silentLogger } from "../../src/core/log/index.ts";
 import { bootCore, type Core } from "../../src/core/modules/registry.ts";
-import type { AuthUser, CoreContext, ServerModule } from "../../src/core/modules/types.ts";
+import type { AuthUser, CoreContext, ServerModule, SessionChannel } from "../../src/core/modules/types.ts";
 import { type ModuleOptions, productModules } from "../../src/modules/index.ts";
 import type { AccessService, SessionService } from "../../src/modules/service-contracts.ts";
 import { testDocumentsModule } from "./test-documents.ts";
@@ -68,6 +68,7 @@ export interface TestSession {
   sessionId: string;
   csrfToken: string;
   user: AuthUser;
+  channel: SessionChannel;
 }
 
 export interface RequestOptions {
@@ -79,7 +80,12 @@ export interface RequestOptions {
   headers?: Record<string, string>;
   /** `null` remove o cabeçalho; padrão: a origem pública em métodos não-GET. */
   origin?: string | null;
-  /** `null` remove o cabeçalho; padrão: o token da sessão em métodos não-GET. */
+  /**
+   * `null` remove o cabeçalho; padrão: o token da sessão em métodos não-GET. Nos logins
+   * (`POST /auth/login` e `POST /public/auth/login`), sem `csrf` explícito, o helper busca antes o
+   * par pré-sessão no `GET …/csrf` correspondente e envia o cookie e o `X-CSRF-Token` (T051);
+   * `csrf: null` desliga esse automático.
+   */
   csrf?: string | null;
   /** URL base vista pelo servidor (ex.: `http://10.0.0.2:8020` atrás do proxy). */
   baseUrl?: string;
@@ -179,17 +185,51 @@ export async function createTestApp(opts: TestAppOptions = {}) {
     return user;
   }
 
-  /** Sessão autenticada criada direto pelo serviço de sessão (sem a rota de login da US2). */
-  function loginAs(user: AuthUser): TestSession {
-    const s = ctx.service<SessionService>("auth").create(user.id, { ip: "127.0.0.1", userAgent: "vitest" });
-    return { token: s.token, sessionId: s.sessionId, csrfToken: s.csrfToken, user };
+  /**
+   * Sessão autenticada criada direto pelo serviço de sessão (sem a rota de login da US2).
+   * `channel` padrão `"panel"`; `"site"` simula o login do site público (fase 002).
+   */
+  function loginAs(user: AuthUser, channel: SessionChannel = "panel"): TestSession {
+    const s = ctx
+      .service<SessionService>("auth")
+      .create(user.id, { ip: "127.0.0.1", userAgent: "vitest", channel });
+    return { token: s.token, sessionId: s.sessionId, csrfToken: s.csrfToken, user, channel };
   }
 
-  async function userSession(o: Parameters<typeof createUser>[0] = {}): Promise<TestSession> {
-    return loginAs(await createUser(o));
+  async function userSession(
+    o: Parameters<typeof createUser>[0] & { channel?: SessionChannel } = {},
+  ): Promise<TestSession> {
+    const { channel, ...userOpts } = o;
+    return loginAs(await createUser(userOpts), channel);
   }
 
-  function request(method: string, path: string, o: RequestOptions = {}): Promise<Response> {
+  /** Rota do par pré-sessão de cada login (T051; a do site entra com a T105). */
+  const PRE_SESSION_ROUTES: Record<string, string> = {
+    "/auth/login": "/auth/csrf",
+    "/public/auth/login": "/public/auth/csrf",
+  };
+
+  /**
+   * Busca o par pré-sessão como o navegador faria (mesma URL base, mesmos cabeçalhos de proxy).
+   * Sem `200` (ex.: fora das faixas de IP), devolve `null` e o login segue sem o par, para a
+   * recusa original aparecer.
+   */
+  async function preSessionPair(
+    csrfPath: string,
+    o: RequestOptions,
+  ): Promise<{ cookie: string; token: string } | null> {
+    const headers = new Headers();
+    for (const [k, v] of new Headers(o.headers)) if (k.startsWith("x-forwarded-")) headers.set(k, v);
+    const url = `${o.baseUrl ?? "http://127.0.0.1:8020"}/api/v1${csrfPath}`;
+    const res = await app.request(url, { method: "GET", headers });
+    if (res.status !== 200) return null;
+    const { csrfToken } = (await res.json()) as { csrfToken: string };
+    const setCookie = res.headers.getSetCookie().find((h) => /^(__Host-)?nexhub_precsrf=/.test(h));
+    if (!setCookie) return null;
+    return { cookie: setCookie.split(";")[0] as string, token: csrfToken };
+  }
+
+  async function request(method: string, path: string, o: RequestOptions = {}): Promise<Response> {
     const headers = new Headers(o.headers);
     const unsafe = !["GET", "HEAD", "OPTIONS"].includes(method);
     if (o.session && !headers.has("cookie")) {
@@ -198,7 +238,18 @@ export async function createTestApp(opts: TestAppOptions = {}) {
     }
     const origin = o.origin === undefined ? (unsafe ? config.publicOrigin : null) : o.origin;
     if (origin !== null) headers.set("origin", origin);
-    const csrf = o.csrf === undefined ? (unsafe ? o.session?.csrfToken : undefined) : o.csrf;
+    let csrf = o.csrf === undefined ? (unsafe ? o.session?.csrfToken : undefined) : o.csrf;
+    const csrfPath = method === "POST" ? PRE_SESSION_ROUTES[path] : undefined;
+    if (csrfPath && o.csrf === undefined) {
+      // login sem `csrf` explícito: par pré-sessão automático, somado ao cookie que já houver
+      csrf = undefined;
+      const pair = await preSessionPair(csrfPath, o);
+      if (pair) {
+        const current = headers.get("cookie");
+        headers.set("cookie", current ? `${current}; ${pair.cookie}` : pair.cookie);
+        csrf = pair.token;
+      }
+    }
     if (csrf) headers.set("x-csrf-token", csrf);
     let body: string | Uint8Array | undefined;
     if (o.rawBody !== undefined) {
@@ -210,7 +261,7 @@ export async function createTestApp(opts: TestAppOptions = {}) {
     }
     const qs = o.query ? `?${new URLSearchParams(o.query)}` : "";
     const url = `${o.baseUrl ?? "http://127.0.0.1:8020"}/api/v1${path}${qs}`;
-    return Promise.resolve(app.request(url, { method, headers, body: body as RequestInit["body"] }));
+    return app.request(url, { method, headers, body: body as RequestInit["body"] });
   }
 
   return {

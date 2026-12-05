@@ -20,6 +20,7 @@ describe("casca do painel", () => {
   it("sem sessão mostra o login; senha errada dá mensagem genérica e limpa a senha", async () => {
     fakeFetch({
       "GET /auth/me": () => json(401, err("unauthenticated")),
+      "GET /auth/csrf": () => json(200, { csrfToken: "pre-1" }),
       "POST /auth/login": () => json(401, err("unauthenticated", { message: "Usuário ou senha inválidos." })),
     });
     const el = await render("/admin");
@@ -36,6 +37,7 @@ describe("casca do painel", () => {
   it("login certo abre o painel com nome, perfil e menu de administrador", async () => {
     const { fetch } = fakeFetch({
       "GET /auth/me": [() => json(401, err("unauthenticated")), () => json(200, me())],
+      "GET /auth/csrf": () => json(200, { csrfToken: "pre-1" }),
       "POST /auth/login": () =>
         json(200, { user: me().user, csrfToken: "csrf-1", mustChangePassword: false }),
     });
@@ -61,11 +63,18 @@ describe("casca do painel", () => {
       username: "admin",
       password: "Senha-Correta-2026",
     });
+    // token CSRF pré-sessão (T051): buscado logo antes do envio e mandado no cabeçalho
+    expect(new Headers(login?.[1]?.headers).get("x-csrf-token")).toBe("pre-1");
+    const keys = fetch.mock.calls.map(
+      ([u, i]) => `${i?.method ?? "GET"} ${new URL(String(u), "http://x").pathname}`,
+    );
+    expect(keys.indexOf("POST /api/v1/auth/login") - keys.indexOf("GET /api/v1/auth/csrf")).toBe(1);
   });
 
   it("bloqueio mostra a contagem regressiva e desativa o botão", async () => {
     fakeFetch({
       "GET /auth/me": () => json(401, err("unauthenticated")),
+      "GET /auth/csrf": () => json(200, { csrfToken: "pre-1" }),
       "POST /auth/login": () => json(429, err("locked", { retryAfterSeconds: 125 })),
     });
     const el = await render("/admin");
@@ -187,7 +196,8 @@ describe("sessão encerrada com várias requisições em andamento", () => {
     const el = await render("/admin/usuarios");
     await until(() => text(el).includes("Entrar no painel"));
     await new Promise((r) => setTimeout(r, 150));
-    await until(() => false);
+    // deixa assentar o que o 401 atrasado disparou
+    await until(() => false, 300);
     expect(text(el)).toContain("Sua sessão terminou. Entre novamente.");
   });
 });

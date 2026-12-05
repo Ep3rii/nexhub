@@ -17,18 +17,23 @@ const next = () => {
 
 const now = (ctx: CoreContext) => ctx.clock().toISOString();
 
-/** Perfil comum (não Administrador) para as contas criadas pelas fixtures. */
+/**
+ * Perfil comum, sem permissões, para as contas criadas pelas fixtures. Não serve um perfil semeado
+ * qualquer: o Editor tem concessões do site (002) e a delegação impede quem só gerencia usuários de
+ * atribuí-lo ou de mexer em quem o tem.
+ */
+const PLAIN_ROLE_NAME = "Perfil comum da fixture";
+
 function plainRoleId(ctx: CoreContext): number {
-  const row = ctx.db
-    .get()
-    .prepare("SELECT id FROM access_roles WHERE is_system = 0 ORDER BY id LIMIT 1")
-    .get() as { id: number } | undefined;
+  const db = ctx.db.get();
+  const row = db.prepare("SELECT id FROM access_roles WHERE name = ?").get(PLAIN_ROLE_NAME) as
+    | { id: number }
+    | undefined;
   if (row) return row.id;
   return Number(
-    ctx.db
-      .get()
+    db
       .prepare("INSERT INTO access_roles (name, created_at, updated_at) VALUES (?, ?, ?)")
-      .run(`Perfil fixture ${next()}`, now(ctx), now(ctx)).lastInsertRowid,
+      .run(PLAIN_ROLE_NAME, now(ctx), now(ctx)).lastInsertRowid,
   );
 }
 
@@ -73,12 +78,12 @@ export const ACCESS_ROUTE_FIXTURES = {
   "GET /users/role-options": { expect: 200 },
   "POST /users": {
     expect: 201,
-    body: {
+    body: (ctx: CoreContext) => ({
       username: "fixture.nova",
       displayName: "Conta nova",
-      roleId: 2,
+      roleId: plainRoleId(ctx),
       password: "Fixture-Senha-Longa-2026",
-    },
+    }),
     setup: (ctx) => {
       freeName(ctx, "access_users", "username", "fixture.nova");
       return undefined;

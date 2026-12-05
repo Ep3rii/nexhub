@@ -3,19 +3,22 @@ import { createAuthz } from "../authz/index.ts";
 import type { Config } from "../config/index.ts";
 import type { DbHandle } from "../db/connection.ts";
 import { migrate } from "../db/migrator.ts";
+import { validatePublicFiles } from "../http/public-files.ts";
 import type { Logger } from "../log/index.ts";
 import { createMaintenance } from "../maintenance/index.ts";
-import type {
-  CoreContext,
-  CoreProviders,
-  HttpMethod,
-  JobDefinition,
-  ResourceRegistry,
-  RouteDefinition,
-  RouteHandler,
-  RouteOptions,
-  Router,
-  ServerModule,
+import {
+  type CoreContext,
+  type CoreProviders,
+  type HttpMethod,
+  type JobDefinition,
+  type RegisteredPublicFiles,
+  type ResourceRegistry,
+  type RouteDefinition,
+  type RouteHandler,
+  type RouteOptions,
+  type Router,
+  SESSION_CHANNELS,
+  type ServerModule,
 } from "./types.ts";
 
 export interface Core {
@@ -25,6 +28,8 @@ export interface Core {
   jobs: JobDefinition[];
   /** União dos `backup.paths` declarados (diretórios relativos a data/). */
   backupPaths: string[];
+  /** Fase 002: arquivos servidos fora de /api, montados por `buildApp`. */
+  publicFiles: RegisteredPublicFiles[];
   /** Liga o agendador de jobs à plataforma (pausa durante a restauração). */
   bindScheduler(s: { pause(): void; resume(): void; reschedule(): void }): void;
 }
@@ -38,6 +43,7 @@ export interface BootOptions {
 }
 
 const MODULE_NAME = /^[a-z][a-z0-9]*$/;
+const CHANNELS = new Set<string>(SESSION_CHANNELS);
 
 function buildResourceRegistry(modules: ServerModule[]): ResourceRegistry {
   const map = new Map<string, ResourceDefinition>();
@@ -161,6 +167,12 @@ export async function bootCore(opts: BootOptions): Promise<Core> {
 
   for (const m of modules) await m.onBoot?.(ctx);
 
+  const publicFiles: RegisteredPublicFiles[] = modules.flatMap((m) => {
+    const list = typeof m.publicFiles === "function" ? m.publicFiles(ctx) : (m.publicFiles ?? []);
+    return list.map((pf) => ({ ...pf, module: m.name }));
+  });
+  validatePublicFiles(publicFiles);
+
   const routes: RouteDefinition[] = [];
   const seen = new Set<string>();
   for (const m of modules) {
@@ -177,6 +189,17 @@ export async function bootCore(opts: BootOptions): Promise<Core> {
           if (!res) throw new Error(`Rota ${method} ${path}: recurso desconhecido ${o.access.resource}`);
           if (!res.actions.includes(o.access.action)) {
             throw new Error(`Rota ${method} ${path}: ação ${o.access.action} não existe em ${res.id}`);
+          }
+        }
+        if (o.bodyLimitBytes !== undefined) {
+          if (!Number.isSafeInteger(o.bodyLimitBytes) || o.bodyLimitBytes < 1) {
+            throw new Error(`Rota ${method} ${path}: bodyLimitBytes inválido`);
+          }
+          if (o.streamingBody) throw new Error(`Rota ${method} ${path}: bodyLimitBytes com streamingBody`);
+        }
+        if (o.sessionChannels !== undefined) {
+          if (o.sessionChannels.length === 0 || o.sessionChannels.some((ch) => !CHANNELS.has(ch))) {
+            throw new Error(`Rota ${method} ${path}: sessionChannels inválido`);
           }
         }
         const key = `${method} ${path}`;
@@ -203,6 +226,7 @@ export async function bootCore(opts: BootOptions): Promise<Core> {
     routes,
     jobs,
     backupPaths,
+    publicFiles,
     bindScheduler(s) {
       scheduler = s;
     },

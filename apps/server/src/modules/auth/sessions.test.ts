@@ -4,6 +4,7 @@ import { DbHandle } from "../../core/db/connection.ts";
 import { migrate } from "../../core/db/migrator.ts";
 import type { AuthUser } from "../../core/modules/types.ts";
 import { m001 } from "./migrations/001.ts";
+import { m002 } from "./migrations/002.ts";
 import { cleanupAuth, createSessionResolver, createSessionService } from "./sessions.ts";
 
 function user(id: number): AuthUser {
@@ -18,7 +19,7 @@ function user(id: number): AuthUser {
 
 function setup() {
   const db = new DbHandle({ path: ":memory:" });
-  migrate(db.get(), [{ module: "auth", migrations: [m001] }]);
+  migrate(db.get(), [{ module: "auth", migrations: [m001, m002] }]);
   let now = new Date("2026-12-02T10:00:00Z");
   const active = new Set([1, 2]);
   const services: Record<string, unknown> = {
@@ -55,7 +56,12 @@ describe("sessões", () => {
     expect(row.user_agent).toHaveLength(300);
     expect(s.maxAgeSeconds).toBe(DEFAULT_SECURITY_PARAMS.maxSessionHours * 3600);
     const info = await t.resolver.resolve(s.token, t.clock());
-    expect(info).toMatchObject({ sessionId: s.sessionId, csrfToken: s.csrfToken, user: { id: 1 } });
+    expect(info).toMatchObject({
+      sessionId: s.sessionId,
+      csrfToken: s.csrfToken,
+      channel: "panel",
+      user: { id: 1 },
+    });
     expect(await t.resolver.resolve("token-falso", t.clock())).toBeNull();
   });
 

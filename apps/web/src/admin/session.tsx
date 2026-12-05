@@ -112,7 +112,9 @@ export function SessionProvider({
 
   const login = useCallback(
     async (username: string, password: string) => {
-      const res = await api.post("/auth/login", { username, password }, loginResponseSchema);
+      // token CSRF pré-sessão (T051): par novo logo antes de cada envio
+      const csrfToken = await api.preSessionCsrf();
+      const res = await api.post("/auth/login", { username, password }, loginResponseSchema, { csrfToken });
       api.setCsrfToken(res.csrfToken);
       await refresh();
     },

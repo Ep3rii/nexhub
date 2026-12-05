@@ -1,0 +1,43 @@
+{
+  "format": 1,
+  "scope": "page",
+  "types": { "Text": 1, "Button": 1 },
+  "nodes": [
+    {
+      "id": "txt1a2b3c4d",
+      "type": "Text",
+      "props": {
+        "content": {
+          "v": 1,
+          "blocks": [{ "t": "p", "c": [{ "t": "text", "text": "Conteúdo público visível" }] }]
+        }
+      },
+      "style": { "bg": { "color": { "hex": "red;}body{x:y" } }, "radius": "9999px", "padding": { "y": "4" } }
+    },
+    {
+      "id": "htm1a2b3c4d",
+      "type": "Html",
+      "props": { "html": "<script>SEGREDO-DO-DOCUMENTO</script>" }
+    },
+    {
+      "id": "btn1a2b3c4d",
+      "type": "Button",
+      "props": {
+        "label": "Rótulo confidencial",
+        "link": { "kind": "url", "href": "javascript:alert('SEGREDO-DO-LINK')" },
+        "variant": "primary",
+        "SEGREDO_CHAVE_EXTRA": "valor-recusado"
+      }
+    },
+    {
+      "id": "txt2a2b3c4d",
+      "type": "Text",
+      "props": {
+        "content": {
+          "v": 1,
+          "blocks": [{ "t": "p", "c": [{ "t": "text", "text": "Segundo texto válido" }] }]
+        }
+      }
+    }
+  ]
+}

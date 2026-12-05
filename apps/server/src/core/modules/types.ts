@@ -17,10 +17,16 @@ export interface AuthUser {
   mustChangePassword: boolean;
 }
 
+/** Canal em que a sessão foi criada: login do painel (`panel`) ou do site público (`site`). */
+export type SessionChannel = "panel" | "site";
+export const SESSION_CHANNELS: readonly SessionChannel[] = ["panel", "site"];
+
 export interface SessionInfo {
   sessionId: string;
   user: AuthUser;
   csrfToken: string;
+  /** Fase 002: canal da sessão (contracts/api.md, "Canal da sessão"). */
+  channel: SessionChannel;
 }
 
 // ---------------------------------------------------------------- providers
@@ -81,15 +87,64 @@ export interface RouteOptions {
   access: RouteAccess;
   /** Liberada mesmo com troca de senha obrigatória (`me`, `password`, `logout`). */
   allowDuringPasswordChange?: boolean;
-  /** Dispensa o token CSRF (só login); a verificação de `Origin` continua. */
-  csrfTokenExempt?: boolean;
+  /**
+   * Fase 002 (R15a): exige o token CSRF **pré-sessão** (`GET …/csrf`) em vez do token da sessão.
+   * Só nos logins; conferida antes do atalho das rotas `{ public: true }`. O `Origin` continua
+   * conferido antes, no middleware global. Nenhuma rota dispensa o token.
+   */
+  preSessionCsrf?: boolean;
   /** Corpo maior que 1 MB em stream (upload de backup). */
   streamingBody?: boolean;
   /** Sujeita às faixas de IP do painel (FR-010a). Padrão: sim; `false` para o site público e o health. */
   ipRestricted?: boolean;
   /** Responde durante a manutenção (padrão: não, `503`). Só o health, que não toca no banco fechado. */
   duringMaintenance?: boolean;
+  /**
+   * Fase 002: limite do corpo em bytes no lugar do padrão de 1 MB (ex.: 1,25 MiB na gravação de
+   * documento). Acima dele, `413 payload_too_large`. Não combina com `streamingBody`.
+   */
+  bodyLimitBytes?: number;
+  /**
+   * Fase 002: canais de sessão aceitos. Padrão `["panel"]`; nas rotas `{ public: true }`,
+   * `["panel", "site"]`. Sessão de canal não aceito conta como ausente (`401` ou "sem sessão").
+   */
+  sessionChannels?: SessionChannel[];
 }
+
+// ---------------------------------------------------------------- arquivos públicos
+
+/** Cache de um arquivo público: longo e imutável, ou nenhum (com `Vary: Cookie`). */
+export type PublicCache = "immutable" | "no-store";
+
+/**
+ * Arquivos servidos pelo núcleo fora de `/api` (fase 002; contracts/api.md, "Arquivos públicos
+ * fora de `/api`"). O núcleo valida o nome, resolve a sessão do cookie e aplica os cabeçalhos
+ * fixos; a decisão de acesso é do módulo (`null` = `404`).
+ */
+export type PublicFileMount =
+  | {
+      /** Ex.: "/media/<módulo>" (fora de /api). */
+      mount: string;
+      /** Nome aceito; o resto é `404`. */
+      namePattern: RegExp;
+      kind: "dir";
+      /** Relativo a data/, ex.: "uploads/<módulo>". Só arquivos regulares, sem seguir links. */
+      dir: string;
+      lookup(name: string, session: SessionInfo | null): { contentType: string; cache: PublicCache } | null;
+    }
+  | {
+      /** Ex.: "/<módulo>-css". */
+      mount: string;
+      namePattern: RegExp;
+      kind: "generated";
+      produce(
+        name: string,
+        session: SessionInfo | null,
+      ): { body: string | Uint8Array; contentType: string; cache: PublicCache } | null;
+    };
+
+/** `PublicFileMount` registrado, com o módulo que o declarou. */
+export type RegisteredPublicFiles = PublicFileMount & { module: string };
 
 export type RouteHandler = (c: Context<AppEnv>) => Response | Promise<Response>;
 
@@ -137,6 +192,11 @@ export interface ServerModule {
     onRestore?(staged: DatabaseSync, current: DatabaseSync, info: RestoreInfo): void;
   };
   providers?(ctx: CoreContext): Partial<CoreProviders>;
+  /**
+   * Fase 002: arquivos servidos fora de /api (ver `PublicFileMount`). Aceita também uma função
+   * do contexto, chamada no boot depois do `onBoot`, para `lookup`/`produce` usarem `ctx.db`.
+   */
+  publicFiles?: PublicFileMount[] | ((ctx: CoreContext) => PublicFileMount[]);
 }
 
 /** Dados autenticados do backup sendo restaurado (header verificado pelo `keyCheck`). */

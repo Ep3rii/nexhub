@@ -4,6 +4,8 @@ import type { UsersServiceOptions } from "./access/users.service.ts";
 import { auditModule } from "./audit/index.ts";
 import { type AuthModuleOptions, createAuthModule } from "./auth/index.ts";
 import { type BackupModuleOptions, createBackupModule } from "./backup/index.ts";
+import { createDirectoryModule } from "./directory/index.ts";
+import { createSiteModule } from "./site/index.ts";
 import { createSystemModule, type SystemModuleOptions } from "./system/index.ts";
 
 export interface ModuleOptions {
@@ -24,5 +26,7 @@ export function productModules(opts: ModuleOptions = {}): ServerModule[] {
     createAccessModule(opts.access),
     createAuthModule(opts.auth),
     createBackupModule(opts.backup),
+    createSiteModule(),
+    createDirectoryModule(),
   ];
 }

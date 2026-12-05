@@ -4,7 +4,10 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./site/*": "./src/site/*.ts",
+    "./schemas/*": "./src/schemas/*.ts",
+    "./i18n/*": "./src/i18n/*.ts"
   },
   "dependencies": {
     "zod": "^4.6.7"

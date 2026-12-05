@@ -1,6 +1,7 @@
 import type { CoreContext, ServerModule } from "../../core/modules/types.ts";
 import type { AccessService } from "../service-contracts.ts";
 import { createAreasService } from "./areas.service.ts";
+import { createAccessLookups } from "./lookups.ts";
 import { m001 } from "./migrations/001.ts";
 import { m002 } from "./migrations/002-seed.ts";
 import { createPermissionProvider, syncKnownResources } from "./providers.ts";
@@ -54,7 +55,10 @@ export function createAccessModule(opts: UsersServiceOptions = {}): ServerModule
         areaScoped: false,
       },
     ],
-    services: (ctx) => createUsersService(ctx, repoFor(ctx), opts),
+    services: (ctx): AccessService => ({
+      ...createUsersService(ctx, repoFor(ctx), opts),
+      ...createAccessLookups(() => ctx.db.get()),
+    }),
     providers: (ctx) => ({ permissionProvider: createPermissionProvider(repoFor(ctx)) }),
     onBoot: (ctx) => syncKnownResources(ctx, repoFor(ctx)),
     routes: (router, ctx) => {

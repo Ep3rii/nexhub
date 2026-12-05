@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "scope": "page",
+  "types": { "Text": 1 },
+  "nodes": [
+    {
+      "id": "txt1a2b3c4d",
+      "type": "Text",
+      "props": {
+        "content": { "v": 1, "blocks": [{ "t": "p", "c": [{ "t": "text", "text": "Construtor" }] }] }
+      },
+      "style": { "constructor": { "prototype": { "polluted": true } } }
+    }
+  ]
+}

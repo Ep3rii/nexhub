@@ -2,8 +2,16 @@ import type { Context, MiddlewareHandler } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import type { Config } from "../config/index.ts";
 import { safeEqual } from "../crypto/tokens.ts";
-import type { AppEnv, CoreContext, RouteDefinition } from "../modules/types.ts";
+import {
+  type AppEnv,
+  type CoreContext,
+  type RouteDefinition,
+  type RouteOptions,
+  SESSION_CHANNELS,
+  type SessionChannel,
+} from "../modules/types.ts";
 import { AppError } from "./errors.ts";
+import { verifyPreSessionCsrf } from "./precsrf.ts";
 
 // Contrato: contracts/api.md (Autenticação, CSRF) — FR-014/015/018.
 
@@ -52,6 +60,15 @@ export function originAllowed(c: Context, config: Config): boolean {
   return c.req.header("sec-fetch-site") === "same-origin";
 }
 
+/** Recusa única de token CSRF, pré-sessão ou da sessão (contracts/api.md, "Formato único da recusa"). */
+function csrfError(): AppError {
+  return new AppError("forbidden", {
+    reason: "csrf",
+    message: "Token de segurança inválido. Recarregue a página.",
+    audited: true,
+  });
+}
+
 /** Grava a recusa `denied` na auditoria (com a sessão, quando houver). */
 function auditDenied(
   ctx: CoreContext,
@@ -94,10 +111,32 @@ export function sessionMiddleware(ctx: CoreContext, apiPrefix = ""): MiddlewareH
   };
 }
 
-/** Guarda por rota: autenticação, troca de senha obrigatória, token CSRF e permissão. */
+/** Canais aceitos pela rota: os declarados, ou `["panel"]` (`["panel", "site"]` nas públicas). */
+export function acceptedChannels(route: RouteOptions): readonly SessionChannel[] {
+  return route.sessionChannels ?? ("public" in route.access ? SESSION_CHANNELS : PANEL_ONLY);
+}
+const PANEL_ONLY: readonly SessionChannel[] = ["panel"];
+
+/** Guarda por rota: canal da sessão, autenticação, troca de senha obrigatória, token CSRF e permissão. */
 export function routeGuard(route: RouteDefinition, ctx: CoreContext): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
     c.set("route", route);
+    // canal da sessão (fase 002): sessão de canal não aceito pela rota conta como ausente
+    const current = c.get("session");
+    if (current && !acceptedChannels(route).includes(current.channel)) c.set("session", null);
+    // token pré-sessão dos logins (R15a): antes do handler, sem contar tentativa de senha
+    if (route.preSessionCsrf && !SAFE_METHODS.has(c.req.method) && !verifyPreSessionCsrf(c, ctx)) {
+      ctx.audit.record({
+        userId: null,
+        username: "anônimo",
+        action: "auth.csrf",
+        resource: route.path,
+        outcome: "denied",
+        ip: c.get("ip"),
+        summary: { metodo: c.req.method },
+      });
+      throw csrfError();
+    }
     if ("public" in route.access) return next();
     const session = c.get("session");
     if (!session) throw new AppError("unauthenticated");
@@ -109,14 +148,11 @@ export function routeGuard(route: RouteDefinition, ctx: CoreContext): Middleware
         audited: true,
       });
     }
-    if (!SAFE_METHODS.has(c.req.method) && !route.csrfTokenExempt) {
+    if (!SAFE_METHODS.has(c.req.method) && !route.preSessionCsrf) {
       const sent = c.req.header("x-csrf-token") ?? "";
       if (!safeEqual(sent, session.csrfToken)) {
         auditDenied(ctx, c, "auth.csrf", route.path, { metodo: c.req.method });
-        throw new AppError("forbidden", {
-          message: "Token de segurança inválido. Recarregue a página.",
-          audited: true,
-        });
+        throw csrfError();
       }
     }
     if ("adminOnly" in route.access) {

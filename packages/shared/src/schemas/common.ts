@@ -16,8 +16,12 @@ export const ERROR_CODES = {
 export type ErrorCode = keyof typeof ERROR_CODES;
 export const errorCodeSchema = z.enum(Object.keys(ERROR_CODES) as [ErrorCode, ...ErrorCode[]]);
 
-/** Motivos específicos (enum fechado nesta fase). */
+/**
+ * Motivos específicos (enum fechado). Os da 001 e, depois, os "`reason` novos" da 002
+ * (specs/002-site-builder/contracts/api.md, Convenções novas). O `code` não muda.
+ */
 export const ERROR_REASONS = [
+  // 001
   "version_mismatch",
   "last_admin",
   "role_in_use",
@@ -30,6 +34,40 @@ export const ERROR_REASONS = [
   "unverified_backup",
   "password_policy",
   "must_change_password",
+  // 002 — site
+  "slug_taken",
+  "slug_reserved",
+  "slug_locked",
+  "is_home",
+  "home_login_only",
+  "rev_mismatch",
+  "review_state",
+  "content_invalid",
+  "content_limits",
+  "contrast_insufficient",
+  "contrast_image_overlay",
+  "section_root",
+  "limit_reached",
+  "unsupported_type",
+  "image_dimensions",
+  "image_animated",
+  "image_corrupt",
+  "image_in_use",
+  "login_required",
+  "template_not_found",
+  // 002 — autenticação
+  "csrf",
+  "site_login_disabled",
+  // 002 — diretório
+  "category_in_use",
+  "category_kind",
+  "department_cycle",
+  "acronym_taken",
+  "name_taken",
+  "csv_invalid",
+  "csv_too_large",
+  "plan_changed",
+  "order_mismatch",
 ] as const;
 export const errorReasonSchema = z.enum(ERROR_REASONS);
 export type ErrorReason = z.infer<typeof errorReasonSchema>;

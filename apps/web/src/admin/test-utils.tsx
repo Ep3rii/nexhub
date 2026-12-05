@@ -84,9 +84,13 @@ export async function flush() {
   }
 }
 
-/** Espera a tela chegar a um estado (telas preguiçosas carregam em outro chunk). */
-export async function until(check: () => boolean) {
-  for (let i = 0; i < 50 && !check(); i++) await flush();
+/**
+ * Espera a tela chegar a um estado (telas preguiçosas carregam em outro chunk). O limite é de tempo,
+ * não de voltas: com a suíte inteira disputando a máquina, carregar um chunk pode levar segundos.
+ */
+export async function until(check: () => boolean, timeoutMs = 5000) {
+  const deadline = Date.now() + timeoutMs;
+  while (!check() && Date.now() < deadline) await flush();
 }
 
 export async function render(path: string): Promise<HTMLElement> {

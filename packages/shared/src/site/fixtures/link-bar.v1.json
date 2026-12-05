@@ -1,0 +1,19 @@
+{
+  "format": 1,
+  "scope": "header",
+  "types": { "LinkBar": 1 },
+  "nodes": [
+    {
+      "id": "lnk1a2b3c4d",
+      "type": "LinkBar",
+      "props": {
+        "title": "Acesso rápido",
+        "items": [
+          { "label": "RH", "link": { "kind": "page", "pageId": 3 } },
+          { "label": "Portal", "link": { "kind": "url", "href": "https://exemplo.gov.br" } },
+          { "label": "Suporte", "link": { "kind": "email", "address": "suporte@exemplo.gov.br" } }
+        ]
+      }
+    }
+  ]
+}
