@@ -237,9 +237,18 @@ function packageOf(id: string): string | undefined {
   return parts[0]?.startsWith("@") ? `${parts[0]}/${parts[1]}` : parts[0];
 }
 
+/**
+ * Folhas de estilo importadas pelas pastas cobertas (ex.: `editor/editor.css`, T090) não são
+ * código: viram um arquivo `.css` servido por `'self'`, sem como injetar HTML. Ficam fora da
+ * análise do AST, que é de JavaScript.
+ */
+const STYLESHEET = /\.css$/;
+
 const inScope = (id: string) => {
   const p = norm(id).split("?")[0] as string;
-  return !p.includes("/node_modules/") && SCOPES.some((s) => p.includes(`/apps/web/${s}/`));
+  return (
+    !p.includes("/node_modules/") && !STYLESHEET.test(p) && SCOPES.some((s) => p.includes(`/apps/web/${s}/`))
+  );
 };
 
 describe("analisador (autoteste)", () => {
