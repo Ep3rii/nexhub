@@ -48,6 +48,9 @@ describe("casca do painel", () => {
     expect(text(el)).toContain("(Administrador)");
     expect(menuLabels(el)).toEqual([
       "Início",
+      "Páginas",
+      "Aguardando publicação",
+      "Imagens",
       "Usuários",
       "Perfis e permissões",
       "Áreas",

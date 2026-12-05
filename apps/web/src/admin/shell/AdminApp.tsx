@@ -1,5 +1,5 @@
 import { LogOut, ShieldAlert, Wrench } from "lucide-react";
-import { lazy, type ReactNode, Suspense, useEffect, useRef } from "react";
+import { Component, lazy, type ReactNode, Suspense, useEffect, useRef } from "react";
 import { navigate, resolveRoute } from "../../router/index.ts";
 import { Alert, BrandLogo, Button, cn, ErrorBoundary } from "../../ui/index.ts";
 import { type AdminScreen, MODULE_SCREENS, type Requirement } from "../modules/index.ts";
@@ -72,6 +72,60 @@ function Loading() {
     <p role="status" className="p-8 text-ink-700">
       Carregando…
     </p>
+  );
+}
+
+/** Some com o trecho se ele falhar (ex.: o chunk do contador não baixou), sem aviso. */
+class SilentBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  override state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  override render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
+/** Agrupa os itens seguidos do mesmo `group` (ex.: "Site") para o menu; a ordem é a de SCREENS. */
+function menuSections(items: AdminScreen[]): { group: string | undefined; items: AdminScreen[] }[] {
+  const sections: { group: string | undefined; items: AdminScreen[] }[] = [];
+  for (const item of items) {
+    const last = sections.at(-1);
+    if (last && item.group && last.group === item.group) last.items.push(item);
+    else sections.push({ group: item.group, items: [item] });
+  }
+  return sections;
+}
+
+const groupId = (group: string) => `menu-grupo-${group.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+
+function MenuLink({ screen, current }: { screen: AdminScreen; current: boolean }) {
+  const { MenuBadge } = screen;
+  return (
+    <li>
+      <a
+        href={`#${screen.path}`}
+        aria-current={current ? "page" : undefined}
+        onClick={(e) => {
+          e.preventDefault();
+          navigate(screen.path);
+        }}
+        className={cn(
+          "flex items-center justify-between rounded px-3 py-2 text-ink-800 hover:bg-ink-100",
+          current && "bg-brand-50 font-semibold text-brand-900",
+        )}
+      >
+        {screen.menu}
+        {MenuBadge ? (
+          // o contador nunca derruba o menu: falha de carga = sem contador
+          <SilentBoundary>
+            <Suspense fallback={null}>
+              <MenuBadge />
+            </Suspense>
+          </SilentBoundary>
+        ) : null}
+      </a>
+    </li>
   );
 }
 
@@ -208,27 +262,27 @@ export function AdminShell({ path }: { path: string }) {
         {!me.mustChangePassword ? (
           <nav aria-label="Menu do painel" className="w-56 shrink-0 border-r border-ink-300 bg-white p-4">
             <ul className="flex flex-col gap-1">
-              {menu.map((s) => {
-                const current = screen?.path === s.path;
-                return (
-                  <li key={s.path}>
-                    <a
-                      href={`#${s.path}`}
-                      aria-current={current ? "page" : undefined}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        navigate(s.path);
-                      }}
-                      className={cn(
-                        "block rounded px-3 py-2 text-ink-800 hover:bg-ink-100",
-                        current && "bg-brand-50 font-semibold text-brand-900",
-                      )}
+              {menuSections(menu).map((section) =>
+                section.group ? (
+                  <li key={`grupo:${section.group}`} className="mt-2 flex flex-col gap-1">
+                    <span
+                      id={groupId(section.group)}
+                      className="px-3 pt-1 text-xs font-semibold uppercase tracking-wide text-ink-600"
                     >
-                      {s.menu}
-                    </a>
+                      {section.group}
+                    </span>
+                    <ul aria-labelledby={groupId(section.group)} className="flex flex-col gap-1">
+                      {section.items.map((s) => (
+                        <MenuLink key={s.path} screen={s} current={screen?.path === s.path} />
+                      ))}
+                    </ul>
                   </li>
-                );
-              })}
+                ) : (
+                  section.items.map((s) => (
+                    <MenuLink key={s.path} screen={s} current={screen?.path === s.path} />
+                  ))
+                ),
+              )}
             </ul>
           </nav>
         ) : null}

@@ -1,6 +1,7 @@
 import type { Action } from "@nexhub/shared";
 import { type ComponentType, lazy } from "react";
 import type { Params } from "../../router/index.ts";
+import { SITE_SCREENS } from "./site/index.ts";
 
 /**
  * Módulos de administração (T082): cada tela declara rota, título, item de menu e a permissão
@@ -15,6 +16,10 @@ export interface AdminScreen {
   title: string;
   /** Item do menu (omitido = tela fora do menu, ex.: formulários). */
   menu?: string;
+  /** Grupo do menu (ex.: "Site"): itens seguidos do mesmo grupo ficam sob um título. */
+  group?: string;
+  /** Contador ao lado do item do menu (ex.: "Aguardando publicação"); carregado sob demanda. */
+  MenuBadge?: ComponentType;
   requires: Requirement;
   Component: ComponentType<{ params: Params }>;
 }
@@ -28,6 +33,7 @@ const BackupsPage = lazy(() => import("./backup/BackupsPage.tsx"));
 const AuditPage = lazy(() => import("./audit/AuditPage.tsx"));
 
 export const MODULE_SCREENS: AdminScreen[] = [
+  ...SITE_SCREENS,
   {
     path: "/admin/usuarios",
     title: "Usuários",
