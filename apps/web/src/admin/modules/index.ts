@@ -31,6 +31,8 @@ const RoleEditorPage = lazy(() => import("./roles/RoleEditorPage.tsx"));
 const AreasPage = lazy(() => import("./areas/AreasPage.tsx"));
 const BackupsPage = lazy(() => import("./backup/BackupsPage.tsx"));
 const AuditPage = lazy(() => import("./audit/AuditPage.tsx"));
+// TEMPORÁRIA (T065): sonda de CSP do editor; sai em T095 com a pasta editor/spike/
+const CspProbe = lazy(() => import("./site/editor/spike/CspProbe.tsx"));
 
 export const MODULE_SCREENS: AdminScreen[] = [
   ...SITE_SCREENS,
@@ -86,5 +88,11 @@ export const MODULE_SCREENS: AdminScreen[] = [
     menu: "Auditoria",
     requires: { resource: "audit.events", action: "view" },
     Component: AuditPage,
+  },
+  {
+    path: "/admin/site/sonda-csp",
+    title: "Sonda de CSP do editor",
+    requires: { resource: "site.pages", action: "edit" },
+    Component: CspProbe,
   },
 ];

@@ -56,9 +56,53 @@ const FORBIDDEN_VENDOR =
 const FORBIDDEN_SHARED =
   /packages\/shared\/src\/(site\/(style\/(generate|contrast)|migrations|tree|richtext-convert|nodes\/|doc|richtext\.ts)|schemas\/|i18n\/pt-BR)/;
 
+/** Módulos do construtor: o código do editor e as bibliotecas só dele (R2, R6). */
+const BUILDER_MODULE =
+  /\/src\/admin\/modules\/site\/editor\/|node_modules\/(@dnd-kit|prosemirror-|orderedmap|rope-sequence|w3c-keyname|@preact\/signals-core)\//;
+
+/** Fecho estático (`imports`) a partir de alguns chunks. */
+function staticClosure(b: OutputBundle, roots: OutputChunk[]): Map<string, OutputChunk> {
+  const byName = new Map(
+    Object.values(b)
+      .filter((f): f is OutputChunk => f.type === "chunk")
+      .map((c) => [c.fileName, c]),
+  );
+  const seen = new Map<string, OutputChunk>();
+  const visit = (c: OutputChunk) => {
+    if (seen.has(c.fileName)) return;
+    seen.set(c.fileName, c);
+    for (const imp of c.imports) {
+      const next = byName.get(imp);
+      if (next) visit(next);
+    }
+  };
+  for (const r of roots) visit(r);
+  return seen;
+}
+
+/**
+ * Chunks do construtor (T065, R4 item c): o fecho estático dos chunks com código do editor ou
+ * bibliotecas só dele, **menos** o que já foi baixado antes de abrir o editor (o fecho público e
+ * o fecho estático do chunk de entrada do painel). É o que o painel baixa a mais para o editor.
+ */
+function builderChunks(b: OutputBundle): OutputChunk[] {
+  const chunks = Object.values(b).filter((f): f is OutputChunk => f.type === "chunk");
+  const roots = chunks.filter((c) => c.moduleIds.some((id) => BUILDER_MODULE.test(norm(id))));
+  const adminEntry = chunks.filter((c) =>
+    c.moduleIds.some((id) => norm(id).endsWith("/src/admin/index.tsx")),
+  );
+  const before = new Set([
+    ...publicReachable(b).map((c) => c.fileName),
+    ...staticClosure(b, adminEntry).keys(),
+  ]);
+  return [...staticClosure(b, roots).values()].filter((c) => !before.has(c.fileName));
+}
+
 const KB = 1000;
 /** Orçamento do casco público: JS + CSS gzip, sem fontes (FR-039, SC-005, R4 item b). */
 const SHELL_BUDGET = 150 * KB;
+/** Orçamento do construtor: chunks somados, JS + CSS gzip (R4 item c, plan.md "Construtor"). */
+const BUILDER_BUDGET = 250 * KB;
 /** Orçamento das fontes `woff2` que um texto em pt-BR baixa (R4 item b). */
 const FONT_BUDGET = 60 * KB;
 /** Caracteres de um texto em pt-BR: o navegador só baixa as faces cujo `unicode-range` os cobre. */
@@ -197,6 +241,29 @@ describe("fecho e orçamento do site público (T005, R4, FR-039, SC-005)", () =>
       total += (asset as OutputAsset).source.length;
     }
     expect(total).toBeLessThanOrEqual(FONT_BUDGET);
+  });
+});
+
+describe("orçamento do construtor (T065, R4 item c)", () => {
+  it("o editor é um chunk sob demanda, fora do fecho público e do chunk de entrada do painel", () => {
+    const builder = builderChunks(bundle);
+    const ids = builder.flatMap((c) => c.moduleIds).map(norm);
+    // o spike (T065) e depois o editor real trazem o dnd-kit e o ProseMirror
+    expect(ids.some((id) => id.includes("/src/admin/modules/site/editor/"))).toBe(true);
+    expect(ids.some((id) => /node_modules\/@dnd-kit\//.test(id))).toBe(true);
+    expect(ids.some((id) => /node_modules\/prosemirror-view\//.test(id))).toBe(true);
+    const reach = new Set(publicReachable(bundle).map((c) => c.fileName));
+    expect(builder.filter((c) => reach.has(c.fileName))).toEqual([]);
+  });
+
+  it(`chunks do construtor somados ≤ ${BUILDER_BUDGET / KB} KB gzip (JS + CSS)`, () => {
+    const builder = builderChunks(bundle);
+    const js = builder.reduce((n, c) => n + gzipSize(c.code), 0);
+    const baseCss = new Set(cssAssetsOf(publicReachable(bundle)).map((a) => a.fileName));
+    const css = cssAssetsOf(builder)
+      .filter((a) => !baseCss.has(a.fileName))
+      .reduce((n, a) => n + gzipSize(a.source), 0);
+    expect(js + css).toBeLessThanOrEqual(BUILDER_BUDGET);
   });
 });
 
