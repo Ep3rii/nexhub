@@ -4,7 +4,10 @@ import { createTestApp, type TestApp, type TestSession } from "../../../test/hel
 import {
   buttonNode,
   columnNode,
+  footerDoc,
+  headerDoc,
   imageNode,
+  linkBarNode,
   nodeId,
   pageDoc,
   pageLink,
@@ -86,6 +89,18 @@ function publishNav(s: Setup, nav: NavDoc) {
     now,
     refs,
   );
+  expect(res.ok).toBe(true);
+}
+
+/** Publica cabeçalho ou rodapé direto pelo repositório (as rotas do layout são de outra tarefa). */
+function publishGlobalDoc(s: Setup, key: "header" | "footer", doc: unknown) {
+  const { repo, content, t } = s;
+  const g = repo.global(key);
+  if (!g) throw new Error(`sem ${key}`);
+  const now = t.clock.now().toISOString();
+  const refs = content.refTargets(doc as Parameters<typeof content.refTargets>[0]);
+  expect(repo.updateGlobalDraft(key, g.version, JSON.stringify(doc), null, now, refs)).toBe(true);
+  const res = repo.publishGlobal(key, { version: g.version + 1, draftRev: g.draft_rev + 1 }, null, now, refs);
   expect(res.ok).toBe(true);
 }
 
@@ -222,6 +237,64 @@ describe("GET /public/chrome", () => {
     expect(styles.header).toMatch(CSS_RE("header"));
     expect(styles.footer).toMatch(CSS_RE("footer"));
     for (const url of Object.values(styles)) expect((await fetchSheet(t, url)).status).toBe(200);
+  });
+
+  it("links de cabeçalho e rodapé resolvidos para quem vê; folha do cabeçalho acompanha a versão publicada", async () => {
+    const s = await setup();
+    const { t } = s;
+    const pub = await makePage(s, "servicos");
+    const restricted = await makePage(s, "intranet", { loginOnly: true });
+    const before = ((await get(t, "/public/chrome")).body.styles as Record<string, string>).header;
+    publishGlobalDoc(
+      s,
+      "header",
+      headerDoc([
+        sectionNode([
+          [
+            linkBarNode("Acesso", [
+              { label: "Serviços", link: pageLink(pub) },
+              { label: "Intranet", link: pageLink(restricted) },
+            ]),
+          ],
+        ]),
+      ]),
+    );
+    publishGlobalDoc(
+      s,
+      "footer",
+      footerDoc([
+        sectionNode([[linkBarNode("Rodapé", [{ label: "Intranet", link: pageLink(restricted) }])]]),
+      ]),
+    );
+
+    const linksOf = (doc: unknown) => {
+      const out: unknown[] = [];
+      JSON.stringify(doc, (k, v) => {
+        if (k === "link") out.push(v);
+        return v;
+      });
+      return out;
+    };
+    const anon = await get(t, "/public/chrome");
+    expect(linksOf(anon.body.header)).toEqual([
+      { kind: "page", pageId: pub, slug: "servicos" },
+      { kind: "unavailable" },
+    ]);
+    expect(linksOf(anon.body.footer)).toEqual([{ kind: "unavailable" }]);
+    const styles = anon.body.styles as Record<string, string>;
+    expect(styles.header).toMatch(CSS_RE("header"));
+    expect(styles.header).not.toBe(before);
+
+    const site = await t.userSession({ channel: "site" });
+    const withSession = await get(t, "/public/chrome", site);
+    expect(linksOf(withSession.body.header)[1]).toEqual({
+      kind: "page",
+      pageId: restricted,
+      slug: "intranet",
+    });
+    expect(linksOf(withSession.body.footer)).toEqual([
+      { kind: "page", pageId: restricted, slug: "intranet" },
+    ]);
   });
 
   it("loginAvailable acompanha a demanda; session vem mesmo com o login desligado", async () => {
@@ -434,6 +507,23 @@ describe("GET /public/pages/:slug", () => {
     const items2 = columnItems((withSession.body.page as { doc: unknown }).doc);
     expect(items2[3]?.props.link).toEqual({ kind: "page", pageId: restricted, slug: "intranet" });
     expect(items2[4]?.props.link).toEqual({ kind: "unavailable" });
+  });
+
+  it("documento com tipo gravado numa versão mais nova: a página abre e os nós desse tipo saem", async () => {
+    const s = await setup();
+    const { t } = s;
+    const id = await makePage(s, "futura");
+    const doc = pageDoc([sectionNode([[textNode("Texto que fica"), buttonNode("Botão do futuro")]])]);
+    // backup de instalação mais nova: Button numa versão que este servidor não conhece
+    (doc.types as Record<string, number>).Button = 99;
+    forceLiveVersion(t, id, doc);
+
+    const { res, body } = await get(t, "/public/pages/futura");
+    expect(res.status).toBe(200);
+    const shown = (body.page as { doc: unknown }).doc;
+    expect(columnItems(shown).map((n) => n.type)).toEqual(["Text"]);
+    expect(JSON.stringify(shown)).toContain("Texto que fica");
+    expect(JSON.stringify(shown)).not.toContain("Botão do futuro");
   });
 
   it("fica fora das faixas de IP do painel", async () => {
