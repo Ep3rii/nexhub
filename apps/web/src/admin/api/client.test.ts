@@ -111,6 +111,39 @@ describe("cliente HTTP", () => {
     expect((await catchErr(b.client.post("/x", {}, Item))).retryAfterSeconds).toBe(90);
   });
 
+  it("recusa de conteúdo do site: fields em lista e chaves extras (tema) chegam inteiras (T089)", async () => {
+    const theme = { versionId: 9, doc: { colors: {} } };
+    const issues = [{ path: "0.1", ratio: 2.1, minimum: 4.5, foreground: "#777777", background: "#ffffff" }];
+    const t = setup(
+      json(
+        400,
+        errorBody("validation", {
+          reason: "contrast_insufficient",
+          fields: issues,
+          theme,
+          ...JSON.parse('{"__proto__":{"poluido":true}}'),
+        }),
+      ),
+    );
+    const err = await catchErr(t.client.put("/site/pages/1/draft", {}, Item));
+    expect(err.code).toBe("validation");
+    expect(err.reason).toBe("contrast_insufficient");
+    expect(err.message).toBe("Mensagem do servidor.");
+    expect(err.ref).toBe("ref-123");
+    expect(err.fields).toBeUndefined();
+    expect(err.issues).toEqual(issues);
+    expect(err.details?.theme).toEqual(theme);
+    expect(({} as Record<string, unknown>).poluido).toBeUndefined();
+  });
+
+  it("keepalive só quando pedido (salvamento ao fechar a aba, T089)", async () => {
+    const t = setup(() => Promise.resolve(json(200, { id: 1 })));
+    await t.client.put("/x", { a: 1 }, Item, { keepalive: true });
+    await t.client.put("/x", { a: 1 }, Item);
+    expect(t.fetch.mock.calls[0]?.[1]?.keepalive).toBe(true);
+    expect(t.fetch.mock.calls[1]?.[1]?.keepalive).toBeUndefined();
+  });
+
   it("erro sem corpo padronizado vira mensagem genérica com o X-Request-Id", async () => {
     const t = setup(
       new Response("<html>Bad Gateway</html>", { status: 502, headers: { "x-request-id": "r9" } }),

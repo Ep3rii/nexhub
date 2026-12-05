@@ -48,6 +48,13 @@ export class ApiError extends Error {
   readonly code: ClientCode;
   readonly reason: ErrorReason | undefined;
   readonly fields: Record<string, string> | undefined;
+  /**
+   * `fields` em **lista** (recusas de conteúdo do site, como `content_invalid` e
+   * `contrast_insufficient`, com o caminho do nó; specs/002-site-builder/contracts/api.md).
+   */
+  readonly issues: unknown[] | undefined;
+  /** Outras chaves do objeto `error` (ex.: `theme`, o tema publicado atual; research R25). */
+  readonly details: Readonly<Record<string, unknown>> | undefined;
   /** Código de referência a mostrar ao usuário (FR-052). */
   readonly ref: string | undefined;
   readonly retryAfterSeconds: number | undefined;
@@ -58,6 +65,8 @@ export class ApiError extends Error {
     message: string;
     reason?: ErrorReason | undefined;
     fields?: Record<string, string> | undefined;
+    issues?: unknown[] | undefined;
+    details?: Record<string, unknown> | undefined;
     ref?: string | undefined;
     retryAfterSeconds?: number | undefined;
   }) {
@@ -67,6 +76,8 @@ export class ApiError extends Error {
     this.code = init.code;
     this.reason = init.reason;
     this.fields = init.fields;
+    this.issues = init.issues;
+    this.details = init.details;
     this.ref = init.ref;
     this.retryAfterSeconds = init.retryAfterSeconds;
   }
@@ -117,6 +128,17 @@ export interface RequestOptions {
   signal?: AbortSignal;
   /** Token CSRF desta requisição no lugar do da sessão (o pré-sessão do login, T051). */
   csrfToken?: string;
+  /**
+   * `fetch` com `keepalive`: a requisição continua depois de a aba fechar (salvamento automático
+   * na saída, research R25). O navegador limita o corpo a 64 KiB; quem chama confere o tamanho.
+   */
+  keepalive?: boolean;
+}
+
+const KNOWN_ERROR_KEYS = new Set(["code", "reason", "message", "fields", "ref", "retryAfterSeconds"]);
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /** Resposta de `GET /auth/csrf`: o token pré-sessão (o cookie vem junto, HttpOnly). */
@@ -152,7 +174,13 @@ export function createApiClient(opts: ApiClientOptions = {}) {
     } catch {
       // corpo vazio ou não-JSON (ex.: proxy)
     }
-    const parsed = errorBodySchema.safeParse(body);
+    // `fields` em lista (recusas de conteúdo do site) não cabe no mapa da 001: sai à parte
+    const raw = isRecord(body) && isRecord(body.error) ? body.error : undefined;
+    const issues = Array.isArray(raw?.fields) ? (raw.fields as unknown[]) : undefined;
+    const parsed = errorBodySchema.safeParse(issues && raw ? { error: { ...raw, fields: undefined } } : body);
+    // `fromEntries` cria propriedades próprias: uma chave `__proto__` não troca o protótipo
+    const extra = Object.entries(raw ?? {}).filter(([k]) => !KNOWN_ERROR_KEYS.has(k));
+    const details = extra.length > 0 ? Object.fromEntries(extra) : undefined;
     const retryHeader = Number(res.headers.get("retry-after"));
     if (parsed.success) {
       const e = parsed.data.error;
@@ -162,6 +190,8 @@ export function createApiClient(opts: ApiClientOptions = {}) {
         message: (e.reason && REASON_MESSAGES[e.reason]) || e.message || FALLBACK[e.code],
         reason: e.reason,
         fields: e.fields,
+        issues,
+        details,
         ref: e.ref,
         retryAfterSeconds:
           e.retryAfterSeconds ?? (Number.isFinite(retryHeader) && retryHeader > 0 ? retryHeader : undefined),
@@ -209,6 +239,7 @@ export function createApiClient(opts: ApiClientOptions = {}) {
         cache: "no-store",
         ...(body !== undefined ? { body: raw ? body : JSON.stringify(body) } : {}),
         ...(o.signal ? { signal: o.signal } : {}),
+        ...(o.keepalive ? { keepalive: true } : {}),
       });
     } catch (cause) {
       if ((cause as Error)?.name === "AbortError") throw cause;
