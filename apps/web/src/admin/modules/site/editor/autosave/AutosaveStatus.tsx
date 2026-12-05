@@ -1,4 +1,5 @@
-import { Alert, Button } from "../../../../../ui/index.ts";
+import { Alert } from "../../../../../ui/Alert.tsx";
+import { Button } from "../../../../../ui/Button.tsx";
 import { AUTOSAVE_TEXT as T } from "./messages.ts";
 import type { Autosave } from "./useAutosave.ts";
 

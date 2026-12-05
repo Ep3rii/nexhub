@@ -1,6 +1,7 @@
 import { formatDateTime } from "@nexhub/shared/i18n/format";
 import { useCallback } from "react";
 import type { Params } from "../../../../router/index.ts";
+import { useSession } from "../../../session.tsx";
 import { Loading, linkClass, PageHeader, ProblemAlert, useLoad } from "../../common.tsx";
 import { useSiteApi } from "../api.ts";
 import { PageBadges, ReviewText, StatusText } from "./columns.tsx";
@@ -9,11 +10,13 @@ import { PageActions } from "./PageActions.tsx";
 
 /**
  * Resumo de uma página (T078/T093): endereço, situação, revisão, rascunho e versão publicada, com as
- * ações da página (PageActions) e o acesso ao histórico (T094). O construtor (T090) e a
- * pré-visualização (T091) entram nesta tela pelas propriedades `previewRev`/`onPreview` das ações.
+ * ações da página (PageActions), o acesso ao histórico (T094) e o link "Editar no construtor"
+ * (T090, `#/admin/site/paginas/:id/editar`), para quem pode editar. A pré-visualização (T091)
+ * entra nesta tela pelas propriedades `previewRev`/`onPreview` das ações.
  */
 export default function PageScreen({ params }: { params: Params }) {
   const site = useSiteApi();
+  const { can } = useSession();
   const id = Number(params.id);
   const valid = Number.isInteger(id) && id > 0;
   const page = useLoad(
@@ -33,8 +36,13 @@ export default function PageScreen({ params }: { params: Params }) {
       {!p && page.busy ? <Loading /> : null}
       {p ? (
         <>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <PageBadges isHome={p.isHome} loginOnly={p.draft.loginOnly} />
+            {can("site.pages", "edit") ? (
+              <a className={linkClass()} href={`#/admin/site/paginas/${p.id}/editar`}>
+                Editar no construtor
+              </a>
+            ) : null}
           </div>
           <dl className="grid max-w-3xl grid-cols-[max-content_1fr] gap-x-6 gap-y-2">
             <dt className="font-medium text-ink-800">Endereço</dt>

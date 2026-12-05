@@ -5,7 +5,8 @@ import type { AdminScreen } from "../index.ts";
  * Registro do módulo Site no painel (T077): grupo "Site" no menu com Páginas, Aguardando
  * publicação (com contador) e Imagens; fora do menu, "Nova página", o resumo da página com as
  * ações e o histórico (T078, T093, T094). Cada tela e o próprio contador são carregados sob demanda,
- * num chunk à parte; o construtor (T090) entra depois, também por `lazy()`.
+ * num chunk à parte; o construtor (T090) também, por `lazy()`: o dnd-kit e o ProseMirror só são
+ * baixados quando alguém abre o editor.
  *
  * Permissões (data-model, "Permissões"; contracts/api.md): a lista de páginas e a biblioteca de
  * imagens pedem `site.pages: view`; "Aguardando publicação" pede `site.pages: publish`, porque a
@@ -22,6 +23,7 @@ const ReviewQueuePage = lazy(() => import("./pages/ReviewQueuePage.tsx"));
 const ImagesPage = lazy(() => import("./images/ImagesPage.tsx"));
 const ReviewCountBadge = lazy(() => import("./ReviewCountBadge.tsx"));
 const PagePreviewScreen = lazy(() => import("./preview/PagePreviewScreen.tsx"));
+const PageEditorScreen = lazy(() => import("./editor/index.tsx"));
 
 export const SITE_SCREENS: AdminScreen[] = [
   {
@@ -50,6 +52,13 @@ export const SITE_SCREENS: AdminScreen[] = [
     title: "Histórico da página",
     requires: { resource: "site.pages", action: "view" },
     Component: PageHistoryScreen,
+  },
+  {
+    // o construtor (T090); o alcance (próprias ou todas, áreas) é conferido pelo servidor
+    path: "/admin/site/paginas/:id/editar",
+    title: "Editar página",
+    requires: { resource: "site.pages", action: "edit" },
+    Component: PageEditorScreen,
   },
   {
     path: "/admin/site/aguardando",
