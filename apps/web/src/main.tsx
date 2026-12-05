@@ -6,8 +6,9 @@ import { isAdminPath, useHashPath } from "./router/index.ts";
 import { ErrorBoundary } from "./ui/ErrorBoundary.tsx";
 import "./styles/index.css";
 
-// O painel é um chunk separado, baixado só quando a rota é #/admin* (FR-061).
-const AdminApp = lazy(() => import("./admin/index.tsx"));
+// O painel é um chunk separado, baixado só quando a rota é #/admin* (FR-061); a configuração do
+// Zod vem antes dele (admin/load.ts).
+const AdminApp = lazy(() => import("./admin/load.ts").then((m) => m.loadAdmin()));
 
 function Loading() {
   return (
