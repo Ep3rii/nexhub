@@ -24,6 +24,10 @@ test("entra, vê o painel de administrador e sai", async ({ page }) => {
   const menu = page.getByRole("navigation", { name: "Menu do painel" });
   await expect(menu.getByRole("link")).toHaveText([
     "Início",
+    "Páginas",
+    // o contador da fila de revisão (T077) só aparece com páginas aguardando
+    /^Aguardando publicação/,
+    "Imagens",
     "Usuários",
     "Perfis e permissões",
     "Áreas",
