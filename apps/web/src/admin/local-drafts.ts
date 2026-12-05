@@ -7,6 +7,17 @@
 
 export const DRAFT_PREFIX = "nexhub.draft.";
 
+/**
+ * Depois de sair da conta, nenhuma cópia nova é gravada até a próxima entrada: o editor ainda
+ * aberto desmonta logo depois do `logout` e gravaria de novo a cópia que acabou de ser apagada.
+ */
+let signedOut = false;
+
+/** `true` entre o `logout` do painel e a próxima entrada (cópias locais bloqueadas). */
+export function draftsLocked(): boolean {
+  return signedOut;
+}
+
 /** `localStorage` do painel, ou `null` quando o navegador o bloqueia. */
 export function browserStorage(): Storage | null {
   try {
@@ -46,12 +57,14 @@ function ownerOf(key: string): number | null {
 
 /** Ao sair da conta: apaga todas as chaves `nexhub.draft.*`. */
 export function clearAllDrafts(storage: Storage | null = browserStorage()): void {
+  signedOut = true;
   if (!storage) return;
   for (const key of draftKeys(storage)) safeRemove(storage, key);
 }
 
 /** Ao entrar (inclusive com outra conta no mesmo navegador): apaga as cópias de outro `userId`. */
 export function clearOtherUsersDrafts(userId: number, storage: Storage | null = browserStorage()): void {
+  signedOut = false;
   if (!storage) return;
   for (const key of draftKeys(storage)) if (ownerOf(key) !== userId) safeRemove(storage, key);
 }

@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../../../api/client.ts";
 import type { DraftSaved, ThemeRef } from "../../api.ts";
 import { AutosaveIndicator, AutosaveNotices, RecoveryPrompt } from "./AutosaveStatus.tsx";
-import { draftKey, writeDraft } from "./draft-storage.ts";
+import { clearAllDrafts, clearOtherUsersDrafts, draftKey, writeDraft } from "./draft-storage.ts";
 import { AUTOSAVE_TEXT } from "./messages.ts";
 import { type Autosave, KEEPALIVE_MAX_BYTES, useAutosave } from "./useAutosave.ts";
 
@@ -312,6 +312,20 @@ describe("useAutosave", () => {
     root = null;
     expect(send).toHaveBeenCalledTimes(2);
     expect(send.mock.calls[1]?.[0]).toMatchObject({ text: "ab", version: 2, autosave: true });
+  });
+
+  it("sair da conta: o editor que desmonta depois do logout não grava a cópia nem envia", async () => {
+    const { send, ctl } = mount();
+    ctl.setContent({ text: "a" });
+    await advance(1000);
+    expect(stored()?.doc).toEqual({ text: "a" });
+
+    clearAllDrafts(localStorage);
+    act(() => root?.unmount());
+    root = null;
+    expect(localStorage.getItem(KEY)).toBeNull();
+    expect(send).not.toHaveBeenCalled();
+    clearOtherUsersDrafts(1, localStorage);
   });
 
   it("cota esgotada: avisa que a cópia local não foi guardada e mantém o aviso beforeunload", async () => {

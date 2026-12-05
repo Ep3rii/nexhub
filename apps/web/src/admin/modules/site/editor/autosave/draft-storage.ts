@@ -11,13 +11,14 @@
  * - Só o painel usa estas chaves; o casco público nunca as lê (R16).
  */
 
-import { DRAFT_PREFIX, draftKeys, safeRemove } from "../../../../local-drafts.ts";
+import { DRAFT_PREFIX, draftKeys, draftsLocked, safeRemove } from "../../../../local-drafts.ts";
 
 export {
   browserStorage,
   clearAllDrafts,
   clearOtherUsersDrafts,
   DRAFT_PREFIX,
+  draftsLocked,
 } from "../../../../local-drafts.ts";
 
 /** Cópias mais velhas que isso são descartadas ao abrir o editor (FR-017a). */
@@ -73,6 +74,8 @@ function expired(draft: LocalDraft, now: number): boolean {
 
 /** Grava a cópia (síncrono). Cota esgotada vira `{ ok: false, reason: "quota" }`, sem exceção. */
 export function writeDraft<T>(storage: Storage | null, key: string, draft: LocalDraft<T>): WriteResult {
+  // depois de sair da conta não grava nada (a limpeza do `logout` vale até a próxima entrada)
+  if (draftsLocked()) return { ok: true };
   if (!storage) return { ok: false, reason: "unavailable" };
   try {
     storage.setItem(key, JSON.stringify(draft));

@@ -1,7 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, describeError } from "../../../../api/client.ts";
 import { type DraftSaved, type ThemeRef, themeRefSchema } from "../../api.ts";
-import { browserStorage, purgeExpiredDrafts, readDraft, removeDraft, writeDraft } from "./draft-storage.ts";
+import {
+  browserStorage,
+  draftsLocked,
+  purgeExpiredDrafts,
+  readDraft,
+  removeDraft,
+  writeDraft,
+} from "./draft-storage.ts";
 
 /**
  * Salvamento automático do rascunho (FR-017a, research R25), para páginas e globais:
@@ -400,9 +407,11 @@ export function useAutosave<C, B>(options: AutosaveOptions<C, B>): Autosave<C> {
     };
   }, [autoSave, perform, storage, writeCopy]);
 
-  // troca de tela no painel: salva sempre (a página continua aberta, o envio normal termina)
+  // troca de tela no painel: salva sempre (a página continua aberta, o envio normal termina);
+  // depois do `logout` não há sessão nem cópia a guardar
   useEffect(
     () => () => {
+      if (draftsLocked()) return;
       writeCopy();
       const o = opts.current;
       if (!(o.enabled ?? true) || !o.dirty || pauseRef.current || inFlight.current) return;

@@ -115,5 +115,18 @@ describe("draft-storage", () => {
     clearAllDrafts(localStorage);
     expect(Object.keys(localStorage).filter((k) => k.startsWith("nexhub.draft."))).toEqual([]);
     expect(localStorage.getItem("nexhub.site.name")).toBe("Portal");
+    clearOtherUsersDrafts(2, localStorage);
+  });
+
+  it("depois de sair da conta nenhuma cópia é gravada até a próxima entrada", () => {
+    clearAllDrafts(localStorage);
+    expect(writeDraft(localStorage, draftKey(1, "page", 1), { version: 1, savedAt: NOW, doc })).toEqual({
+      ok: true,
+    });
+    expect(localStorage.getItem(draftKey(1, "page", 1))).toBeNull();
+
+    clearOtherUsersDrafts(1, localStorage);
+    writeDraft(localStorage, draftKey(1, "page", 1), { version: 1, savedAt: NOW, doc });
+    expect(localStorage.getItem(draftKey(1, "page", 1))).not.toBeNull();
   });
 });
