@@ -191,4 +191,8 @@ export const SITE_ROUTE_FIXTURES = {
     expect: 204,
     setup: async (ctx) => ({ id: String((await storedImage(ctx)).id) }),
   },
+  // site público (T104; fixtures da T098): públicas, fora das faixas de IP
+  "GET /public/chrome": { expect: 200 },
+  "GET /public/pages/home": { expect: 200 },
+  "GET /public/pages/:slug": { params: { slug: SEED_HOME_SLUG }, expect: 200 },
 } satisfies RouteFixtures;

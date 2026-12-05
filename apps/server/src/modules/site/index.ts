@@ -8,6 +8,7 @@ import { siteImageJobs } from "./images/gc.ts";
 import { imageRoutes } from "./images/routes.ts";
 import { m001 } from "./migrations/001.ts";
 import { m002 } from "./migrations/002.ts";
+import { publicSiteRoutes } from "./public.routes.ts";
 import { createSiteRepo, type SiteRepo } from "./repo.ts";
 import { siteRoutes } from "./routes.ts";
 import { createStylesheets, type Stylesheets } from "./stylesheets.ts";
@@ -165,10 +166,11 @@ export function createSiteModule(): ServerModule {
       areaUsage: [{ countItemsInArea: async (areaId) => siteInternals(ctx).repo.countPagesInArea(areaId) }],
     }),
     // Rotas do painel (/site/*): páginas e pré-visualização (T075), histórico de páginas (T076) e
-    // imagens (T074)
+    // imagens (T074); e do site público (/public/*; T104)
     routes: (r, ctx) => {
       siteRoutes(r, ctx);
       imageRoutes(r, ctx);
+      publicSiteRoutes(r, ctx);
     },
     // Folhas de estilo geradas (research R4) e imagens (R12), fora de /api.
     publicFiles: (ctx) => [siteInternals(ctx).stylesheets.mount(), siteInternals(ctx).images.mount()],
