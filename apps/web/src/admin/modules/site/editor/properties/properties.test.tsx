@@ -301,4 +301,23 @@ describe("PropertiesPanel", () => {
     expect(nodeOf(model(), 0).props).toMatchObject({ decorative: true, alt: "" });
     expect(model().state.history.past).toHaveLength(1);
   });
+
+  it("texto formatado acompanha o modelo ao desfazer e refazer", () => {
+    const { host, model } = mount(docOf([text("txt00001")]), "txt00001");
+    const box = () => host.querySelector('[role="textbox"]')?.textContent;
+    expect(box()).toBe("Olá");
+    const content = { v: 1, blocks: [{ t: "p", c: [{ t: "text", text: "Novo texto" }] }] };
+    act(() => {
+      model().run({ type: "updateProps", id: "txt00001", props: { content } });
+    });
+    expect(box()).toBe("Novo texto");
+    act(() => {
+      model().run({ type: "undo" });
+    });
+    expect(box()).toBe("Olá");
+    act(() => {
+      model().run({ type: "redo" });
+    });
+    expect(box()).toBe("Novo texto");
+  });
 });
