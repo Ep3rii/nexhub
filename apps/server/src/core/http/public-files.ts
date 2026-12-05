@@ -147,7 +147,7 @@ export function mountPublicFiles(
       if (!name || !pattern.test(name) || /[/\\]|\.\./.test(name)) return notFound(c);
       const session = await sessionOf(c, ctx);
       if (m.kind === "dir") {
-        const found = m.lookup(name, session);
+        const found = await m.lookup(name, session);
         if (!found) return notFound(c);
         const bytes = await readRegularFile(base, name);
         if (!bytes) return notFound(c);
