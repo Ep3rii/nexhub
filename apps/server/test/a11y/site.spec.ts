@@ -152,7 +152,9 @@ async function openMenu(page: Page): Promise<boolean> {
 
 test("página inicial (e o menu aberto, se houver) sem violações", async ({ page }) => {
   await page.goto("/#/");
-  await expect(page.getByRole("heading", { level: 1 })).toBeAttached();
+  // o conteúdo da semente já na tela (não "Carregando…", 404 nem "Sem conexão", que também têm h1)
+  await expect(page.getByText("Bem-vindo ao Nexhub. Em breve, mais conteúdo por aqui.")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expectNoViolations(page, "site: página inicial");
 
   // o menu da semente é vazio (e não aparece); com itens publicados (US3), abre e passa no axe
