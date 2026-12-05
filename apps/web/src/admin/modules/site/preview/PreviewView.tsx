@@ -7,6 +7,7 @@ import { renderDoc } from "../../../../site/render/renderDoc.tsx";
 import { describeError } from "../../../api/client.ts";
 import { useSession } from "../../../session.tsx";
 import { type PreviewResponse, useSiteApi } from "../api.ts";
+import { unresolve } from "../unresolve.ts";
 import { Notice } from "./Notice.tsx";
 import { PreviewStyles } from "./PreviewStyles.tsx";
 import { type PreviewedKey, rememberPreviewedRev } from "./previewed-rev.ts";
@@ -158,7 +159,8 @@ export function PreviewView({
     const ctrl = new AbortController();
     setState({ kind: "loading" });
     site
-      .preview({ target: "page", doc, globals, as }, { signal: ctrl.signal })
+      // o rascunho lido pelo editor vem resolvido; a pré-visualização recebe o formato gravado
+      .preview({ target: "page", doc: unresolve(doc), globals, as }, { signal: ctrl.signal })
       .then((res) => {
         if (ctrl.signal.aborted) return;
         setState({ kind: "ready", res });
