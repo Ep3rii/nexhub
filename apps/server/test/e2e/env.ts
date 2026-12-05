@@ -14,10 +14,23 @@ export const E2E_ADMIN = {
 /** Senha de backup definida na instalação de teste. */
 export const E2E_BACKUP_PASSWORD = "backup-e2e-frase-longa-31";
 
+/**
+ * Vaga de execução (`NEXHUB_TEST_SLOT`, 0–49): cópias do repositório rodando ao mesmo tempo (git
+ * worktrees de agentes paralelos) usam vagas diferentes, com portas e pastas temporárias próprias.
+ * Sem a variável, vale a vaga 0, com as portas de sempre (8091 e 8092).
+ */
+const slot = (() => {
+  const raw = process.env.NEXHUB_TEST_SLOT ?? "0";
+  const n = Number(raw);
+  if (!/^\d{1,2}$/.test(raw) || n > 49) throw new Error(`NEXHUB_TEST_SLOT inválido: "${raw}" (use 0–49)`);
+  return n;
+})();
+const suffix = slot === 0 ? "" : `-${slot}`;
+
 /** Raiz da instalação temporária e porta de cada suíte (cada uma tem a sua, com estado limpo). */
 export const SUITES: Record<"e2e" | "a11y", { root: string; port: number }> = {
-  e2e: { root: join(tmpdir(), "nexhub-e2e"), port: 8091 },
-  a11y: { root: join(tmpdir(), "nexhub-a11y"), port: 8092 },
+  e2e: { root: join(tmpdir(), `nexhub-e2e${suffix}`), port: 8091 + slot * 10 },
+  a11y: { root: join(tmpdir(), `nexhub-a11y${suffix}`), port: 8092 + slot * 10 },
 };
 
 type Projects = NonNullable<PlaywrightTestConfig["projects"]>;
