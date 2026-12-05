@@ -41,9 +41,9 @@ import { type PageRow, type PageScope, pageStatus } from "./repo.ts";
  *   juntos (a validação, assíncrona por causa dos validadores registrados, roda antes; o
  *   repositório reconfere `version`/`draftRev` dentro da transação).
  * - **Sessões de edição** (FR-017a, research R25): o agrupamento dos salvamentos automáticos é do
- *   `edit-sessions.ts` (T071), ligado por `PageEditSessionHooks`. Sem ele, o padrão encerra as
- *   sessões abertas direto na tabela e audita **todo** salvamento automático (nunca menos
- *   eventos do que o esperado).
+ *   `edit-sessions.ts` (T071), ligado por `PageEditSessionHooks` (o padrão usa as sessões do
+ *   módulo; os testes podem trocar os ganchos). Só o salvamento que abre a sessão grava o evento
+ *   `origem: "auto"`, com `sessao` e, quando ela nasce por mudança sensível, os `campos`.
  */
 
 // ------------------------------------------------------------------ tipos
@@ -213,27 +213,25 @@ function parseJson(text: string): unknown {
   }
 }
 
-/** Sessões abertas encerradas direto na tabela (padrão, sem o `edit-sessions.ts`). */
+/**
+ * Ganchos padrão: as sessões de `edit-sessions.ts` (T071). O salvamento automático só grava o
+ * evento quando abre a sessão (o primeiro da sessão, ou o que nasce por mudança de área, endereço
+ * ou "somente com login"); o Salvar manual encerra a sessão da pessoa (`manual_save`).
+ */
 function defaultSessionHooks(ctx: CoreContext): PageEditSessionHooks {
+  const es = () => siteInternals(ctx).editSessions;
   return {
     onSave(info) {
+      const target = { kind: "page", id: info.pageId } as const;
       if (!info.autosave) {
-        ctx.db
-          .prepare(
-            `UPDATE site_edit_sessions SET closed_at = ?, close_reason = 'manual_save'
-             WHERE target_kind = 'page' AND target_id = ? AND user_id = ? AND closed_at IS NULL`,
-          )
-          .run(info.now, info.pageId, info.userId);
+        es().closeForUser(target, info.userId, "manual_save");
+        return { audit: true, campos: info.metadataChanged };
       }
-      return { audit: true, campos: info.metadataChanged };
+      const s = es().track(target, info.userId, info.rev, info.metadataChanged);
+      return { audit: s.opened, sessao: s.sessao, campos: s.opened && info.metadataChanged };
     },
-    closeAll(pageId, reason, now) {
-      ctx.db
-        .prepare(
-          `UPDATE site_edit_sessions SET closed_at = ?, close_reason = ?
-           WHERE target_kind = 'page' AND target_id = ? AND closed_at IS NULL`,
-        )
-        .run(now, reason, pageId);
+    closeAll(pageId, reason) {
+      es().closeAll({ kind: "page", id: pageId }, reason);
     },
   };
 }
@@ -705,8 +703,8 @@ export function createPagesService(ctx: CoreContext, opts: PagesServiceOptions =
     if (areaId !== undefined) campos.area = { de: row.area_id, para: areaId };
     if (slug !== undefined) campos.slug = { de: row.slug, para: slug };
     if (loginOnlyChanged) campos.somenteLogin = { de: row.draft_login_only === 1, para: input.loginOnly };
-    if (!autosave && input.title !== row.draft_title)
-      campos.titulo = { de: row.draft_title, para: input.title };
+    // no automático, o título só entra quando a sessão nasce por mudança sensível (`withFields`)
+    if (input.title !== row.draft_title) campos.titulo = { de: row.draft_title, para: input.title };
 
     transaction(ctx.db.get(), () => {
       const ok = uniqueSlug(() =>

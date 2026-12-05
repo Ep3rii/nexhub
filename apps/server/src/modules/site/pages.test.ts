@@ -218,6 +218,39 @@ describe("páginas: salvar", () => {
     });
   });
 
+  it("salvamento automático: um evento por sessão; Salvar manual encerra; área abre sessão nova com campos", async () => {
+    const { t, pages, admin } = await setup();
+    const rh = t.createArea("RH");
+    const id = await newPage(pages, admin, "beneficios");
+    const before = auditCount(t, "site.page.update");
+    await save(pages, admin, id, { autosave: true });
+    await save(pages, admin, id, { autosave: true, title: "Benefícios 2" });
+    expect(auditCount(t, "site.page.update") - before).toBe(1);
+    const first = lastAudit(t, "site.page.update");
+    expect(first).toMatchObject({ origem: "auto", rev: 2 });
+    expect(first.sessao).toMatch(/^[a-z0-9]{12}$/);
+    expect(first.campos).toBeUndefined();
+
+    // mudança de área no automático: encerra a aberta (`metadata`) e o evento novo traz os campos
+    await save(pages, admin, id, { autosave: true, areaId: rh, title: "Benefícios 3" });
+    expect(auditCount(t, "site.page.update") - before).toBe(2);
+    const byArea = lastAudit(t, "site.page.update");
+    expect(byArea).toMatchObject({
+      origem: "auto",
+      campos: { area: { de: null, para: rh }, titulo: { de: "Benefícios 2", para: "Benefícios 3" } },
+    });
+    expect(byArea.sessao).not.toBe(first.sessao);
+    expect(sessionState(t, first.sessao as string)).toEqual({ closed: true, reason: "metadata" });
+
+    // Salvar manual: evento próprio, sem `sessao`, e encerra a sessão
+    await save(pages, admin, id);
+    expect(lastAudit(t, "site.page.update")).not.toHaveProperty("sessao");
+    expect(sessionState(t, byArea.sessao as string)).toEqual({ closed: true, reason: "manual_save" });
+    await save(pages, admin, id, { autosave: true });
+    expect(auditCount(t, "site.page.update") - before).toBe(4);
+    expect(lastAudit(t, "site.page.update").sessao).not.toBe(byArea.sessao);
+  });
+
   it("troca de endereço depois da primeira publicação → 409 slug_locked", async () => {
     const { pages, admin } = await setup();
     const id = await publishedPage(pages, admin, "beneficios");
