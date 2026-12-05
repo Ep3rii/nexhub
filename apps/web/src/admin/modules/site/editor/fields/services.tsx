@@ -1,0 +1,48 @@
+import { createContext, type ReactNode, use, useMemo } from "react";
+import type { ImageDetail, ImageList, ImageUploaded, PageOption, SiteApi } from "../../api.ts";
+
+/**
+ * Serviços de rede usados pelos campos (T086): seletor de página (`GET /site/page-options`) e
+ * imagens (`GET /site/images`, envio e detalhe). Ficam num contexto para o editor montá-los sobre
+ * o cliente do site (`useSiteApi`, T077) e os testes trocarem por versões simuladas.
+ */
+export interface FieldServices {
+  pageOptions: (q: string, signal?: AbortSignal) => Promise<PageOption[]>;
+  listImages: (signal?: AbortSignal) => Promise<ImageList>;
+  getImage: (id: number, signal?: AbortSignal) => Promise<ImageDetail>;
+  uploadImage: (file: Blob) => Promise<ImageUploaded>;
+}
+
+export function fieldServicesFrom(site: SiteApi): FieldServices {
+  return {
+    pageOptions: async (q, signal) =>
+      (await site.pageOptions(q.trim() === "" ? undefined : q.trim(), signal ? { signal } : undefined)).items,
+    listImages: (signal) => site.images.list({ pageSize: 100 }, signal ? { signal } : undefined),
+    getImage: (id, signal) => site.images.get(id, signal ? { signal } : undefined),
+    uploadImage: (file) => site.images.upload(file),
+  };
+}
+
+const FieldServicesContext = createContext<FieldServices | null>(null);
+
+export function FieldServicesProvider({
+  services,
+  children,
+}: {
+  services: FieldServices;
+  children: ReactNode;
+}) {
+  return <FieldServicesContext value={services}>{children}</FieldServicesContext>;
+}
+
+/** Provedor sobre o cliente do site já criado (o editor passa `useSiteApi()`). */
+export function SiteFieldServices({ site, children }: { site: SiteApi; children: ReactNode }) {
+  const services = useMemo(() => fieldServicesFrom(site), [site]);
+  return <FieldServicesProvider services={services}>{children}</FieldServicesProvider>;
+}
+
+export function useFieldServices(): FieldServices {
+  const services = use(FieldServicesContext);
+  if (!services) throw new Error("Campo do editor fora do FieldServicesProvider.");
+  return services;
+}
