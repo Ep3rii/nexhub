@@ -96,7 +96,8 @@ function publishedTheme(repo: SiteRepo): ThemeDoc | null {
  * recebe `delete: all` nas páginas (P12, FR-034). As folhas geradas `/site-css/*` são um
  * `publicFiles` `generated` (T041); as imagens, um `publicFiles` `dir` em `/media/site` e o job
  * `site.images.gc` (T073); o job `site.edit_sessions.prune` é da T071; as rotas do painel crescem
- * nas tarefas seguintes (T075); as de imagens, `/site/images`, são da T074.
+ * nas tarefas seguintes (páginas e pré-visualização na T075); as de imagens, `/site/images`, são da
+ * T074.
  */
 export function createSiteModule(): ServerModule {
   return {
@@ -163,7 +164,8 @@ export function createSiteModule(): ServerModule {
     providers: (ctx) => ({
       areaUsage: [{ countItemsInArea: async (areaId) => siteInternals(ctx).repo.countPagesInArea(areaId) }],
     }),
-    // Rotas do painel (/site/*); T076: histórico de páginas; T074: imagens
+    // Rotas do painel (/site/*): páginas e pré-visualização (T075), histórico de páginas (T076) e
+    // imagens (T074)
     routes: (r, ctx) => {
       siteRoutes(r, ctx);
       imageRoutes(r, ctx);

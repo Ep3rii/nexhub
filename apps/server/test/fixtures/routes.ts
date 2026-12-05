@@ -21,6 +21,16 @@ export interface RouteFixture {
   body?: unknown | ((ctx: CoreContext) => unknown);
   /** Status esperado para o usuário com permissão. */
   expect: number;
+  /**
+   * Fixa o resultado do perfil restrito a área (padrão: o esperado, `403` ou `404`), quando a
+   * resposta certa é outra (ex.: `400` ao criar sem informar uma das áreas do perfil).
+   */
+  expectAreaRestricted?: number;
+  /**
+   * Rotas `{ authenticated: true }` cuja permissão é conferida no serviço (ex.: `POST /site/preview`):
+   * resultado esperado para o usuário autenticado sem nenhuma permissão (padrão: `expect`).
+   */
+  expectNoGrants?: number;
   /** Prepara dados antes da chamada (ex.: cria o item a editar); pode devolver params. */
   setup?: (
     ctx: CoreContext,

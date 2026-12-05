@@ -81,7 +81,7 @@ async function checkAreaRestricted(
   const what = "perfil restrito a área";
   if ("adminOnly" in access) return expectStatus(res, 403, what);
   if (!def?.areaScoped) return expectStatus(res, expected, what);
-  const pinned = (fixtureOf(route) as { expectAreaRestricted?: number } | undefined)?.expectAreaRestricted;
+  const pinned = fixtureOf(route)?.expectAreaRestricted;
   if (pinned !== undefined) return expectStatus(res, pinned, what);
   if (![expected, 403, 404].includes(res.status)) {
     throw new Error(`${what}: esperava ${expected}, 403 ou 404, recebeu ${res.status} ${await res.text()}`);
@@ -152,8 +152,10 @@ describe("varredura de autorização", () => {
       const notAdmin = await session({ role: everyGrantExcept(t) });
       await expectStatus(await call(t, route, notAdmin), 403, "não administrador");
     } else {
+      // permissão conferida no serviço (ex.: `POST /site/preview`): a fixture fixa a recusa
       const anyUser = await session({ role: [] });
-      await expectStatus(await call(t, route, anyUser), expected, "autenticado sem permissões");
+      const noGrants = fixtureOf(route)?.expectNoGrants ?? expected;
+      await expectStatus(await call(t, route, anyUser), noGrants, "autenticado sem permissões");
     }
 
     await checkAreaRestricted(t, route, expected, session);
