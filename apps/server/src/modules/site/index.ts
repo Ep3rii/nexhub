@@ -2,6 +2,7 @@ import { type ThemeDoc, themeDocSchema } from "@nexhub/shared/site/theme";
 import type { CoreContext, ServerModule } from "../../core/modules/types.ts";
 import type { SessionService, SiteService } from "../service-contracts.ts";
 import { createSiteContent, type ImageInfo, type SiteContent } from "./content.ts";
+import { createEditSessions, type EditSessions, editSessionJobs } from "./edit-sessions.ts";
 import { m001 } from "./migrations/001.ts";
 import { m002 } from "./migrations/002.ts";
 import { createSiteRepo, type SiteRepo } from "./repo.ts";
@@ -14,6 +15,8 @@ export interface SiteInternals {
   content: SiteContent;
   /** Folhas `/site-css/*` (research R4), com o cache LRU do contexto. */
   stylesheets: Stylesheets;
+  /** Sessões de edição do salvamento automático (T071, research R25). */
+  editSessions: EditSessions;
 }
 
 const internals = new WeakMap<CoreContext, SiteInternals>();
@@ -44,7 +47,13 @@ export function siteInternals(ctx: CoreContext): SiteInternals {
     log: ctx.logger,
     image: (id) => imageInfo(ctx, id),
   });
-  s = { repo, content, stylesheets };
+  const editSessions = createEditSessions({
+    db: () => ctx.db.get(),
+    prepare: (sql) => ctx.db.prepare(sql),
+    clock: ctx.clock,
+    audit: ctx.audit,
+  });
+  s = { repo, content, stylesheets, editSessions };
   internals.set(ctx, s);
   return s;
 }
@@ -74,8 +83,8 @@ function publishedTheme(repo: SiteRepo): ThemeDoc | null {
  * Módulo `site` (fase 002; data-model.md, "Permissões"): páginas, menu, cabeçalho, rodapé, tema,
  * seções salvas e modelos. Os `defaultGrants` valem só no primeiro registro do recurso; o Editor
  * recebe `delete: all` nas páginas (P12, FR-034). As folhas geradas `/site-css/*` são um
- * `publicFiles` `generated` (T041); rotas, jobs e imagens entram nas tarefas seguintes
- * (T071, T073–T075).
+ * `publicFiles` `generated` (T041); o job `site.edit_sessions.prune` é da T071; rotas e imagens
+ * entram nas tarefas seguintes (T073–T075).
  */
 export function createSiteModule(): ServerModule {
   return {
@@ -144,6 +153,8 @@ export function createSiteModule(): ServerModule {
     }),
     // Rotas do painel (/site/*); T076: histórico de páginas
     routes: (r, ctx) => siteRoutes(r, ctx),
+    // Sessões de edição vencidas e antigas (T071, research R25).
+    jobs: (ctx) => editSessionJobs(ctx, () => siteInternals(ctx).editSessions),
     // Folhas de estilo geradas fora de /api, com cache longo (research R4).
     publicFiles: (ctx) => [siteInternals(ctx).stylesheets.mount()],
     onBoot(ctx) {
