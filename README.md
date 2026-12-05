@@ -231,6 +231,7 @@ Versões com sufixo (`-alpha`, `-beta`, `-rc`) saem como pré-release.
 Para reportar uma vulnerabilidade, veja o [SECURITY.md](SECURITY.md). O histórico de versões
 está no [CHANGELOG.md](CHANGELOG.md).
 
-Software proprietário, todos os direitos reservados; o uso depende de autorização dos mantenedores.
+Software proprietário, todos os direitos reservados; o uso depende de autorização dos mantenedores
+(veja o [LICENSE](LICENSE)).
 Os avisos e licenças dos componentes de terceiros vão no pacote, na pasta `LICENSES/` (índice em
 `LICENSES/LEIA-ME.txt`), e na imagem Docker, em `dist/LICENSES/`.
