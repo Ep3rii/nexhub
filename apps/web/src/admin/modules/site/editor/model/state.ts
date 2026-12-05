@@ -305,7 +305,12 @@ function updateProps(
   if (!check.ok)
     return fail(check.reason, check.fields[0]?.message ?? "Documento inválido.", { fields: check.fields });
   const field = cmd.field ?? Object.keys(cmd.props).sort().join(",");
-  return commit(state, next, env, { group: { key: `props:${cmd.id}:${field}`, at: nowOf(cmd, env) } });
+  // Coluna selecionada que saiu na troca de layout: a seleção passa para a própria seção.
+  const selection = state.selection !== null && !find(next, state.selection) ? cmd.id : state.selection;
+  return commit(state, next, env, {
+    selection,
+    group: { key: `props:${cmd.id}:${field}`, at: nowOf(cmd, env) },
+  });
 }
 
 /** Grava `style` ou `responsive` validados; objeto vazio vira ausência do campo. */

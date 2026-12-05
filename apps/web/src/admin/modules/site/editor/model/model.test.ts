@@ -529,6 +529,14 @@ describe("Section: troca de layout", () => {
     expectValid(s2.doc);
   });
 
+  it("coluna selecionada que sai na troca de layout passa a seleção para a seção", () => {
+    const e = env();
+    const s0 = ok(applyCommand(createEditorState(page()), { type: "select", id: "coluna002" }, e));
+    const s1 = ok(applyCommand(s0, { type: "updateProps", id: "secao0001", props: { layout: "1" } }, e));
+    expect(s1.selection).toBe("secao0001");
+    expect(ok(applyCommand(s1, { type: "undo" }, e)).selection).toBe("coluna002");
+  });
+
   it("mesma quantidade de colunas mantém a ordem no celular; outra quantidade a descarta", () => {
     const e = env();
     const s1 = ok(
