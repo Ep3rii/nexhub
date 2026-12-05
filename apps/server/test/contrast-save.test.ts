@@ -1,5 +1,6 @@
 import type { DocNode } from "@nexhub/shared/site/doc";
 import { describe, expect, it } from "vitest";
+import { siteInternals } from "../src/modules/site/index.ts";
 import { createTestApp, type TestApp, type TestSession } from "./helpers/app.ts";
 import { buildDoc, imageNode, sectionNode, textNode } from "./helpers/site-docs.ts";
 
@@ -146,20 +147,33 @@ describe("contraste ao gravar o rascunho (T053, quickstart 36)", () => {
 
   it("themeVersionId antigo devolve o tema publicado atual (na recusa e na gravação aceita)", async () => {
     const env = await setup();
-    const stale = env.themeVersionId + 1;
+    // o editor abriu com o tema da semente; depois disso o tema é publicado de novo
+    const stale = env.themeVersionId;
+    const { repo } = siteInternals(env.t.ctx);
+    const theme = repo.global("theme");
+    if (!theme) throw new Error("tema ausente");
+    const republished = repo.publishGlobal(
+      "theme",
+      { version: theme.version, draftRev: theme.draft_rev },
+      env.admin.user.id,
+      env.t.ctx.clock().toISOString(),
+      [],
+    );
+    if (!republished.ok) throw new Error(`publicação do tema falhou (${republished.reason})`);
+    const currentId = repo.liveGlobal("theme")?.id;
+    expect(currentId).toBeGreaterThan(stale);
+
     const refused = await save(env, inSection(coloredText("#999999")), { themeVersionId: stale });
     expect(refused.status).toBe(400);
-    expect(refused.body.error.theme).toMatchObject({ versionId: env.themeVersionId });
+    expect(refused.body.error.theme).toMatchObject({ versionId: currentId });
     expect(refused.body.error.theme.doc.colors).toBeTruthy();
 
     const accepted = await save(env, inSection(coloredText("#595959")), { themeVersionId: stale });
     expect(accepted.status).toBe(200);
-    expect(accepted.body.theme).toMatchObject({ versionId: env.themeVersionId });
+    expect(accepted.body.theme).toMatchObject({ versionId: currentId });
 
     // com o tema atual, a resposta não repete o tema
-    const current = await save(env, inSection(coloredText("#999999")), {
-      themeVersionId: env.themeVersionId,
-    });
+    const current = await save(env, inSection(coloredText("#999999")), { themeVersionId: currentId });
     expect(current.status).toBe(400);
     expect(current.body.error.theme).toBeUndefined();
   });

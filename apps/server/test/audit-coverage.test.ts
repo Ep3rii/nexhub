@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { generateKeyring } from "../src/core/crypto/backup-keyring.ts";
 import type { BackupService } from "../src/modules/backup/service.ts";
 import type { SettingsService } from "../src/modules/service-contracts.ts";
+import { IMAGE_GC_JOB_ID } from "../src/modules/site/images/gc.ts";
 import { SEED_HOME_SLUG } from "../src/modules/site/migrations/002.ts";
 import { createTestApp, TEST_PASSWORD, type TestApp, type TestSession } from "./helpers/app.ts";
 import { pageDoc } from "./helpers/site-docs.ts";
@@ -556,12 +557,39 @@ const PAGE_AUDIT_CASES: PhaseCase[] = [
 ];
 
 /**
+ * Imagens (T057): a exclusão pela limpeza automática (`site.images.gc`) grava `site.image.delete`
+ * como sistema, com `motivo: "sem_uso"`. O envio, a edição e a exclusão manual (`motivo: "manual"`)
+ * entram com as rotas de imagens (T074), junto com as fixtures delas na varredura.
+ */
+const IMAGE_AUDIT_CASES: PhaseCase[] = [
+  {
+    expected: { action: "site.image.delete", outcome: "success", username: "sistema" },
+    summary: { sha256: "a".repeat(64), motivo: "sem_uso" },
+    async run(env) {
+      const now = env.t.clock.now().getTime();
+      const daysAgo = (d: number) => new Date(now - d * 86_400_000).toISOString();
+      // imagem sem nenhuma referência há mais de 30 dias
+      env.t.db
+        .get()
+        .prepare(
+          `INSERT INTO site_images (sha256, mime, ext, bytes, width, height, version, uploaded_by, uploaded_at, unused_since)
+           VALUES (?, 'image/png', 'png', 1, 10, 10, 1, NULL, ?, ?)`,
+        )
+        .run("a".repeat(64), daysAgo(40), daysAgo(31));
+      const job = env.t.core.jobs.find((j) => j.id === IMAGE_GC_JOB_ID);
+      expect(job, "job site.images.gc registrado").toBeDefined();
+      await job?.run(new AbortController().signal);
+    },
+  },
+];
+
+/**
  * Seção `site.*` (FR-035): cada história acrescenta aqui as ações que cria, na ordem em que podem
  * rodar no mesmo app — páginas e revisão, inclusive as recusas por permissão do Autor (T057);
  * `site.nav|header|footer.update` (manual e automática) e `.publish` (T112); `.restore` (T137);
  * tema, seções salvas e modelos (T155). Documentos válidos vêm de `./helpers/site-docs.ts`.
  */
-const SITE_AUDIT_CASES: PhaseCase[] = [...PAGE_AUDIT_CASES];
+const SITE_AUDIT_CASES: PhaseCase[] = [...PAGE_AUDIT_CASES, ...IMAGE_AUDIT_CASES];
 
 /**
  * Seção `directory.*` (FR-035): departamentos, sistemas, categorias, visibilidade e a importação
