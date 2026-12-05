@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { generateKeyring } from "../src/core/crypto/backup-keyring.ts";
 import type { BackupService } from "../src/modules/backup/service.ts";
 import type { SettingsService } from "../src/modules/service-contracts.ts";
+import { SEED_HOME_SLUG } from "../src/modules/site/migrations/002.ts";
 import { createTestApp, TEST_PASSWORD, type TestApp, type TestSession } from "./helpers/app.ts";
+import { pageDoc } from "./helpers/site-docs.ts";
 
 // T099 (SC-008): cada ação administrativa das US1–US4 gera exatamente um evento de auditoria
 // com o usuário, a ação e o resultado corretos. As ações só do terminal (setup, recuperação)
@@ -334,8 +336,224 @@ interface PhaseEnv {
 /** Ação que deve gerar exatamente um evento, e a chamada que a produz. */
 interface PhaseCase {
   expected: Expected;
+  /** Campos esperados no `summary` do evento novo (data-model.md, "Auditoria"). */
+  summary?: Json | (() => Json);
   run(env: PhaseEnv): Promise<unknown>;
 }
+
+/** `summary` do último evento da ação. */
+function lastSummary(t: TestApp, action: string): Json {
+  const row = t.db
+    .get()
+    .prepare("SELECT summary FROM audit_events WHERE action = ? ORDER BY id DESC LIMIT 1")
+    .get(action) as { summary: string };
+  return JSON.parse(row.summary) as Json;
+}
+
+/** Estado compartilhado pelos casos de páginas (rodam em ordem no mesmo app). */
+const pageCase = { id: 0, homeId: 0, author: undefined as TestSession | undefined };
+
+async function okJson(res: Response, status: number): Promise<Json> {
+  const text = await res.text();
+  expect(res.status, text).toBe(status);
+  return text ? (JSON.parse(text) as Json) : {};
+}
+
+/** Página do caso, lida pelo painel (para `version` e `draft.rev` atuais). */
+async function currentPage(env: PhaseEnv): Promise<Json> {
+  return okJson(await env.asAdmin("GET", `/site/pages/${pageCase.id}`), 200);
+}
+
+/** Autor (perfil da semente: `site.pages` view all, create, edit own; sem `publish`). */
+async function authorSession(env: PhaseEnv): Promise<TestSession> {
+  if (pageCase.author) return pageCase.author;
+  const role = env.t.db.get().prepare("SELECT id FROM access_roles WHERE seed_key = 'author'").get() as {
+    id: number;
+  };
+  pageCase.author = await env.t.userSession({ username: "autora", role: role.id });
+  return pageCase.author;
+}
+
+/** Páginas e revisão (T057): sucessos do Administrador e recusas por permissão do Autor. */
+const PAGE_AUDIT_CASES: PhaseCase[] = [
+  {
+    expected: { action: "site.page.create", outcome: "success", username: "chefe" },
+    summary: { slug: "auditoria" },
+    async run(env) {
+      pageCase.id = 0;
+      pageCase.author = undefined;
+      const created = await okJson(
+        await env.asAdmin("POST", "/site/pages", { title: "Auditoria", slug: "auditoria" }),
+        201,
+      );
+      pageCase.id = created.id;
+    },
+  },
+  {
+    expected: { action: "site.page.update", outcome: "success", username: "chefe" },
+    summary: () => ({ slug: "auditoria", rev: 2, origem: "manual", campos: { titulo: { de: "Auditoria" } } }),
+    async run(env) {
+      const p = await currentPage(env);
+      await okJson(
+        await env.asAdmin("PUT", `/site/pages/${pageCase.id}/draft`, {
+          title: "Auditoria revista",
+          loginOnly: false,
+          doc: pageDoc(),
+          version: p.version,
+        }),
+        200,
+      );
+    },
+  },
+  {
+    expected: { action: "site.page.update", outcome: "success", username: "chefe" },
+    summary: { slug: "auditoria", rev: 3, origem: "auto" },
+    async run(env) {
+      const p = await currentPage(env);
+      await okJson(
+        await env.asAdmin("PUT", `/site/pages/${pageCase.id}/draft`, {
+          title: "Auditoria revista",
+          loginOnly: false,
+          doc: pageDoc(),
+          version: p.version,
+          autosave: true,
+        }),
+        200,
+      );
+    },
+  },
+  // recusa do serviço: o Autor só edita as próprias páginas (`edit own`)
+  {
+    expected: { action: "site.pages.edit", outcome: "denied", username: "autora" },
+    async run(env) {
+      const author = await authorSession(env);
+      const p = await currentPage(env);
+      const res = await env.t.request("PUT", `/site/pages/${pageCase.id}/draft`, {
+        session: author,
+        body: { title: "Do Autor", loginOnly: false, doc: pageDoc(), version: p.version },
+      });
+      expect(res.status).toBe(403);
+    },
+  },
+  {
+    expected: { action: "site.page.submit", outcome: "success", username: "chefe" },
+    summary: { slug: "auditoria", rev: 3 },
+    async run(env) {
+      const p = await currentPage(env);
+      await okJson(
+        await env.asAdmin("POST", `/site/pages/${pageCase.id}/submit`, { version: p.version }),
+        200,
+      );
+    },
+  },
+  // recusa da guarda: o Autor não tem `publish` (nem para devolver)
+  {
+    expected: { action: "site.pages.publish", outcome: "denied", username: "autora" },
+    async run(env) {
+      const author = await authorSession(env);
+      const p = await currentPage(env);
+      const res = await env.t.request("POST", `/site/pages/${pageCase.id}/return`, {
+        session: author,
+        body: { comment: "Não posso devolver.", version: p.version },
+      });
+      expect(res.status).toBe(403);
+    },
+  },
+  {
+    expected: { action: "site.page.return", outcome: "success", username: "chefe" },
+    summary: { slug: "auditoria", rev: 3 },
+    async run(env) {
+      const p = await currentPage(env);
+      await okJson(
+        await env.asAdmin("POST", `/site/pages/${pageCase.id}/return`, {
+          comment: "Revise o título.",
+          version: p.version,
+        }),
+        200,
+      );
+    },
+  },
+  {
+    expected: { action: "site.page.publish", outcome: "success", username: "chefe" },
+    summary: { slug: "auditoria", versao: 1, rev: 3 },
+    async run(env) {
+      const p = await currentPage(env);
+      await okJson(
+        await env.asAdmin("POST", `/site/pages/${pageCase.id}/publish`, {
+          version: p.version,
+          draftRev: p.draft.rev,
+        }),
+        200,
+      );
+    },
+  },
+  {
+    expected: { action: "site.page.unpublish", outcome: "success", username: "chefe" },
+    summary: { slug: "auditoria", versao: 1 },
+    async run(env) {
+      const p = await currentPage(env);
+      await okJson(
+        await env.asAdmin("POST", `/site/pages/${pageCase.id}/unpublish`, { version: p.version }),
+        200,
+      );
+    },
+  },
+  {
+    expected: { action: "site.page.restore", outcome: "success", username: "chefe" },
+    summary: { slug: "auditoria", versaoRestaurada: 1, rev: 4 },
+    async run(env) {
+      const p = await currentPage(env);
+      await okJson(
+        await env.asAdmin("POST", `/site/pages/${pageCase.id}/versions/1/restore`, { version: p.version }),
+        200,
+      );
+    },
+  },
+  {
+    expected: { action: "site.page.publish", outcome: "success", username: "chefe" },
+    summary: { slug: "auditoria", versao: 2, rev: 4 },
+    async run(env) {
+      const p = await currentPage(env);
+      await okJson(
+        await env.asAdmin("POST", `/site/pages/${pageCase.id}/publish`, {
+          version: p.version,
+          draftRev: p.draft.rev,
+        }),
+        200,
+      );
+    },
+  },
+  {
+    expected: { action: "site.page.sethome", outcome: "success", username: "chefe" },
+    summary: { slug: "auditoria", anterior: SEED_HOME_SLUG },
+    async run(env) {
+      const list = await okJson(await env.asAdmin("GET", "/site/pages"), 200);
+      pageCase.homeId = (list.items as Json[]).find((i) => i.isHome)?.id;
+      const p = await currentPage(env);
+      await okJson(await env.asAdmin("POST", `/site/pages/${pageCase.id}/home`, { version: p.version }), 200);
+    },
+  },
+  {
+    expected: { action: "site.page.sethome", outcome: "success", username: "chefe" },
+    summary: { slug: SEED_HOME_SLUG, anterior: "auditoria" },
+    async run(env) {
+      const home = await okJson(await env.asAdmin("GET", `/site/pages/${pageCase.homeId}`), 200);
+      await okJson(
+        await env.asAdmin("POST", `/site/pages/${pageCase.homeId}/home`, { version: home.version }),
+        200,
+      );
+    },
+  },
+  {
+    expected: { action: "site.page.delete", outcome: "success", username: "chefe" },
+    summary: { slug: "auditoria", referencias: 0 },
+    async run(env) {
+      const p = await currentPage(env);
+      const res = await env.asAdmin("DELETE", `/site/pages/${pageCase.id}?version=${p.version}`);
+      expect(res.status, await res.text()).toBe(204);
+    },
+  },
+];
 
 /**
  * Seção `site.*` (FR-035): cada história acrescenta aqui as ações que cria, na ordem em que podem
@@ -343,7 +561,7 @@ interface PhaseCase {
  * `site.nav|header|footer.update` (manual e automática) e `.publish` (T112); `.restore` (T137);
  * tema, seções salvas e modelos (T155). Documentos válidos vêm de `./helpers/site-docs.ts`.
  */
-const SITE_AUDIT_CASES: PhaseCase[] = [];
+const SITE_AUDIT_CASES: PhaseCase[] = [...PAGE_AUDIT_CASES];
 
 /**
  * Seção `directory.*` (FR-035): departamentos, sistemas, categorias, visibilidade e a importação
@@ -373,6 +591,10 @@ async function runPhaseCases(prefix: string, cases: PhaseCase[]) {
   for (const c of cases) {
     expect(c.expected.action.startsWith(prefix), `${c.expected.action} fora de ${prefix}*`).toBe(true);
     await expectOneEvent(t, c.expected, () => c.run(env));
+    if (c.summary) {
+      const want = typeof c.summary === "function" ? c.summary() : c.summary;
+      expect(lastSummary(t, c.expected.action), `${c.expected.action}: summary`).toMatchObject(want);
+    }
   }
   // nenhuma ação do prefixo sem caso declarado (nem a semente, nem efeitos colaterais)
   const declared = new Set(cases.map((c) => c.expected.action));
