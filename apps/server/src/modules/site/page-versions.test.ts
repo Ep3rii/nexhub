@@ -204,6 +204,35 @@ describe("versões de página: restaurar", () => {
     expect((await failure(pages.versions(editor, id))).code).toBe("not_found");
     expect((await failure(pages.restore(editor, id, 1, repo.page(id)?.version ?? 0))).code).toBe("not_found");
   });
+
+  it("áreas: vê a página (view all) mas edita só outra área → restaurar dá 403 auditado e nada muda", async () => {
+    const { t, pages, repo, admin, as } = await setup();
+    const rh = t.createArea("RH");
+    const ti = t.createArea("TI");
+    const { id } = await pages.create(admin, { title: "TI", slug: "da-ti", areaId: ti });
+    const cur = await pages.get(admin, id);
+    await pages.publish(admin, id, { version: cur.version, draftRev: cur.draft.rev });
+    const editor = as(
+      await t.createUser({
+        role: [
+          { resource: R, action: "view", scope: "all" },
+          { resource: R, action: "edit", scope: "all", areaIds: [rh] },
+        ],
+      }),
+    );
+    expect((await pages.versions(editor, id)).items.map((v) => v.number)).toEqual([1]);
+    const before = repo.page(id);
+    const e = await failure(pages.restore(editor, id, 1, before?.version ?? 0));
+    expect(e.code).toBe("forbidden");
+    const denied = t.db
+      .get()
+      .prepare(
+        "SELECT item_id AS itemId FROM audit_events WHERE action = 'site.pages.edit' AND outcome = 'denied'",
+      )
+      .all() as Array<{ itemId: string }>;
+    expect(denied).toEqual([{ itemId: String(id) }]);
+    expect(repo.page(id)).toEqual(before);
+  });
 });
 
 describe("versões de página: rotas", () => {
