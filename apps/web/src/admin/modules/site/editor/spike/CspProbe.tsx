@@ -1,4 +1,4 @@
-import type { PmNode } from "@nexhub/shared/site/richtext-convert";
+import { emptyTextDoc, type TextDoc } from "@nexhub/shared/site/richtext";
 import { GripVertical } from "lucide-react";
 import { useState } from "react";
 import { cn } from "../../../../../ui/cn.ts";
@@ -54,7 +54,8 @@ function reorder<T>(list: T[], move: DndMove): T[] {
 
 export default function CspProbe() {
   const [blocks, setBlocks] = useState(INITIAL);
-  const [text, setText] = useState<PmNode | null>(null);
+  const [text, setText] = useState<TextDoc>(emptyTextDoc);
+  const [live, setLive] = useState<TextDoc>(emptyTextDoc);
   return (
     <section className="flex max-w-2xl flex-col gap-6">
       {/* sem o PageHeader de common.tsx: o chunk dele traz a Radix (fora das exceções de T006) */}
@@ -74,16 +75,24 @@ export default function CspProbe() {
       <p data-testid="ordem" className="text-sm text-ink-700">
         Ordem: {blocks.map((b) => b.label).join(", ")}
       </p>
-      <RichTextField label="Texto de teste" onChange={setText} />
+      <RichTextField label="Texto de teste" value={text} onCommit={setText} onInput={setLive} />
       <p data-testid="marcas" className="text-sm text-ink-700">
-        Trechos em negrito: {countStrong(text)}
+        Trechos em negrito: {countStrong(live)}
       </p>
     </section>
   );
 }
 
-function countStrong(node: PmNode | null): number {
-  if (!node) return 0;
-  const own = node.marks?.some((m) => m.type === "strong") ? 1 : 0;
-  return own + (node.content ?? []).reduce((n, c) => n + countStrong(c), 0);
+/** Trechos em negrito da AST (fora e dentro de links). */
+function countStrong(doc: TextDoc): number {
+  let n = 0;
+  for (const b of doc.blocks) {
+    for (const line of "items" in b ? b.items : [b.c]) {
+      for (const i of line) {
+        if (i.t === "text" && i.b) n += 1;
+        else if (i.t === "link") n += i.c.filter((r) => r.b).length;
+      }
+    }
+  }
+  return n;
 }
