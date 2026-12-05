@@ -294,7 +294,8 @@ describe("PWA (T107a/T107b)", () => {
 
   it("o service worker nunca responde /api pelo cache e a versão muda com o conteúdo", () => {
     const code = sw();
-    expect(code).toContain('if (url.pathname.startsWith("/api/")) return;');
+    expect(code).toContain('const BYPASS = ["/api/","/media/","/site-css/"];');
+    expect(code).toContain("if (bypassed(url.pathname)) return;");
     expect(code).toMatch(/const VERSION = "[0-9a-f]{16}";/);
     expect(code).not.toContain("__NEXHUB_");
   });
