@@ -85,6 +85,26 @@ function literalText(n: unknown): string | undefined {
   return undefined;
 }
 
+/**
+ * Textos literais que uma expressão pode produzir: o próprio literal ou os ramos de `a ? "x" : "y"`,
+ * `a && "x"`, `a ?? "x"` e de parênteses (um texto fixo escondido num ternário também conta).
+ */
+function literalTexts(n: unknown): string[] {
+  if (!isNode(n)) return [];
+  const direct = literalText(n);
+  if (direct !== undefined) return [direct];
+  switch (n.type) {
+    case "ConditionalExpression":
+      return [...literalTexts(n.consequent), ...literalTexts(n.alternate)];
+    case "LogicalExpression":
+      return [...literalTexts(n.left), ...literalTexts(n.right)];
+    case "ParenthesizedExpression":
+      return literalTexts(n.expression);
+    default:
+      return [];
+  }
+}
+
 type Finding = { file: string; line: number; text: string };
 
 /** Textos fixos de um módulo que não estão na lista de mensagens do site. */
@@ -102,11 +122,12 @@ function findFixedTexts(file: string, code: string): Finding[] {
   }
   const out: Finding[] = [];
   const lineOf = (offset: number) => code.slice(0, offset).split("\n").length;
-  const check = (n: AstNode, raw: string | undefined) => {
-    if (raw === undefined) return;
-    const text = visible(raw);
-    if (text === "" || !hasWords(text) || isSiteMessage(text)) return;
-    out.push({ file, line: lineOf(n.start), text });
+  const check = (n: AstNode, raws: string | string[] | undefined) => {
+    for (const raw of raws === undefined ? [] : Array.isArray(raws) ? raws : [raws]) {
+      const text = visible(raw);
+      if (text === "" || !hasWords(text) || isSiteMessage(text)) continue;
+      out.push({ file, line: lineOf(n.start), text });
+    }
   };
 
   walk(result.program, (n, parent) => {
@@ -117,7 +138,7 @@ function findFixedTexts(file: string, code: string): Finding[] {
       case "JSXExpressionContainer":
         // só filhos (`<p>{"x"}</p>`); o valor de atributo é tratado em `JSXAttribute`
         if (parent?.type === "JSXElement" || parent?.type === "JSXFragment")
-          check(n, literalText(n.expression));
+          check(n, literalTexts(n.expression));
         break;
       case "JSXAttribute": {
         const name = isNode(n.name) && n.name.type === "JSXIdentifier" ? (n.name.name as string) : undefined;
@@ -126,8 +147,8 @@ function findFixedTexts(file: string, code: string): Finding[] {
         check(
           n,
           isNode(value) && value.type === "JSXExpressionContainer"
-            ? literalText(value.expression)
-            : literalText(value),
+            ? literalTexts(value.expression)
+            : literalTexts(value),
         );
         break;
       }
@@ -142,7 +163,7 @@ function findFixedTexts(file: string, code: string): Finding[] {
           isNode(target.property) &&
           target.property.name === "title"
         ) {
-          check(n, literalText(n.right));
+          check(n, literalTexts(n.right));
         }
         break;
       }
@@ -186,6 +207,15 @@ describe("textos fixos do site público (SC-003)", () => {
       ]);
       expect(find(`export const A = () => <img alt={"Brasão"} src="/x.png" />;`)).toEqual(["Brasão"]);
       expect(find(`document.title = "Portal do Servidor";`)).toEqual(["Portal do Servidor"]);
+    });
+
+    it("acusa texto fixo escondido em ternário, && ou ??", () => {
+      expect(find(`export const A = ({ a }) => <p>{a ? "Protocolo" : siteMessages.login}</p>;`)).toEqual([
+        "Protocolo",
+      ]);
+      expect(find(`export const A = ({ a }) => <p>{a && "Ouvidoria"}</p>;`)).toEqual(["Ouvidoria"]);
+      expect(find(`export const A = ({ a }) => <button aria-label={a ?? "Abrir"} />;`)).toEqual(["Abrir"]);
+      expect(find(`export const A = ({ a }) => <p>{a ? "Carregando…" : null}</p>;`)).toEqual([]);
     });
 
     it("aceita mensagens da lista, expressões, pontuação solta e atributos que não são texto", () => {

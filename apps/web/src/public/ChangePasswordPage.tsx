@@ -187,7 +187,9 @@ export function ChangePasswordPage({
         <button
           type="submit"
           className={submitClass}
-          disabled={busy || lockedUntil !== null || !lengthOk || !confirm}
+          // o tamanho mínimo exibido é o padrão; o configurado (10 a 64) só o servidor conhece, então
+          // o envio não é travado por ele: a recusa do servidor traz a regra que vale
+          disabled={busy || lockedUntil !== null || !next || !confirm}
           aria-busy={busy || undefined}
         >
           {siteMessages.savePassword}
