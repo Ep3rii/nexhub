@@ -621,7 +621,7 @@ test("cenário 5: revisão, devolução com comentário, reenvio, restauração 
     await expect(queue.getByRole("link", { name: COMUNICADO.title, exact: true })).toBeVisible();
 
     await a.getByRole("link", { name: "Histórico" }).click();
-    await a.getByRole("button", { name: "Restaurar a versão 1 como rascunho" }).click();
+    await a.getByRole("button", { name: "Restaurar como rascunho a versão 1" }).click();
     await a.getByRole("alertdialog").getByRole("button", { name: "Restaurar", exact: true }).click();
     await expect(toast(a, "Versão 1 restaurada como rascunho")).toBeVisible();
     await withApi("e2e", author.username, author.password, async (s) => {
@@ -1026,7 +1026,7 @@ test("cenário 27: lista de versões, restaurar e publicar", async ({ page, brow
   await expect(rows.nth(3)).toContainText("Versão 1");
 
   // restaurar a versão 1: o público continua com a 3 até publicar de novo
-  await page.getByRole("button", { name: "Restaurar a versão 1 como rascunho" }).click();
+  await page.getByRole("button", { name: "Restaurar como rascunho a versão 1" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Restaurar", exact: true }).click();
   await expect(toast(page, "Versão 1 restaurada como rascunho")).toBeVisible();
   expect(auditCount("site.page.restore", id)).toBe(1);

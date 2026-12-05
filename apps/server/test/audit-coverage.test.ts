@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { generateKeyring } from "../src/core/crypto/backup-keyring.ts";
 import type { BackupService } from "../src/modules/backup/service.ts";
@@ -556,12 +559,57 @@ const PAGE_AUDIT_CASES: PhaseCase[] = [
   },
 ];
 
+/** Estado compartilhado pelos casos de imagens (rodam em ordem no mesmo app). */
+const imageCase = { id: 0, sha256: "", version: 1 };
+const IMAGE_FIXTURE = resolve(fileURLToPath(import.meta.url), "../fixtures/images/base.png");
+
 /**
- * Imagens (T057): a exclusão pela limpeza automática (`site.images.gc`) grava `site.image.delete`
- * como sistema, com `motivo: "sem_uso"`. O envio, a edição e a exclusão manual (`motivo: "manual"`)
- * entram com as rotas de imagens (T074), junto com as fixtures delas na varredura.
+ * Imagens (T057): pelas rotas `/site/images` (T074), o envio (`site.image.upload`), a edição do
+ * texto alternativo padrão (`site.image.update`) e a exclusão manual (`site.image.delete` com
+ * `motivo: "manual"`) pelo Administrador; a exclusão pela limpeza automática (`site.images.gc`)
+ * grava `site.image.delete` como sistema, com `motivo: "sem_uso"`.
  */
 const IMAGE_AUDIT_CASES: PhaseCase[] = [
+  {
+    expected: { action: "site.image.upload", outcome: "success", username: "chefe" },
+    summary: () => ({ sha256: imageCase.sha256, mime: "image/png", duplicada: false }),
+    async run(env) {
+      const res = await env.t.request("POST", "/site/images", {
+        session: env.admin,
+        rawBody: new Uint8Array(readFileSync(IMAGE_FIXTURE)),
+      });
+      const body = await okJson(res, 201);
+      imageCase.id = body.id;
+      imageCase.sha256 = body.sha256;
+      imageCase.version = 1;
+      expect(imageCase.sha256).toMatch(/^[0-9a-f]{64}$/);
+    },
+  },
+  {
+    expected: { action: "site.image.update", outcome: "success", username: "chefe" },
+    summary: () => ({ sha256: imageCase.sha256, alteracoes: { altDefault: { de: null, para: "Brasão" } } }),
+    async run(env) {
+      const body = await okJson(
+        await env.asAdmin("PATCH", `/site/images/${imageCase.id}`, {
+          altDefault: "Brasão",
+          version: imageCase.version,
+        }),
+        200,
+      );
+      imageCase.version = body.version;
+    },
+  },
+  {
+    expected: { action: "site.image.delete", outcome: "success", username: "chefe" },
+    summary: () => ({ sha256: imageCase.sha256, motivo: "manual" }),
+    async run(env) {
+      const res = await env.t.request("DELETE", `/site/images/${imageCase.id}`, {
+        session: env.admin,
+        query: { version: String(imageCase.version) },
+      });
+      expect(res.status, await res.text()).toBe(204);
+    },
+  },
   {
     expected: { action: "site.image.delete", outcome: "success", username: "sistema" },
     summary: { sha256: "a".repeat(64), motivo: "sem_uso" },

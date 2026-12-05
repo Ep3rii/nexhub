@@ -238,6 +238,12 @@ test.beforeAll(async () => {
   });
 });
 
+// o banco do e2e é compartilhado entre os specs: o menu publicado aqui não pode vazar para os
+// seguintes (ex.: site.spec.ts espera o site sem menu no cenário 1)
+test.afterAll(() => {
+  publishNavInDb({ v: 1, items: [] });
+});
+
 // ------------------------------------------------------------------ cenário 14
 
 test("login do site desligado sem demanda e ligado pela página restrita (cenário 14)", async ({

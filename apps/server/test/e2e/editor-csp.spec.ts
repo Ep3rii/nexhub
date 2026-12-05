@@ -262,8 +262,8 @@ test("editor real: carga, arrastos, cor livre, texto formatado, tabela, largura,
   await toolbar(page).getByRole("button", { name: "Pré-visualizar" }).click();
   expect((await previewed).status()).toBe(200);
   await expect(page.getByRole("heading", { level: 1, name: `Pré-visualizar: ${title}` })).toBeVisible();
-  await page.getByRole("link", { name: "Voltar para Páginas" }).click();
-  await page.getByRole("link", { name: title, exact: true }).click();
+  // navegação dentro da aplicação: volta direto para a tela da página (o `draftRev` visto fica na memória da aba)
+  await page.getByRole("link", { name: "Voltar para a página" }).click();
   await page.getByRole("button", { name: "Publicar", exact: true }).click();
   await expect(
     page.getByText(new RegExp(`Página "${title}" publicada \\(versão \\d+\\)`)).first(),

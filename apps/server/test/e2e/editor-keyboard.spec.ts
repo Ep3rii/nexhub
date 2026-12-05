@@ -252,10 +252,7 @@ test("salvar e publicar só com o teclado depois de mover pela Estrutura", async
   await expect(page.getByRole("heading", { level: 1, name: `Pré-visualizar: ${title}` })).toBeVisible();
   expect((await previewed).status()).toBe(200);
   // navegação dentro da aplicação (o `draftRev` visto fica só na memória da aba)
-  await page.getByRole("link", { name: "Voltar para Páginas" }).focus();
-  await page.keyboard.press("Enter");
-  await expect(page.getByRole("heading", { level: 1, name: "Páginas" })).toBeVisible();
-  await page.getByRole("link", { name: title, exact: true }).focus();
+  await page.getByRole("link", { name: "Voltar para a página" }).focus();
   await page.keyboard.press("Enter");
   const publish = page.getByRole("button", { name: "Publicar", exact: true });
   await expect(publish).toBeEnabled();
