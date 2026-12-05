@@ -54,7 +54,7 @@ const personSchema = z.object({ id, displayName: z.string() });
 export type Person = z.infer<typeof personSchema>;
 
 /** Tema publicado entregue com o documento, usado pelo editor para conferir o contraste. */
-const themeRefSchema = z.object({ versionId: id, doc: themeDocSchema });
+export const themeRefSchema = z.object({ versionId: id, doc: themeDocSchema });
 export type ThemeRef = z.infer<typeof themeRefSchema>;
 
 const versionResponse = z.object({ version });
@@ -375,6 +375,8 @@ export type ImageUploaded = z.infer<typeof imageUploadedSchema>;
 
 type ListQuery<T> = Partial<T>;
 type SignalOnly = Pick<RequestOptions, "signal">;
+/** Gravação de rascunho: também com `keepalive` (salvamento ao fechar a aba, research R25). */
+type SaveOptions = Pick<RequestOptions, "signal" | "keepalive">;
 
 /** Cria o cliente do site sobre o cliente HTTP do painel. */
 export function createSiteApi(api: ApiClient) {
@@ -387,7 +389,7 @@ export function createSiteApi(api: ApiClient) {
       create: (body: PageCreate) => api.post("/site/pages", body, createdResponse),
       get: (pageId: number, o?: SignalOnly) => api.get(`/site/pages/${pageId}`, pageDetailSchema, o),
       /** `autosave: true` marca o salvamento automático (FR-017a). */
-      saveDraft: (pageId: number, body: PageDraft, o?: SignalOnly) =>
+      saveDraft: (pageId: number, body: PageDraft, o?: SaveOptions) =>
         api.put(`/site/pages/${pageId}/draft`, body, draftSavedSchema, o),
       submit: (pageId: number, v: number) =>
         api.post(`/site/pages/${pageId}/submit`, { version: v }, versionResponse),
@@ -420,7 +422,7 @@ export function createSiteApi(api: ApiClient) {
       api.post("/site/preview", body, previewResponseSchema, o),
     globals: {
       get: (key: GlobalKey, o?: SignalOnly) => api.get(`/site/globals/${key}`, globalDetailSchema, o),
-      saveDraft: (key: GlobalKey, body: GlobalDraft, o?: SignalOnly) =>
+      saveDraft: (key: GlobalKey, body: GlobalDraft, o?: SaveOptions) =>
         api.put(`/site/globals/${key}/draft`, body, draftSavedSchema, o),
       publish: (key: GlobalKey, v: number, draftRev: number) =>
         api.post(`/site/globals/${key}/publish`, { version: v, draftRev }, publishedSchema),

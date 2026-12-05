@@ -1,6 +1,6 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ErrorBoundary } from "../../ui/ErrorBoundary.tsx";
 import {
   err,
@@ -436,5 +436,46 @@ describe("revisão T118: error boundary", () => {
     spy.mockRestore();
     act(() => root.unmount());
     host.remove();
+  });
+});
+
+describe("cópias locais de rascunho (T089; FR-017a)", () => {
+  afterEach(() => localStorage.clear());
+
+  it("sair da conta apaga todas as chaves nexhub.draft.*", async () => {
+    fakeFetch({
+      "GET /auth/me": () => json(200, me()),
+      "POST /auth/logout": () => new Response(null, { status: 204 }),
+    });
+    const el = await render("/admin");
+    localStorage.setItem("nexhub.draft.1.page.3", "{}");
+    localStorage.setItem("nexhub.site.name", "Portal");
+    const sair = [...el.querySelectorAll("button")].find((b) => b.textContent?.includes("Sair"));
+    act(() => sair?.click());
+    await until(() => text(el).includes("Entrar no painel"));
+    expect(localStorage.getItem("nexhub.draft.1.page.3")).toBeNull();
+    expect(localStorage.getItem("nexhub.site.name")).toBe("Portal");
+  });
+
+  it("sair sem rede mantém a sessão e as cópias", async () => {
+    fakeFetch({
+      "GET /auth/me": () => json(200, me()),
+      "POST /auth/logout": () => Promise.reject(new TypeError("Failed to fetch")) as never,
+    });
+    const el = await render("/admin");
+    localStorage.setItem("nexhub.draft.1.page.3", "{}");
+    const sair = [...el.querySelectorAll("button")].find((b) => b.textContent?.includes("Sair"));
+    act(() => sair?.click());
+    await until(() => text(document.body).includes("Não foi possível sair"));
+    expect(localStorage.getItem("nexhub.draft.1.page.3")).toBe("{}");
+  });
+
+  it("entrar com outra conta apaga as cópias de outra pessoa e mantém as próprias", async () => {
+    localStorage.setItem("nexhub.draft.2.page.3", "{}");
+    localStorage.setItem("nexhub.draft.1.page.4", "{}");
+    fakeFetch({ "GET /auth/me": () => json(200, me()) });
+    await render("/admin");
+    expect(localStorage.getItem("nexhub.draft.2.page.3")).toBeNull();
+    expect(localStorage.getItem("nexhub.draft.1.page.4")).toBe("{}");
   });
 });

@@ -1,6 +1,7 @@
 import { type Action, loginResponseSchema, type MeResponse, meResponseSchema } from "@nexhub/shared";
 import { createContext, type ReactNode, use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type ApiClient, ApiError, createApiClient, describeError } from "./api/client.ts";
+import { clearAllDrafts, clearOtherUsersDrafts } from "./local-drafts.ts";
 
 /**
  * Sessão do painel (T069): carrega `/auth/me`, guarda o token CSRF no cliente, volta para o
@@ -90,6 +91,8 @@ export function SessionProvider({
     try {
       const me = await api.get("/auth/me", meResponseSchema);
       api.setCsrfToken(me.csrfToken);
+      // outra conta neste navegador: as cópias locais de rascunho de outra pessoa somem (FR-017a)
+      clearOtherUsersDrafts(me.user.id);
       setState({ status: "ready", me });
     } catch (err) {
       // 401 já levou ao login pelo `onUnauthenticated`; na carga inicial, outros erros (rede,
@@ -130,6 +133,8 @@ export function SessionProvider({
       if (!(err instanceof ApiError && err.code === "unauthenticated")) throw err;
     }
     api.setCsrfToken(null);
+    // sair da conta apaga as cópias locais de rascunho (`nexhub.draft.*`; FR-017a, research R25)
+    clearAllDrafts();
     setState({ status: "anonymous", expired: false });
   }, [api]);
 
