@@ -259,6 +259,45 @@ describe("tela de pré-visualização da página", () => {
     expect(text(el)).toContain("os links não abrem outras páginas");
   });
 
+  it("links de e-mail e telefone seguem como no site", async () => {
+    const node = (id: string, link: unknown) => ({ id, type: "Button", props: { label: id, link } });
+    const body = {
+      ...draftDoc,
+      types: { Button: 1 },
+      nodes: [
+        node("botao001", { kind: "email", address: "ouvidoria@exemplo.org" }),
+        node("botao002", { kind: "tel", number: "(11) 3333-4444" }),
+      ],
+    };
+    routes([() => json(200, previewResponse({ doc: body }))]);
+    const el = await render("/admin/site/paginas/5/previa");
+    await until(() => frame(el) !== null);
+
+    const links = [
+      ...(frame(el) as HTMLElement).querySelectorAll<HTMLAnchorElement>(
+        'a[href^="mailto:"], a[href^="tel:"]',
+      ),
+    ];
+    expect(links).toHaveLength(2);
+    for (const link of links) {
+      // a prévia decide na captura; aqui só se lê a decisão e se evita a navegação do jsdom
+      let prevented: boolean | null = null;
+      link.addEventListener(
+        "click",
+        (e) => {
+          prevented = e.defaultPrevented;
+          e.preventDefault();
+        },
+        { once: true },
+      );
+      act(() => {
+        link.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+      });
+      expect(prevented).toBe(false);
+    }
+    expect(text(el)).not.toContain("os links não abrem outras páginas");
+  });
+
   it("falha da pré-visualização mostra o erro e deixa tentar de novo; nada é guardado", async () => {
     const { bodies } = routes([() => json(400, err("content_invalid")), () => json(200, previewResponse())]);
     const el = await render("/admin/site/paginas/5/previa");

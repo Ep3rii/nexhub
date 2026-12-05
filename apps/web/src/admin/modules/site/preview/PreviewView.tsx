@@ -180,12 +180,14 @@ export function PreviewView({
     [res],
   );
 
-  // links internos (`#/…`) não saem do painel; externos abrem em outra aba, como no site
+  // links internos (`#/…`) não saem do painel; externos abrem em outra aba e e-mail/telefone
+  // abrem o aplicativo do sistema, como no site
   const onClickCapture = (e: MouseEvent<HTMLElement>) => {
     const a = e.target instanceof Element ? e.target.closest("a") : null;
     if (!a) return;
     const href = a.getAttribute("href") ?? "";
     if (a.getAttribute("target") === "_blank" && /^https?:/i.test(href)) return;
+    if (/^(mailto|tel):/i.test(href)) return;
     e.preventDefault();
     setLinkNotice(true);
   };
