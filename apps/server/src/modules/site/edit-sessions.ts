@@ -53,7 +53,15 @@ export interface SensitiveChanges {
   area?: FieldChange;
   slug?: FieldChange;
   somenteLogin?: FieldChange;
+  /**
+   * Título que mudou no mesmo salvamento. Sozinho **não** encerra a sessão; só entra nos `campos`
+   * do evento quando a sessão nasce por mudança sensível (data-model.md, "Auditoria").
+   */
+  titulo?: FieldChange;
 }
+
+/** Campos cuja mudança encerra a sessão aberta com `metadata` (research R25). */
+const SENSITIVE_FIELDS = ["area", "slug", "somenteLogin"] as const;
 
 export interface AutosaveInput {
   target: EditTarget;
@@ -62,7 +70,7 @@ export interface AutosaveInput {
   rev: number;
   /** Campos extras do `summary` do evento (ex.: `{ slug }` nas páginas). */
   summary?: Record<string, unknown>;
-  /** Só páginas: área, endereço ou "somente com login" que mudaram neste salvamento. */
+  /** Só páginas: área, endereço, "somente com login" (e título) que mudaram neste salvamento. */
   changes?: SensitiveChanges;
   ip?: string;
 }
@@ -141,7 +149,7 @@ function expiry(row: Pick<EditSessionRow, "started_at" | "last_save_at">): {
 }
 
 function hasChanges(c: SensitiveChanges | undefined): c is SensitiveChanges {
-  return !!c && Object.values(c).some((v) => v !== undefined);
+  return !!c && SENSITIVE_FIELDS.some((k) => c[k] !== undefined);
 }
 
 export function createEditSessions(deps: EditSessionsDeps) {

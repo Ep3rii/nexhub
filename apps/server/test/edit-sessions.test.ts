@@ -256,6 +256,25 @@ describe("sessões de edição (T054)", () => {
     expect(events()).toHaveLength(2);
   });
 
+  it("só o título mudando não abre sessão; junto de mudança sensível, entra nos `campos`", async () => {
+    const { t, author, autosave, events } = await setup();
+    const a = autosave();
+    t.clock.advance(30_000);
+    expect(autosave(author, { titulo: { de: "Sobre", para: "Quem somos" } })).toEqual({
+      sessao: a.sessao,
+      opened: false,
+    });
+    expect(events()).toHaveLength(1);
+
+    const changes: SensitiveChanges = {
+      slug: { de: "sobre", para: "quem-somos" },
+      titulo: { de: "Quem somos", para: "Quem somos nós" },
+    };
+    const b = autosave(author, changes);
+    expect(b.opened).toBe(true);
+    expect(events()[1]?.summary.campos).toEqual(changes);
+  });
+
   it("existe no máximo uma sessão aberta por documento e pessoa", async () => {
     const { t, author, other, page, autosave, openRows } = await setup();
     autosave(author);
