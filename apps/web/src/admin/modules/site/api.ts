@@ -383,6 +383,11 @@ type SignalOnly = Pick<RequestOptions, "signal">;
 type SaveOptions = Pick<RequestOptions, "signal" | "keepalive">;
 
 /** Cria o cliente do site sobre o cliente HTTP do painel. */
+/** Corpo de alteração com `doc` opcional: o documento, se houver, volta ao formato de gravação. */
+function withUnresolvedDoc<T extends { doc?: unknown }>(body: T): T {
+  return body.doc === undefined ? body : { ...body, doc: unresolveDoc(body.doc) };
+}
+
 export function createSiteApi(api: ApiClient) {
   return {
     pages: {
@@ -444,9 +449,10 @@ export function createSiteApi(api: ApiClient) {
         api.get("/site/sections", sectionListSchema, { ...o, query: { ...q } }),
       get: (sectionId: number, o?: SignalOnly) =>
         api.get(`/site/sections/${sectionId}`, sectionDetailSchema, o),
-      create: (body: SectionCreate) => api.post("/site/sections", body, createdResponse),
+      create: (body: SectionCreate) =>
+        api.post("/site/sections", { ...body, doc: unresolveDoc(body.doc) }, createdResponse),
       update: (sectionId: number, body: SectionPatch) =>
-        api.patch(`/site/sections/${sectionId}`, body, versionResponse),
+        api.patch(`/site/sections/${sectionId}`, withUnresolvedDoc(body), versionResponse),
       remove: (sectionId: number, v: number) =>
         api.delete(`/site/sections/${sectionId}`, { query: { version: v } }),
     },
@@ -454,9 +460,10 @@ export function createSiteApi(api: ApiClient) {
       list: (o?: SignalOnly) => api.get("/site/templates", templateListSchema, o),
       get: (templateId: number, o?: SignalOnly) =>
         api.get(`/site/templates/${templateId}`, templateDetailSchema, o),
-      create: (body: TemplateCreate) => api.post("/site/templates", body, createdResponse),
+      create: (body: TemplateCreate) =>
+        api.post("/site/templates", { ...body, doc: unresolveDoc(body.doc) }, createdResponse),
       update: (templateId: number, body: TemplatePatch) =>
-        api.patch(`/site/templates/${templateId}`, body, versionResponse),
+        api.patch(`/site/templates/${templateId}`, withUnresolvedDoc(body), versionResponse),
       remove: (templateId: number, v: number) =>
         api.delete(`/site/templates/${templateId}`, { query: { version: v } }),
     },

@@ -596,13 +596,30 @@ test("cenário 5: revisão, devolução com comentário, reenvio, restauração 
     await previewFromPageScreen(e, COMUNICADO.title);
     await publishFromPageScreen(e, COMUNICADO.title);
 
-    // Autor: nova edição, novo envio; depois restaura a versão 1, o que tira a página da revisão
+    // Autor: nova edição, novo envio, edição durante a revisão e novo envio; depois restaura a
+    // versão 1, o que também tira a página da revisão
     await a.getByRole("link", { name: "Editar no construtor" }).click();
     await editFirstText(a, COMUNICADO_V2);
     await saveInEditor(a);
     await a.getByRole("link", { name: "Voltar para a página" }).click();
     await a.getByRole("button", { name: "Enviar para revisão" }).click();
     await expect(a.getByText("Aguardando publicação — enviada por")).toBeVisible();
+
+    // editar uma página em revisão a tira da revisão (FR-020a); ela sai da fila do Editor
+    await a.getByRole("link", { name: "Editar no construtor" }).click();
+    await editFirstText(a, `${COMUNICADO_V2} Sem custo.`);
+    await saveInEditor(a);
+    await withApi("e2e", author.username, author.password, async (s) => {
+      expect((await getPage(s, id)).review.state).toBe("none");
+    });
+    queue = await openReviewQueue(e);
+    await expect(queue.getByRole("link", { name: COMUNICADO.title, exact: true })).toHaveCount(0);
+    await a.getByRole("link", { name: "Voltar para a página" }).click();
+    await a.getByRole("button", { name: "Enviar para revisão" }).click();
+    await expect(a.getByText("Aguardando publicação — enviada por")).toBeVisible();
+    queue = await openReviewQueue(e);
+    await expect(queue.getByRole("link", { name: COMUNICADO.title, exact: true })).toBeVisible();
+
     await a.getByRole("link", { name: "Histórico" }).click();
     await a.getByRole("button", { name: "Restaurar a versão 1 como rascunho" }).click();
     await a.getByRole("alertdialog").getByRole("button", { name: "Restaurar", exact: true }).click();
@@ -638,7 +655,7 @@ test("cenário 5: revisão, devolução com comentário, reenvio, restauração 
 
     // um evento de auditoria para cada passo
     expect(auditCount("site.page.create", id)).toBe(1);
-    expect(auditCount("site.page.submit", id)).toBe(4);
+    expect(auditCount("site.page.submit", id)).toBe(5);
     expect(auditCount("site.page.return", id)).toBe(1);
     expect(auditCount("site.page.restore", id)).toBe(1);
     expect(auditCount("site.page.publish", id)).toBe(2);
