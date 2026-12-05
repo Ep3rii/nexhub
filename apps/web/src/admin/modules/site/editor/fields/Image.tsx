@@ -1,4 +1,4 @@
-import { formatBytes, formatNumber } from "@nexhub/shared/i18n/format";
+import { formatNumber } from "@nexhub/shared/i18n/format";
 import { MEDIA_SRC } from "@nexhub/shared/site/style/style";
 import { ImagePlus, Images, Trash2 } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
@@ -6,13 +6,15 @@ import { Button } from "../../../../../ui/Button.tsx";
 import { Dialog } from "../../../../../ui/Dialog.tsx";
 import { ApiError } from "../../../../api/client.ts";
 import type { ImageItem } from "../../api.ts";
+import { ACCEPT_ATTRIBUTE, browserCodec, prepareImageUpload } from "../../images/prepare.ts";
 import { useFieldServices } from "./services.tsx";
 import type { FieldBaseProps, FieldResult } from "./types.ts";
 
 /**
  * Campo de imagem (T086; FR-015, FR-016): escolher da biblioteca (`GET /site/images`) ou enviar
- * um arquivo novo (`POST /site/images`). Um arquivo acima do limite efetivo (`maxBytes`) é
- * recusado antes do envio, com "A imagem tem X MB; o limite é Y MB". Ao escolher, o texto
+ * um arquivo novo (`POST /site/images`). O envio passa pelo preparo da biblioteca (T092,
+ * `images/prepare.ts`): redução só acima de 2.560 px e recusa antes do envio acima do limite
+ * efetivo (`maxBytes`), com "A imagem tem X MB; o limite é Y MB". Ao escolher, o texto
  * alternativo padrão da imagem acompanha a escolha (`onPick`), para o bloco preencher o seu.
  */
 
@@ -66,11 +68,14 @@ export function ImageInput({
     setBusy(true);
     try {
       const { maxBytes } = await services.listImages();
-      if (file.size > maxBytes) {
-        setError(`A imagem tem ${formatBytes(file.size)}; o limite é ${formatBytes(maxBytes)}.`);
+      // mesmo preparo da biblioteca (T092): `img.decode()`, redução só acima de 2.560 px e
+      // recusa antes do envio acima do limite efetivo
+      const prepared = await prepareImageUpload(file, maxBytes, browserCodec);
+      if (!prepared.ok) {
+        setError(prepared.message);
         return;
       }
-      const up = await services.uploadImage(file);
+      const up = await services.uploadImage(prepared.blob);
       choose({ id: up.id, altDefault: up.altDefault, src: up.src });
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Não foi possível enviar a imagem.");
@@ -112,7 +117,7 @@ export function ImageInput({
             ref={fileRef}
             id={fileId}
             type="file"
-            accept="image/png,image/jpeg,image/webp"
+            accept={ACCEPT_ATTRIBUTE}
             className="sr-only"
             disabled={disabled || busy}
             onChange={(e) => {
