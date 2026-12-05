@@ -116,18 +116,17 @@ export const browserCodec: ImageCodec = {
     }
   },
   async resize(file, width, height, type, quality) {
-    const bitmap = await createImageBitmap(file, {
-      resizeWidth: width,
-      resizeHeight: height,
-      resizeQuality: "high",
-      imageOrientation: "from-image",
-    });
+    // sem `resizeWidth`/`resizeHeight`: a ordem entre orientação EXIF e redução varia entre
+    // navegadores (foto girada sairia distorcida); a escala fica no `drawImage`, já orientada
+    const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
     try {
       const canvas = document.createElement("canvas");
       canvas.width = width;
       canvas.height = height;
       const ctx = canvas.getContext("2d");
       if (!ctx) throw new Error("canvas indisponível");
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
       ctx.drawImage(bitmap, 0, 0, width, height);
       const out = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, quality));
       if (!out) throw new Error("falha ao codificar");
