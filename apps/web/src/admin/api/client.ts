@@ -51,6 +51,12 @@ export class ApiError extends Error {
   /** Código de referência a mostrar ao usuário (FR-052). */
   readonly ref: string | undefined;
   readonly retryAfterSeconds: number | undefined;
+  /**
+   * `fields` em **lista**, como nas recusas de conteúdo do site (`content_invalid`,
+   * `contrast_insufficient`…: `[{ path, message?, ratio?, … }]`; contracts/api.md). Cada tela
+   * confere a forma dos itens que usa.
+   */
+  readonly issues: unknown[] | undefined;
 
   constructor(init: {
     status: number;
@@ -60,6 +66,7 @@ export class ApiError extends Error {
     fields?: Record<string, string> | undefined;
     ref?: string | undefined;
     retryAfterSeconds?: number | undefined;
+    issues?: unknown[] | undefined;
   }) {
     super(init.message);
     this.name = "ApiError";
@@ -69,6 +76,7 @@ export class ApiError extends Error {
     this.fields = init.fields;
     this.ref = init.ref;
     this.retryAfterSeconds = init.retryAfterSeconds;
+    this.issues = init.issues;
   }
 }
 
@@ -152,6 +160,14 @@ export function createApiClient(opts: ApiClientOptions = {}) {
     } catch {
       // corpo vazio ou não-JSON (ex.: proxy)
     }
+    // recusas de conteúdo do site trazem `fields` em lista: guardada à parte, o resto valida igual
+    let issues: unknown[] | undefined;
+    const raw = (body as { error?: { fields?: unknown } } | null)?.error;
+    if (raw && typeof raw === "object" && Array.isArray(raw.fields)) {
+      issues = raw.fields;
+      const { fields: _list, ...rest } = raw;
+      body = { error: rest };
+    }
     const parsed = errorBodySchema.safeParse(body);
     const retryHeader = Number(res.headers.get("retry-after"));
     if (parsed.success) {
@@ -165,6 +181,7 @@ export function createApiClient(opts: ApiClientOptions = {}) {
         ref: e.ref,
         retryAfterSeconds:
           e.retryAfterSeconds ?? (Number.isFinite(retryHeader) && retryHeader > 0 ? retryHeader : undefined),
+        issues,
       });
     }
     const code: ClientCode = STATUS_CODE[res.status] ?? (res.status >= 500 ? "internal" : "bad_response");
