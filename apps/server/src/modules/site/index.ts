@@ -5,6 +5,7 @@ import { createSiteContent, type ImageInfo, type SiteContent } from "./content.t
 import { createEditSessions, type EditSessions, editSessionJobs } from "./edit-sessions.ts";
 import { createImageAccess, type ImageAccess } from "./images/access.ts";
 import { siteImageJobs } from "./images/gc.ts";
+import { imageRoutes } from "./images/routes.ts";
 import { m001 } from "./migrations/001.ts";
 import { m002 } from "./migrations/002.ts";
 import { createSiteRepo, type SiteRepo } from "./repo.ts";
@@ -95,7 +96,7 @@ function publishedTheme(repo: SiteRepo): ThemeDoc | null {
  * recebe `delete: all` nas páginas (P12, FR-034). As folhas geradas `/site-css/*` são um
  * `publicFiles` `generated` (T041); as imagens, um `publicFiles` `dir` em `/media/site` e o job
  * `site.images.gc` (T073); o job `site.edit_sessions.prune` é da T071; as rotas do painel crescem
- * nas tarefas seguintes (T074, T075).
+ * nas tarefas seguintes (T075); as de imagens, `/site/images`, são da T074.
  */
 export function createSiteModule(): ServerModule {
   return {
@@ -162,8 +163,11 @@ export function createSiteModule(): ServerModule {
     providers: (ctx) => ({
       areaUsage: [{ countItemsInArea: async (areaId) => siteInternals(ctx).repo.countPagesInArea(areaId) }],
     }),
-    // Rotas do painel (/site/*); T076: histórico de páginas
-    routes: (r, ctx) => siteRoutes(r, ctx),
+    // Rotas do painel (/site/*); T076: histórico de páginas; T074: imagens
+    routes: (r, ctx) => {
+      siteRoutes(r, ctx);
+      imageRoutes(r, ctx);
+    },
     // Folhas de estilo geradas (research R4) e imagens (R12), fora de /api.
     publicFiles: (ctx) => [siteInternals(ctx).stylesheets.mount(), siteInternals(ctx).images.mount()],
     // Sessões de edição vencidas e antigas (T071, research R25) e gc das imagens (T073).
