@@ -5,6 +5,7 @@ import { createSiteContent, type ImageInfo, type SiteContent } from "./content.t
 import { m001 } from "./migrations/001.ts";
 import { m002 } from "./migrations/002.ts";
 import { createSiteRepo, type SiteRepo } from "./repo.ts";
+import { siteRoutes } from "./routes.ts";
 import { createStylesheets, type Stylesheets } from "./stylesheets.ts";
 
 /** Peças internas do módulo, uma por contexto (repositório, conteúdo e folhas geradas). */
@@ -141,6 +142,8 @@ export function createSiteModule(): ServerModule {
     providers: (ctx) => ({
       areaUsage: [{ countItemsInArea: async (areaId) => siteInternals(ctx).repo.countPagesInArea(areaId) }],
     }),
+    // Rotas do painel (/site/*); T076: histórico de páginas
+    routes: (r, ctx) => siteRoutes(r, ctx),
     // Folhas de estilo geradas fora de /api, com cache longo (research R4).
     publicFiles: (ctx) => [siteInternals(ctx).stylesheets.mount()],
     onBoot(ctx) {
