@@ -1,6 +1,6 @@
 import { formatTime } from "@nexhub/shared/i18n/format";
 import { type PageDraft, pageTitleSchema } from "@nexhub/shared/schemas/site";
-import { type Doc, walkDoc } from "@nexhub/shared/site/doc";
+import { type Doc, validateDoc, walkDoc } from "@nexhub/shared/site/doc";
 import { contrastReport } from "@nexhub/shared/site/style/contrast";
 import { themePalette } from "@nexhub/shared/site/theme";
 import { Eye, Redo2, Save, Undo2 } from "lucide-react";
@@ -291,12 +291,15 @@ function PageEditor({ page, initialDoc, migrated, backHref, onReload }: PageEdit
 
   const onRecover = useCallback(
     (copy: PageContent) => {
+      // a cópia vem do `localStorage` (dado do navegador, não do servidor): além de migrar, passa
+      // pela validação do esquema atual antes de chegar ao modelo e ao canvas
       const opened = openDoc(copy.doc, "page");
-      if (!opened.ok) {
+      const checked = opened.ok ? validateDoc(opened.doc, { scope: "page" }) : null;
+      if (!checked?.ok) {
         setNotice(T.recoveredInvalid);
         return;
       }
-      run({ type: "load", doc: opened.doc });
+      run({ type: "load", doc: checked.doc });
       setTitle(copy.title);
       setLoginOnly(copy.loginOnly);
       setRecovered(true);

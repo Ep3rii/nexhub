@@ -313,4 +313,25 @@ describe("EditorScreen (T090)", () => {
     expect(el.querySelector("h1")?.textContent).toBe("Editar: Serviços (cópia)");
     expect(text(el)).toContain("Alterações não salvas");
   });
+
+  it("descarta a cópia local que não passa na validação do esquema atual", async () => {
+    const bad = pageDoc([{ id: "txt00009", type: "Text", props: { content: "<b>html</b>" } }]);
+    const copy = {
+      version: 9,
+      savedAt: Date.now() - 60_000,
+      doc: { title: "Serviços (cópia)", loginOnly: false, doc: bad },
+    };
+    localStorage.setItem("nexhub.draft.7.page.5", JSON.stringify(copy));
+    const server = detail(pageDoc([textNode("txt00001", "Do servidor")]));
+    server.draft.savedAt = new Date(Date.now() - 3_600_000).toISOString();
+    const { el } = await open({
+      "GET /site/pages/5": () => json(200, server),
+      "PUT /site/pages/5/draft": () => saved(),
+    });
+    await until(() => text(el).includes("Recuperar alterações não salvas"));
+    click(buttonByText("Recuperar alterações não salvas", el));
+    await until(() => text(el).includes(EDITOR_TEXT.recoveredInvalid));
+    expect(el.querySelector("[data-canvas]")?.textContent).toContain("Do servidor");
+    expect(el.querySelector("h1")?.textContent).toBe("Editar: Serviços");
+  });
 });
