@@ -144,6 +144,18 @@ describe("cliente HTTP", () => {
     expect(t.fetch.mock.calls[1]?.[1]?.keepalive).toBeUndefined();
   });
 
+  it("fields em lista (recusas de conteúdo do site) chega em issues, com reason e mensagem", async () => {
+    const issue = { path: "nodes.0", ratio: 2.1, minimum: 4.5, foreground: "#777777", background: "#ffffff" };
+    const a = setup(json(400, errorBody("validation", { reason: "contrast_insufficient", fields: [issue] })));
+    const e = await catchErr(a.client.post("/x", {}, Item));
+    expect(e.code).toBe("validation");
+    expect(e.reason).toBe("contrast_insufficient");
+    expect(e.message).toBe("Mensagem do servidor.");
+    expect(e.ref).toBe("ref-123");
+    expect(e.fields).toBeUndefined();
+    expect(e.issues).toEqual([issue]);
+  });
+
   it("erro sem corpo padronizado vira mensagem genérica com o X-Request-Id", async () => {
     const t = setup(
       new Response("<html>Bad Gateway</html>", { status: 502, headers: { "x-request-id": "r9" } }),

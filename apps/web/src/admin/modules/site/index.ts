@@ -3,7 +3,8 @@ import type { AdminScreen } from "../index.ts";
 
 /**
  * Registro do módulo Site no painel (T077): grupo "Site" no menu com Páginas, Aguardando
- * publicação (com contador) e Imagens. Cada tela e o próprio contador são carregados sob demanda,
+ * publicação (com contador) e Imagens; fora do menu, "Nova página", o resumo da página com as
+ * ações e o histórico (T078, T093, T094). Cada tela e o próprio contador são carregados sob demanda,
  * num chunk à parte; o construtor (T090) entra depois, também por `lazy()`.
  *
  * Permissões (data-model, "Permissões"; contracts/api.md): a lista de páginas e a biblioteca de
@@ -14,6 +15,9 @@ import type { AdminScreen } from "../index.ts";
 const SITE_GROUP = "Site";
 
 const PagesPage = lazy(() => import("./pages/PagesPage.tsx"));
+const NewPagePage = lazy(() => import("./pages/NewPagePage.tsx"));
+const PageScreen = lazy(() => import("./pages/PageScreen.tsx"));
+const PageHistoryScreen = lazy(() => import("./pages/HistoryScreen.tsx"));
 const ReviewQueuePage = lazy(() => import("./pages/ReviewQueuePage.tsx"));
 const ImagesPage = lazy(() => import("./images/ImagesPage.tsx"));
 const ReviewCountBadge = lazy(() => import("./ReviewCountBadge.tsx"));
@@ -27,6 +31,25 @@ export const SITE_SCREENS: AdminScreen[] = [
     group: SITE_GROUP,
     requires: { resource: "site.pages", action: "view" },
     Component: PagesPage,
+  },
+  // fora do menu (T078, T093, T094); "nova" antes de ":id" (a primeira rota que casa vence)
+  {
+    path: "/admin/site/paginas/nova",
+    title: "Nova página",
+    requires: { resource: "site.pages", action: "create" },
+    Component: NewPagePage,
+  },
+  {
+    path: "/admin/site/paginas/:id",
+    title: "Página",
+    requires: { resource: "site.pages", action: "view" },
+    Component: PageScreen,
+  },
+  {
+    path: "/admin/site/paginas/:id/historico",
+    title: "Histórico da página",
+    requires: { resource: "site.pages", action: "view" },
+    Component: PageHistoryScreen,
   },
   {
     path: "/admin/site/aguardando",
