@@ -7,7 +7,6 @@ import {
   StyleInjector,
 } from "@dnd-kit/dom";
 import { DragDropProvider } from "@dnd-kit/react";
-import { isSortable, useSortable } from "@dnd-kit/react/sortable";
 import {
   createContext,
   type ReactNode,
@@ -36,13 +35,6 @@ import { type DragSource, type DropCommand, type DropTarget, type DropZone, reso
  * - Com `prefers-reduced-motion: reduce`, a soltura e o arrasto por teclado ficam sem animação
  *   (FR-045); a preferência é relida a cada arrasto.
  */
-
-/** Movimento concluído de um item ordenável (só a tela de teste da CSP, T065, usa). */
-export interface DndMove {
-  id: string;
-  from: { group: string; index: number };
-  to: { group: string; index: number };
-}
 
 /** Regra de soltura: o bloco arrastado pode entrar na lista de filhos de `parentId`? */
 export type CanDrop = (source: DragSource, parentId: string | null) => boolean;
@@ -134,19 +126,15 @@ export interface DndRootProps {
   onCommand?: (command: DropCommand) => void;
   /** Regra de soltura (use `canDropInDoc(doc)`); sem ela, toda zona aceita. */
   canDrop?: CanDrop;
-  /** Chamado quando um item ordenável muda de posição (só a tela de teste da CSP). */
-  onMove?: (move: DndMove) => void;
 }
 
-export function DndRoot({ children, onCommand, canDrop, onMove }: DndRootProps) {
+export function DndRoot({ children, onCommand, canDrop }: DndRootProps) {
   const nonce = cspNonce();
   const reduced = useReducedMotion();
   const canDropRef = useRef(canDrop);
   canDropRef.current = canDrop;
   const onCommandRef = useRef(onCommand);
   onCommandRef.current = onCommand;
-  const onMoveRef = useRef(onMove);
-  onMoveRef.current = onMove;
   // Respostas da regra durante um arrasto: cada zona consulta o documento uma vez só.
   const cache = useRef(new Map<string, boolean>());
 
@@ -204,13 +192,6 @@ export function DndRoot({ children, onCommand, canDrop, onMove }: DndRootProps) 
           cache.current.clear();
           const { source, target, position } = event.operation;
           if (event.canceled || !source) return;
-          if (isSortable(source)) {
-            const from = { group: String(source.initialGroup ?? ""), index: source.initialIndex };
-            const to = { group: String(source.group ?? ""), index: source.index };
-            if (from.group !== to.group || from.index !== to.index)
-              onMoveRef.current?.({ id: String(source.id), from, to });
-            return;
-          }
           if (!isDragSource(source.data)) return;
           const registry = manager.registry as unknown as DropRegistry;
           let from: { parentId: string | null; index: number } | null = null;
@@ -228,19 +209,4 @@ export function DndRoot({ children, onCommand, canDrop, onMove }: DndRootProps) 
       </DragDropProvider>
     </DndContext>
   );
-}
-
-/** Item ordenável da tela de teste da CSP (T065); o rótulo vai para os anúncios em pt-BR. */
-export function useSortableItem(input: { id: string; index: number; group: string; label: string }) {
-  const reduced = useReducedMotion();
-  const { ref, handleRef, isDragging } = useSortable({
-    id: input.id,
-    index: input.index,
-    group: input.group,
-    type: "item",
-    accept: "item",
-    data: { label: input.label },
-    ...(reduced ? { transition: null } : {}),
-  });
-  return { ref, handleRef, isDragging };
 }

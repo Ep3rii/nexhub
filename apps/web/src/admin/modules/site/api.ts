@@ -130,7 +130,8 @@ export const pageListItemSchema = z.object({
   isHome: z.boolean(),
   loginOnly: z.boolean(),
   areaId: id.nullable(),
-  owner: personSchema,
+  /** `null` na página da semente (sem responsável) ou com a conta excluída. */
+  owner: personSchema.nullable(),
   updatedAt: isoDate,
   publishedAt: isoDate.nullable(),
   liveVersion: z.number().int().nullable(),
@@ -147,7 +148,7 @@ export const pageDetailSchema = z.object({
   slugLocked: z.boolean(),
   isHome: z.boolean(),
   areaId: id.nullable(),
-  owner: personSchema,
+  owner: personSchema.nullable(),
   draft: z.object({
     title: z.string(),
     loginOnly: z.boolean(),

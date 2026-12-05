@@ -1,0 +1,91 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, type Page, test } from "@playwright/test";
+import { restoreAdminPassword } from "../e2e/editor-helpers.ts";
+import { E2E_ADMIN } from "../e2e/env.ts";
+import { login, publishPage, uploadImage, withAdminApi } from "../e2e/helpers.ts";
+import { buttonNode, imageNode, pageDoc, sectionNode, tableNode, textNode } from "../helpers/site-docs.ts";
+
+// Acessibilidade do construtor (T064; FR-042, SC-006; quickstart 33): axe nas regras WCAG 2.2 AA
+// **com o canvas**, nas três larguras (390, 768 e 1280 px), na lista de páginas, no editor (com um
+// bloco selecionado e o menu "Ações" aberto), no histórico da página e nas imagens. T146 amplia a
+// lista (Estrutura, propriedades nas três abas, diálogos, menu, layout, diretório, CSV,
+// visibilidade). Os dados vêm dos ajudantes de T045 e são idempotentes: as três larguras usam a
+// mesma página e a mesma imagem.
+
+test.describe.configure({ mode: "serial" });
+
+const TITLE = "Construtor acessível";
+const SLUG = "construtor-acessivel";
+
+async function expectNoViolations(page: Page, label: string) {
+  const result = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+    .analyze();
+  const summary = result.violations.map((v) => ({
+    regra: v.id,
+    impacto: v.impact,
+    alvos: v.nodes.map((n) => n.target.join(" ")),
+  }));
+  expect(summary, `violações de acessibilidade em ${label}`).toEqual([]);
+}
+
+let pageId = 0;
+
+test.beforeAll(async () => {
+  // admin.spec.ts deixa a senha do admin temporária: volta à da instalação de teste
+  await restoreAdminPassword("a11y");
+  pageId = await withAdminApi("a11y", async (s) => {
+    const image = await uploadImage(s);
+    const doc = pageDoc([
+      sectionNode([[textNode("Bem-vindo ao construtor"), buttonNode("Saiba mais")], [imageNode(image.id)]], {
+        label: "Destaques",
+      }),
+      sectionNode([[tableNode("Ramais")], []], { label: "Contatos" }),
+    ]);
+    return (await publishPage(s, { title: TITLE, slug: SLUG, doc })).id;
+  });
+});
+
+test.beforeEach(async ({ page }) => {
+  await login(page, E2E_ADMIN.username, E2E_ADMIN.password);
+});
+
+test("lista de páginas sem violações", async ({ page }) => {
+  await page.goto("/#/admin/site/paginas");
+  await expect(page.getByRole("heading", { level: 1, name: "Páginas" })).toBeVisible();
+  await expect(page.getByRole("link", { name: TITLE, exact: true })).toBeVisible();
+  await expectNoViolations(page, "lista de páginas");
+});
+
+test("editor com o canvas, a Estrutura, as propriedades e o menu “Ações” sem violações", async ({ page }) => {
+  await page.goto(`/#/admin/site/paginas/${pageId}/editar`);
+  await expect(page.getByRole("heading", { level: 1, name: `Editar: ${TITLE}` })).toBeVisible();
+  const canvas = page.locator("[data-canvas]");
+  await expect(canvas.getByText("Bem-vindo ao construtor")).toBeVisible();
+  await expect(canvas.getByText("Solte um bloco aqui")).toBeAttached();
+  await expectNoViolations(page, "editor");
+
+  // um bloco selecionado: barra da moldura, propriedades e o menu "Ações" aberto na Estrutura
+  const tree = page.getByRole("tree", { name: "Estrutura da página" });
+  const item = tree.getByRole("treeitem", { name: "Texto “Bem-vindo ao construtor”", exact: true });
+  await item.click();
+  await expect(page.getByRole("heading", { level: 2, name: "Propriedades: Texto" })).toBeVisible();
+  await expectNoViolations(page, "editor com um bloco selecionado");
+  await tree.getByRole("button", { name: "Ações de Texto “Bem-vindo ao construtor”", exact: true }).click();
+  await expect(page.getByRole("menu", { name: "Ações de Texto “Bem-vindo ao construtor”" })).toBeVisible();
+  await expectNoViolations(page, "editor com o menu Ações aberto");
+});
+
+test("histórico da página sem violações", async ({ page }) => {
+  await page.goto(`/#/admin/site/paginas/${pageId}/historico`);
+  await expect(page.getByRole("heading", { level: 1, name: `Histórico de ${TITLE}` })).toBeVisible();
+  await expect(page.getByText(/Versão 1/).first()).toBeVisible();
+  await expectNoViolations(page, "histórico");
+});
+
+test("imagens sem violações", async ({ page }) => {
+  await page.goto("/#/admin/site/imagens");
+  await expect(page.getByRole("heading", { level: 1, name: "Imagens" })).toBeVisible();
+  await expect(page.getByRole("img").first()).toBeVisible();
+  await expectNoViolations(page, "imagens");
+});

@@ -1,4 +1,5 @@
 import {
+  Fragment,
   type KeyboardEvent,
   type ReactNode,
   type Ref,
@@ -16,7 +17,9 @@ import { cn } from "../../../../ui/cn.ts";
  * Árvore ARIA compartilhada (padrão *treeview* do APG; research R9, R22): `role="tree"`,
  * `treeitem` com `aria-level`, `aria-setsize`, `aria-posinset`, `aria-expanded` e
  * `aria-selected`, filhos em `role="group"` e foco itinerante (só o item ativo tem
- * `tabIndex=0`). Teclas: ↑/↓ (item visível anterior/seguinte), → (expande; se já expandido, vai
+ * `tabIndex=0`). O grupo de filhos fica **ao lado** do item no DOM e é dele por `aria-owns`: assim
+ * o conteúdo visível do item é só o rótulo (e o botão "Ações"), e o nome acessível dele contém
+ * todo o texto visível (WCAG 2.5.3; regra `label-content-name-mismatch` do axe). Teclas: ↑/↓ (item visível anterior/seguinte), → (expande; se já expandido, vai
  * ao primeiro filho), ← (recolhe; se recolhido, vai ao pai), Home/End, Enter/Espaço (seleciona) e
  * letras (busca pelo começo do rótulo, sem diferenciar maiúsculas e acentos). Serve ao painel
  * Estrutura do editor e ao editor de menu.
@@ -268,65 +271,68 @@ export function TreeView<T extends TreeItem>({
       const labelId = `${baseId}-${item.id}`;
       const entry: Visible<T> = { item, level, parentId };
       const selected = item.id === selectedId;
+      const groupId = `${baseId}-${item.id}-filhos`;
       return (
-        <div
-          key={item.id}
-          ref={(el) => {
-            if (el) itemRefs.current.set(item.id, el);
-            else itemRefs.current.delete(item.id);
-          }}
-          role="treeitem"
-          aria-labelledby={labelId}
-          aria-level={level}
-          aria-setsize={list.length}
-          aria-posinset={i + 1}
-          aria-expanded={hasChildren ? expanded : undefined}
-          aria-selected={selected}
-          tabIndex={item.id === current ? 0 : -1}
-          data-tree-id={item.id}
-          className="group/tree-item rounded-md outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
-          onKeyDown={(e) => handleKeyDown(e, entry)}
-          onFocus={(e) => {
-            if (e.target === e.currentTarget && activeId !== item.id) setActiveId(item.id);
-          }}
-          onClick={(e) => {
-            // Só cliques no próprio item (não nos filhos nem nos controles ao lado, como "Ações").
-            const target = e.target as Element;
-            if (target.closest('[role="treeitem"]') !== e.currentTarget || target.closest("button")) return;
-            e.stopPropagation();
-            if (target.closest("[data-tree-toggle]")) setExpanded(item.id, !expanded);
-            else moveTo(item.id);
-          }}
-        >
+        <Fragment key={item.id}>
           <div
-            className={cn(
-              "flex min-h-8 items-center gap-1 rounded-md pr-1",
-              selected ? "bg-brand-100 text-brand-900" : "hover:bg-ink-100",
-            )}
+            ref={(el) => {
+              if (el) itemRefs.current.set(item.id, el);
+              else itemRefs.current.delete(item.id);
+            }}
+            role="treeitem"
+            aria-labelledby={labelId}
+            aria-level={level}
+            aria-setsize={list.length}
+            aria-posinset={i + 1}
+            aria-expanded={hasChildren ? expanded : undefined}
+            aria-owns={expanded ? groupId : undefined}
+            aria-selected={selected}
+            tabIndex={item.id === current ? 0 : -1}
+            data-tree-id={item.id}
+            className="group/tree-item rounded-md outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
+            onKeyDown={(e) => handleKeyDown(e, entry)}
+            onFocus={(e) => {
+              if (e.target === e.currentTarget && activeId !== item.id) setActiveId(item.id);
+            }}
+            onClick={(e) => {
+              // Só cliques no próprio item (não nos filhos nem nos controles ao lado, como "Ações").
+              const target = e.target as Element;
+              if (target.closest('[role="treeitem"]') !== e.currentTarget || target.closest("button")) return;
+              e.stopPropagation();
+              if (target.closest("[data-tree-toggle]")) setExpanded(item.id, !expanded);
+              else moveTo(item.id);
+            }}
           >
-            {hasChildren ? (
-              <span
-                aria-hidden="true"
-                data-tree-toggle=""
-                className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center text-ink-600"
-              >
-                {expanded ? "▾" : "▸"}
+            <div
+              className={cn(
+                "flex min-h-8 items-center gap-1 rounded-md pr-1",
+                selected ? "bg-brand-100 text-brand-900" : "hover:bg-ink-100",
+              )}
+            >
+              {hasChildren ? (
+                <span
+                  aria-hidden="true"
+                  data-tree-toggle=""
+                  className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center text-ink-600"
+                >
+                  {expanded ? "▾" : "▸"}
+                </span>
+              ) : (
+                <span aria-hidden="true" className="inline-block size-6 shrink-0" />
+              )}
+              <span id={labelId} className="min-w-0 flex-1 cursor-default truncate py-1 text-sm">
+                {renderLabel ? renderLabel(item) : item.label}
               </span>
-            ) : (
-              <span aria-hidden="true" className="inline-block size-6 shrink-0" />
-            )}
-            <span id={labelId} className="min-w-0 flex-1 cursor-default truncate py-1 text-sm">
-              {renderLabel ? renderLabel(item) : item.label}
-            </span>
-            {renderActions?.(item)}
+              {renderActions?.(item)}
+            </div>
           </div>
           {expanded && (
             // biome-ignore lint/a11y/useSemanticElements: grupo de filhos do padrão treeview (APG), não um fieldset
-            <div role="group" className="pl-4">
+            <div id={groupId} role="group" className="pl-4">
               {renderList(item.children as T[], level + 1, item.id)}
             </div>
           )}
-        </div>
+        </Fragment>
       );
     });
 
