@@ -1,7 +1,9 @@
 import type { ServerModule } from "../../core/modules/types.ts";
+import { createAuthFlows } from "./flows.ts";
 import { m001 } from "./migrations/001.ts";
 import { m002 } from "./migrations/002.ts";
 import { type AuthPasswords, scryptPasswords } from "./passwords.ts";
+import { publicAuthRoutes } from "./public-routes.ts";
 import { authRoutes } from "./routes.ts";
 import { cleanupAuth, createSessionResolver, createSessionService } from "./sessions.ts";
 
@@ -12,7 +14,7 @@ export interface AuthModuleOptions {
 
 /**
  * Módulo `auth`: sessões (provider `sessionResolver`), login, logout, troca de senha e
- * bloqueio por tentativas (T062, T065, T066).
+ * bloqueio por tentativas (T062, T065, T066), no painel e no site público (T105).
  */
 export function createAuthModule(opts: AuthModuleOptions = {}): ServerModule {
   const passwords = opts.passwords ?? scryptPasswords;
@@ -21,7 +23,12 @@ export function createAuthModule(opts: AuthModuleOptions = {}): ServerModule {
     migrations: [m001, m002],
     services: (ctx) => createSessionService(ctx),
     providers: (ctx) => ({ sessionResolver: createSessionResolver(ctx) }),
-    routes: (router, ctx) => authRoutes(router, ctx, passwords),
+    routes: (router, ctx) => {
+      // mesmas funções de login, bloqueio e troca de senha nas duas superfícies (fase 002)
+      const flows = createAuthFlows(ctx, passwords);
+      authRoutes(router, ctx, flows);
+      publicAuthRoutes(router, ctx, flows);
+    },
     jobs: (ctx) => [
       {
         // sessões vencidas, tentativas com mais de 24 h e bloqueios vencidos (data-model.md)
