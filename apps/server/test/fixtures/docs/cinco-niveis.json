@@ -1,0 +1,86 @@
+{
+  "format": 1,
+  "scope": "page",
+  "types": {
+    "Grid": 1,
+    "Text": 1
+  },
+  "nodes": [
+    {
+      "id": "grd1a2b3c4d",
+      "type": "Grid",
+      "props": {
+        "columns": {
+          "desktop": 1,
+          "tablet": 1,
+          "mobile": 1
+        },
+        "gap": "4"
+      },
+      "children": [
+        {
+          "id": "grd2a2b3c4d",
+          "type": "Grid",
+          "props": {
+            "columns": {
+              "desktop": 1,
+              "tablet": 1,
+              "mobile": 1
+            },
+            "gap": "4"
+          },
+          "children": [
+            {
+              "id": "grd3a2b3c4d",
+              "type": "Grid",
+              "props": {
+                "columns": {
+                  "desktop": 1,
+                  "tablet": 1,
+                  "mobile": 1
+                },
+                "gap": "4"
+              },
+              "children": [
+                {
+                  "id": "grd4a2b3c4d",
+                  "type": "Grid",
+                  "props": {
+                    "columns": {
+                      "desktop": 1,
+                      "tablet": 1,
+                      "mobile": 1
+                    },
+                    "gap": "4"
+                  },
+                  "children": [
+                    {
+                      "id": "txt5a2b3c4d",
+                      "type": "Text",
+                      "props": {
+                        "content": {
+                          "v": 1,
+                          "blocks": [
+                            {
+                              "t": "p",
+                              "c": [
+                                {
+                                  "t": "text",
+                                  "text": "Nível 5"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

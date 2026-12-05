@@ -101,7 +101,12 @@ describe("authz.filter — Nenhum/Próprios/Todos × áreas", () => {
 });
 
 describe("authz.check", () => {
-  const session = (u: AuthUser): SessionInfo => ({ sessionId: "s", csrfToken: "c", user: u });
+  const session = (u: AuthUser): SessionInfo => ({
+    sessionId: "s",
+    csrfToken: "c",
+    user: u,
+    channel: "panel",
+  });
 
   it("recusa com 403 e audita `denied`", async () => {
     const { authz, audit } = setup([grant(DOCS, "view", "own")]);

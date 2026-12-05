@@ -1,0 +1,18 @@
+{
+  "format": 1,
+  "scope": "footer",
+  "types": { "FooterContacts": 1 },
+  "nodes": [
+    {
+      "id": "fct1a2b3c4d",
+      "type": "FooterContacts",
+      "props": {
+        "title": "Fale conosco",
+        "address": "Rua Exemplo, 100\nCentro",
+        "phones": [{ "label": "Recepção", "number": "(61) 3333-4444" }],
+        "emails": [{ "label": "Ouvidoria", "address": "ouvidoria@exemplo.gov.br" }],
+        "hours": "Segunda a sexta, das 8h às 18h"
+      }
+    }
+  ]
+}

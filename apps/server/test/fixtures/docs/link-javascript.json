@@ -1,0 +1,42 @@
+{
+  "format": 1,
+  "scope": "page",
+  "types": {
+    "Section": 1,
+    "Column": 1,
+    "Button": 1
+  },
+  "nodes": [
+    {
+      "id": "sec1a2b3c4d",
+      "type": "Section",
+      "props": {
+        "layout": "1",
+        "width": "contained",
+        "gap": "4",
+        "stackOn": "mobile"
+      },
+      "children": [
+        {
+          "id": "col1a2b3c4d",
+          "type": "Column",
+          "props": {},
+          "children": [
+            {
+              "id": "btn1a2b3c4d",
+              "type": "Button",
+              "props": {
+                "label": "Saiba mais",
+                "link": {
+                  "kind": "url",
+                  "href": "javascript:alert(1)"
+                },
+                "variant": "primary"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -33,5 +33,10 @@
     "@types/node": "^26.6.11",
     "typescript": "7.0.2",
     "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "@dnd-kit/abstract": "0.5.3",
+    "@dnd-kit/geometry": "0.5.3",
+    "@dnd-kit/state": "0.5.3"
   }
 }

@@ -11,13 +11,32 @@ Base: `/api/v1`. JSON UTF-8. Toda entrada é validada por esquemas do pacote `sh
   `NEXHUB_TRANSPORT=proxy` e `NEXHUB_PUBLIC_ORIGIN` começa com `https://`.
 - **Autenticação**: em requisição segura, cookie `__Host-nexhub_session` (HttpOnly, Secure,
   SameSite=Strict, Path=/). Caso contrário, `nexhub_session` (HttpOnly, SameSite=Strict, sem Secure).
-- **CSRF**: toda requisição não-GET exige `X-CSRF-Token` igual ao token da sessão (obtido em
-  `GET /auth/me`) **e** cabeçalho `Origin` igual a `NEXHUB_PUBLIC_ORIGIN` (ou, na ausência de
-  `Origin`, `Sec-Fetch-Site: same-origin`). Nunca se compara com a URL interna vista pelo
-  servidor. Recusas → `403` auditado: `auth.origin` (antes de ler a sessão, como `anônimo`) e
-  `auth.csrf` (com o usuário da sessão).
+- **CSRF**: toda requisição não-GET exige `X-CSRF-Token` **e** cabeçalho `Origin` igual a
+  `NEXHUB_PUBLIC_ORIGIN` (ou, na ausência de `Origin`, `Sec-Fetch-Site: same-origin`). Nunca se
+  compara com a URL interna vista pelo servidor. Não há rota isenta do token (emenda da fase
+  002, R15a; antes o login era isento).
+  - **Token da sessão**: nas rotas com sessão, o `X-CSRF-Token` é igual ao token da sessão
+    (obtido em `GET /auth/me` ou na resposta do login).
+  - **Token pré-sessão** (só nos logins, opção de rota `preSessionCsrf: true`): double-submit
+    assinado, sem estado no servidor. `GET /auth/csrf` responde `200 { csrfToken }` e grava o
+    cookie `__Host-nexhub_precsrf` (em requisição não segura, `nexhub_precsrf` sem `Secure`, como o
+    cookie de sessão; HttpOnly, SameSite=Strict, Path=/, Max-Age 7200) com o valor
+    `issuedAt.nonce` (segundos desde a época e 32 bytes aleatórios em base64url); cada `GET`
+    gera um par novo. `csrfToken = base64url(HMAC-SHA256(NEXHUB_SESSION_SECRET, "precsrf:" +
+    issuedAt + "." + nonce))`; nada é gravado no banco. O núcleo recalcula o HMAC a partir do
+    cookie, compara em tempo constante e recusa `issuedAt` com mais de 7200 s ou no futuro (o
+    prazo de 2 h é conferido no servidor, não só pelo Max-Age). A recusa acontece antes do
+    handler: não conta tentativa de senha nem ocupa a fila do scrypt. No sucesso do login, o
+    cookie pré-sessão é apagado e o token da sessão assume; nas recusas `401`/`429` ele fica, e o
+    cliente busca um token novo antes de cada envio. O site público tem a rota equivalente
+    `GET /public/auth/csrf`, sobre a mesma função (fase 002).
+  - **Recusas** → `403` auditado: `auth.origin` (antes de ler a sessão, como `anônimo`, sem
+    `reason`) e `auth.csrf` (com o usuário da sessão; como `anônimo` no token pré-sessão). **Toda**
+    recusa de token CSRF, pré-sessão ou da sessão (cabeçalho ausente, cookie pré-sessão ausente,
+    valor diferente ou par vencido), responde `403 forbidden` com `reason: "csrf"`.
 - **Limite de corpo**: 1 MB em todas as rotas, exceto `PUT /backups/upload` (streaming, limite
-  `NEXHUB_UPLOAD_MAX_BYTES`).
+  `NEXHUB_UPLOAD_MAX_BYTES`). Desde a fase 002, uma rota pode declarar `bodyLimitBytes` (limite
+  próprio) ou `streamingBody` com limite próprio (module-contract.md).
 - **Faixas de IP** (FR-010a): todo `/api/v1/*` exceto `/api/v1/public/*` e `/api/v1/health`
   responde `403 forbidden` para origens fora de `access.ipRanges`.
 - **Permissão**: cada rota declara `resource` + `action`; o escopo (`own`/`all`, áreas) é
@@ -37,7 +56,9 @@ Base: `/api/v1`. JSON UTF-8. Toda entrada é validada por esquemas do pacote `sh
     \| `locked` (429) \| `maintenance` (503) \| `internal` (500).
   - `reason` (enum fechado, nesta fase): `version_mismatch`, `last_admin`, `role_in_use`,
     `area_in_use`, `self_lockout`, `busy`, `bad_backup_password`, `invalid_backup`,
-    `newer_version`, `unverified_backup`, `password_policy`, `must_change_password`.
+    `newer_version`, `unverified_backup`, `password_policy`, `must_change_password`, `csrf`
+    (acrescentado pela fase 002: toda recusa de token CSRF, convenção "CSRF"). A fase 002 soma
+    os próprios `reason` em [../../002-site-builder/contracts/api.md](../../002-site-builder/contracts/api.md).
   - `ref` (FR-052): id aleatório gerado por requisição, enviado também no cabeçalho
     `X-Request-Id` e gravado em todo log da requisição. A interface mostra "Código de referência:
     `<ref>`".
@@ -54,7 +75,8 @@ Base: `/api/v1`. JSON UTF-8. Toda entrada é validada por esquemas do pacote `sh
 
 | Método | Rota | Corpo | Resposta / regras |
 |---|---|---|---|
-| POST | `/auth/login` | `{ username, password }` | `200 { user, csrfToken, mustChangePassword }` + cookie; `401 unauthenticated` genérico; `429 locked` com `retryAfterSeconds` (FR-013). Isento de CSRF por token, mas exige `Origin` same-origin. Auditoria `auth.login`: nas recusas, o nome vai só quando a conta existe (na grafia cadastrada); senão `anônimo` (o campo pode conter uma senha digitada no lugar errado). |
+| GET | `/auth/csrf` | — | `200 { csrfToken }` + cookie `__Host-nexhub_precsrf` (convenção "CSRF", token pré-sessão). `{ public: true }`, sob as faixas de IP, sem auditoria. Fase 002. |
+| POST | `/auth/login` | `{ username, password }` | `200 { user, csrfToken, mustChangePassword }` + cookie de sessão (`channel = "panel"`), e o cookie pré-sessão é apagado; `401 unauthenticated` genérico; `429 locked` com `retryAfterSeconds` (FR-013). Exige `Origin` same-origin **e** `X-CSRF-Token` pré-sessão obtido em `GET /auth/csrf` (rota `preSessionCsrf: true`); sem ele, com valor que não confere com o cookie ou com par de mais de 2 h → `403 forbidden/csrf`, auditado `auth.csrf` como `anônimo`, antes de conferir a senha. Auditoria `auth.login`: nas recusas, o nome vai só quando a conta existe (na grafia cadastrada); senão `anônimo` (o campo pode conter uma senha digitada no lugar errado). |
 | POST | `/auth/logout` | — | `204`; invalida sessão (FR-014) |
 | GET | `/auth/me` | — | `{ user: { id, username, displayName, role }, permissions: [{ resource, action, scope, areaIds }], csrfToken, mustChangePassword }` |
 | POST | `/auth/password` | `{ currentPassword, newPassword }` | `204`; encerra as outras sessões (US2-3). Quando `mustChangePassword`, é a única rota (além de `me`/`logout`) liberada. |

@@ -1,0 +1,53 @@
+{
+  "format": 1,
+  "scope": "footer",
+  "types": { "Section": 1, "Column": 1, "LinkBar": 1, "Text": 1 },
+  "nodes": [
+    {
+      "id": "fsec1a2b3c4",
+      "type": "Section",
+      "props": { "layout": "1-1", "width": "full", "gap": "4", "stackOn": "never" },
+      "children": [
+        {
+          "id": "fcol1a2b3c4",
+          "type": "Column",
+          "props": {},
+          "style": { "padding": { "x": "4" } },
+          "children": [
+            {
+              "id": "flnk1a2b3c4",
+              "type": "LinkBar",
+              "props": {
+                "title": "Institucional",
+                "items": [
+                  {
+                    "label": "Transparência",
+                    "link": { "kind": "url", "href": "https://exemplo.gov.br/transparencia" }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "fcol2a2b3c4",
+          "type": "Column",
+          "props": {},
+          "children": [
+            {
+              "id": "ftxt1a2b3c4",
+              "type": "Text",
+              "props": {
+                "content": {
+                  "v": 1,
+                  "blocks": [{ "t": "p", "c": [{ "t": "text", "text": "Todos os direitos reservados." }] }]
+                }
+              },
+              "style": { "text": { "color": { "hex": "#1f2937" }, "size": "sm", "align": "end" } }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

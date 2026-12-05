@@ -1,5 +1,6 @@
 import type { ServerModule } from "../../core/modules/types.ts";
 import { m001 } from "./migrations/001.ts";
+import { m002 } from "./migrations/002.ts";
 import { type AuthPasswords, scryptPasswords } from "./passwords.ts";
 import { authRoutes } from "./routes.ts";
 import { cleanupAuth, createSessionResolver, createSessionService } from "./sessions.ts";
@@ -17,7 +18,7 @@ export function createAuthModule(opts: AuthModuleOptions = {}): ServerModule {
   const passwords = opts.passwords ?? scryptPasswords;
   return {
     name: "auth",
-    migrations: [m001],
+    migrations: [m001, m002],
     services: (ctx) => createSessionService(ctx),
     providers: (ctx) => ({ sessionResolver: createSessionResolver(ctx) }),
     routes: (router, ctx) => authRoutes(router, ctx, passwords),

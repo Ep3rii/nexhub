@@ -2,7 +2,14 @@ import type { Context, MiddlewareHandler } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import type { Config } from "../config/index.ts";
 import { safeEqual } from "../crypto/tokens.ts";
-import type { AppEnv, CoreContext, RouteDefinition } from "../modules/types.ts";
+import {
+  type AppEnv,
+  type CoreContext,
+  type RouteDefinition,
+  type RouteOptions,
+  SESSION_CHANNELS,
+  type SessionChannel,
+} from "../modules/types.ts";
 import { AppError } from "./errors.ts";
 
 // Contrato: contracts/api.md (Autenticação, CSRF) — FR-014/015/018.
@@ -94,10 +101,19 @@ export function sessionMiddleware(ctx: CoreContext, apiPrefix = ""): MiddlewareH
   };
 }
 
-/** Guarda por rota: autenticação, troca de senha obrigatória, token CSRF e permissão. */
+/** Canais aceitos pela rota: os declarados, ou `["panel"]` (`["panel", "site"]` nas públicas). */
+export function acceptedChannels(route: RouteOptions): readonly SessionChannel[] {
+  return route.sessionChannels ?? ("public" in route.access ? SESSION_CHANNELS : PANEL_ONLY);
+}
+const PANEL_ONLY: readonly SessionChannel[] = ["panel"];
+
+/** Guarda por rota: canal da sessão, autenticação, troca de senha obrigatória, token CSRF e permissão. */
 export function routeGuard(route: RouteDefinition, ctx: CoreContext): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
     c.set("route", route);
+    // canal da sessão (fase 002): sessão de canal não aceito pela rota conta como ausente
+    const current = c.get("session");
+    if (current && !acceptedChannels(route).includes(current.channel)) c.set("session", null);
     if ("public" in route.access) return next();
     const session = c.get("session");
     if (!session) throw new AppError("unauthenticated");

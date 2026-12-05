@@ -1,0 +1,37 @@
+{
+  "format": 1,
+  "scope": "page",
+  "types": {
+    "Column": 1,
+    "Text": 1
+  },
+  "nodes": [
+    {
+      "id": "col1a2b3c4d",
+      "type": "Column",
+      "props": {},
+      "children": [
+        {
+          "id": "txt1a2b3c4d",
+          "type": "Text",
+          "props": {
+            "content": {
+              "v": 1,
+              "blocks": [
+                {
+                  "t": "p",
+                  "c": [
+                    {
+                      "t": "text",
+                      "text": "Solto"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

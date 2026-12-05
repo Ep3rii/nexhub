@@ -12,6 +12,7 @@ import { CidrList } from "./cidr.ts";
 import { resolveClientIp } from "./client-ip.ts";
 import { AppError } from "./errors.ts";
 import { ipAllowlistMiddleware } from "./ip-allowlist.ts";
+import { mountPublicFiles, publicFilesHeaders } from "./public-files.ts";
 import { routeGuard, sessionMiddleware } from "./session-middleware.ts";
 
 export const API_PREFIX = "/api/v1";
@@ -55,34 +56,34 @@ export function buildApp(core: Core, opts: BuildAppOptions = {}): Hono<AppEnv> {
   // 2. cabeçalhos de segurança (CSP de contracts/api.md; HSTS só em requisição segura).
   //    `style-src` aceita, além de 'self', só o nonce aleatório desta resposta: a Radix injeta
   //    `<style>` com ele (o index.html o recebe em static.ts). Nada de 'unsafe-inline'.
-  app.use(
-    "*",
-    secureHeaders({
-      contentSecurityPolicy: {
-        defaultSrc: ["'self'"],
-        imgSrc: ["'self'", "data:", "blob:"],
-        styleSrc: ["'self'", NONCE],
-        scriptSrc: ["'self'"],
-        connectSrc: ["'self'"],
-        frameAncestors: ["'none'"],
-        baseUri: ["'none'"],
-        formAction: ["'self'"],
-      },
-      xContentTypeOptions: "nosniff",
-      referrerPolicy: "same-origin",
-      crossOriginOpenerPolicy: "same-origin",
-      xFrameOptions: "DENY",
-      permissionsPolicy: { camera: [], microphone: [], geolocation: [] },
-      strictTransportSecurity: config.secure ? "max-age=31536000; includeSubDomains" : false,
-      crossOriginEmbedderPolicy: false,
-      crossOriginResourcePolicy: "same-origin",
-      originAgentCluster: "?1",
-      xDnsPrefetchControl: "off",
-      xDownloadOptions: "noopen",
-      xPermittedCrossDomainPolicies: "none",
-      xXssProtection: "0",
-    }),
-  );
+  //    Os `mount` de `publicFiles` ficam de fora e recebem o próprio conjunto fixo (public-files.ts).
+  const hsts = config.secure ? "max-age=31536000; includeSubDomains" : false;
+  const globalHeaders = secureHeaders({
+    contentSecurityPolicy: {
+      defaultSrc: ["'self'"],
+      imgSrc: ["'self'", "data:", "blob:"],
+      styleSrc: ["'self'", NONCE],
+      scriptSrc: ["'self'"],
+      connectSrc: ["'self'"],
+      frameAncestors: ["'none'"],
+      baseUri: ["'none'"],
+      formAction: ["'self'"],
+    },
+    xContentTypeOptions: "nosniff",
+    referrerPolicy: "same-origin",
+    crossOriginOpenerPolicy: "same-origin",
+    xFrameOptions: "DENY",
+    permissionsPolicy: { camera: [], microphone: [], geolocation: [] },
+    strictTransportSecurity: hsts,
+    crossOriginEmbedderPolicy: false,
+    crossOriginResourcePolicy: "same-origin",
+    originAgentCluster: "?1",
+    xDnsPrefetchControl: "off",
+    xDownloadOptions: "noopen",
+    xPermittedCrossDomainPolicies: "none",
+    xXssProtection: "0",
+  });
+  app.use("*", publicFilesHeaders(core.publicFiles, globalHeaders, { hsts }));
 
   // opções das rotas que os middlewares globais consultam antes do roteamento
   const flagged = (flag: (r: RouteDefinition) => boolean) =>
@@ -116,16 +117,20 @@ export function buildApp(core: Core, opts: BuildAppOptions = {}): Hono<AppEnv> {
   app.use(`${API_PREFIX}/*`, sessionMiddleware(ctx, API_PREFIX));
 
   // 6. rotas dos módulos, cada uma com limite de corpo e guarda própria
-  const limit = bodyLimit({
-    maxSize: MAX_BODY_BYTES,
-    onError: () => {
-      throw new AppError("payload_too_large");
-    },
-  });
+  const limitOf = (maxSize: number) =>
+    bodyLimit({
+      maxSize,
+      onError: () => {
+        throw new AppError("payload_too_large");
+      },
+    });
+  const limit = limitOf(MAX_BODY_BYTES);
   for (const route of core.routes) {
     const path = `${API_PREFIX}${route.path}`;
     const handlers = [
-      ...(route.streamingBody ? [] : [limit]),
+      ...(route.streamingBody
+        ? []
+        : [route.bodyLimitBytes !== undefined ? limitOf(route.bodyLimitBytes) : limit]),
       routeGuard(route, ctx),
       (c: import("hono").Context<AppEnv>) => route.handler(c),
     ];
@@ -135,6 +140,9 @@ export function buildApp(core: Core, opts: BuildAppOptions = {}): Hono<AppEnv> {
   app.all(`${API_PREFIX}/*`, () => {
     throw new AppError("not_found");
   });
+
+  // 7. arquivos públicos dos módulos fora de /api (antes do frontend estático)
+  mountPublicFiles(app, ctx, core.publicFiles);
 
   opts.mountStatic?.(app);
 

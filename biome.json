@@ -62,6 +62,50 @@
       }
     },
     {
+      "includes": ["apps/web/src/site/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["**/admin/**", "**/admin"],
+                    "message": "O site público não importa o painel (FR-061)."
+                  },
+                  {
+                    "group": ["@dnd-kit/*", "@dnd-kit/**"],
+                    "message": "O @dnd-kit só entra pelo adaptador em admin/modules/site/editor/dnd/ (research R2)."
+                  },
+                  {
+                    "group": ["prosemirror-*", "prosemirror-*/**"],
+                    "message": "O ProseMirror só entra pelo campo em admin/modules/site/editor/richtext/ (research R6)."
+                  },
+                  {
+                    "group": [
+                      "radix-ui",
+                      "radix-ui/**",
+                      "@radix-ui/**",
+                      "lucide-react",
+                      "lucide-react/**",
+                      "zod",
+                      "zod/**"
+                    ],
+                    "message": "O casco público do site não carrega Radix, lucide nem Zod (FR-039, SC-005)."
+                  },
+                  {
+                    "group": ["@nexhub/shared", "@nexhub/shared/schemas/**", "@nexhub/shared/schemas"],
+                    "message": "O casco público importa só os módulos puros do shared por subcaminho (o index e os esquemas trazem o Zod)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "includes": ["apps/web/src/public/**"],
       "linter": {
         "rules": {
@@ -73,6 +117,151 @@
                   {
                     "group": ["**/admin/**", "**/admin"],
                     "message": "O site público não importa o painel (FR-061)."
+                  },
+                  {
+                    "group": ["@dnd-kit/*", "@dnd-kit/**"],
+                    "message": "O @dnd-kit só entra pelo adaptador em admin/modules/site/editor/dnd/ (research R2)."
+                  },
+                  {
+                    "group": ["prosemirror-*", "prosemirror-*/**"],
+                    "message": "O ProseMirror só entra pelo campo em admin/modules/site/editor/richtext/ (research R6)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/web/src/admin/modules/site/editor/dnd/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["prosemirror-*", "prosemirror-*/**"],
+                    "message": "O ProseMirror só entra pelo campo em admin/modules/site/editor/richtext/ (research R6)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/web/src/admin/modules/site/editor/richtext/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["@dnd-kit/*", "@dnd-kit/**"],
+                    "message": "O @dnd-kit só entra pelo adaptador em admin/modules/site/editor/dnd/ (research R2)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "apps/web/src/**",
+        "packages/**",
+        "!apps/web/src/site/**",
+        "!apps/web/src/public/**",
+        "!apps/web/src/admin/modules/site/editor/dnd/**",
+        "!apps/web/src/admin/modules/site/editor/richtext/**"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["@dnd-kit/*", "@dnd-kit/**"],
+                    "message": "O @dnd-kit só entra pelo adaptador em admin/modules/site/editor/dnd/ (research R2)."
+                  },
+                  {
+                    "group": ["prosemirror-*", "prosemirror-*/**"],
+                    "message": "O ProseMirror só entra pelo campo em admin/modules/site/editor/richtext/ (research R6)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/server/src/modules/site/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["**/directory", "**/directory/**", "!@nexhub/shared/**"],
+                    "message": "Os módulos site e directory não importam um ao outro (Constituição III); use o registro de validadores."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/server/src/modules/directory/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["**/site", "**/site/**", "!@nexhub/shared/**"],
+                    "message": "Os módulos site e directory não importam um ao outro (Constituição III); use o registro de validadores."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/server/src/modules/auth/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "**/site",
+                      "**/site/**",
+                      "**/directory",
+                      "**/directory/**",
+                      "!@nexhub/shared/**"
+                    ],
+                    "message": "O módulo auth não importa site nem directory; a demanda de login entra por provedor no SessionService."
                   }
                 ]
               }

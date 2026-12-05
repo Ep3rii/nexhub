@@ -1,0 +1,25 @@
+{
+  "format": 1,
+  "scope": "page",
+  "types": { "Image": 1 },
+  "nodes": [
+    {
+      "id": "img1a2b3c4d",
+      "type": "Image",
+      "props": {
+        "imageId": 1,
+        "alt": "Fachada do prédio",
+        "decorative": false,
+        "caption": "Sede, vista da rua",
+        "size": "lg",
+        "link": { "kind": "url", "href": "https://exemplo.gov.br" }
+      },
+      "style": { "radius": "md", "shadow": "sm" }
+    },
+    {
+      "id": "img2a2b3c4d",
+      "type": "Image",
+      "props": { "imageId": 2, "alt": "", "decorative": true, "size": "full" }
+    }
+  ]
+}

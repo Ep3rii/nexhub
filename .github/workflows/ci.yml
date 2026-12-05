@@ -51,11 +51,13 @@ jobs:
           node-version: 26
           cache: npm
       - run: npm ci
-      # Navegador do Playwright em cache (a instalação completa chegou a levar 18 min pela rede
+      # Navegadores do Playwright em cache (a instalação completa chegou a levar 18 min pela rede
       # do runner). Escolhido no lugar do contêiner mcr.microsoft.com/playwright porque mantém o
       # job igual aos demais (mesmo runner, Node 26 do setup-node, sem imagem a baixar) e a versão
       # continua em sincronia sozinha: a chave do cache é a versão do @playwright/test no
-      # package-lock.json. Com o cache, só as dependências do sistema são instaladas.
+      # package-lock.json mais os navegadores. Com o cache, só as dependências do sistema são
+      # instaladas. Chromium para todos os e2e e o axe; Firefox para editor-csp, editor-keyboard
+      # e editor-dnd (research R21 da 002).
       - name: Versão do Playwright
         id: playwright
         shell: bash
@@ -63,22 +65,22 @@ jobs:
           set -euo pipefail
           version="$(node -p "require('./package-lock.json').packages['node_modules/@playwright/test'].version")"
           echo "version=$version" >> "$GITHUB_OUTPUT"
-      - name: Cache do navegador do Playwright
+      - name: Cache dos navegadores do Playwright
         id: playwright-cache
         uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.version }}-chromium
-      - name: Instala o Chromium e as dependências do sistema
+          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.version }}-chromium-firefox
+      - name: Instala o Chromium, o Firefox e as dependências do sistema
         if: steps.playwright-cache.outputs.cache-hit != 'true'
-        run: npx playwright install --with-deps chromium
-      - name: Instala só as dependências do sistema (navegador veio do cache)
+        run: npx playwright install --with-deps chromium firefox
+      - name: Instala só as dependências do sistema (navegadores vieram do cache)
         if: steps.playwright-cache.outputs.cache-hit == 'true'
-        run: npx playwright install-deps chromium
+        run: npx playwright install-deps chromium firefox
       - run: npm run build
       # painel contra o build instalado pelo setup.mjs (quickstart 6–8)
       - run: npm run test:e2e
-      # axe (WCAG 2.1 A/AA) e teclado nas telas do painel (SC-009)
+      # axe (WCAG 2.2 AA) e teclado no painel, no site e no construtor, em 390, 768 e 1280 px
       - run: npm run test:a11y
       - uses: actions/upload-artifact@v4
         if: failure()

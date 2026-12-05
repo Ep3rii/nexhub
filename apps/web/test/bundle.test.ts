@@ -1,9 +1,11 @@
 // @vitest-environment node
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, posix } from "node:path";
+import { gzipSync } from "node:zlib";
 import { build, type Rollup } from "vite";
 
+type OutputAsset = Rollup.OutputAsset;
 type OutputBundle = Rollup.OutputBundle;
 type OutputChunk = Rollup.OutputChunk;
 type RollupOutput = Rollup.RollupOutput;
@@ -18,6 +20,91 @@ let outDir: string;
 let bundle: OutputBundle;
 
 const isAdmin = (id: string) => id.replaceAll("\\", "/").includes("/src/admin/");
+const norm = (id: string) => id.replaceAll("\\", "/");
+
+/**
+ * Fecho do site público (T005, research R4 item a): a entrada, os `imports` e os
+ * `dynamicImports` que não levam a chunks com módulos de `src/admin/`. Mais largo que
+ * `publicShell` (só estáticos): pega também o que o casco baixa sob demanda fora do painel.
+ */
+function publicReachable(b: OutputBundle): OutputChunk[] {
+  const chunks = Object.values(b).filter((f): f is OutputChunk => f.type === "chunk");
+  const byName = new Map(chunks.map((c) => [c.fileName, c]));
+  const entry = chunks.find((c) => c.isEntry);
+  if (!entry) throw new Error("chunk de entrada não encontrado");
+  const seen = new Map<string, OutputChunk>();
+  const visit = (c: OutputChunk) => {
+    if (seen.has(c.fileName)) return;
+    seen.set(c.fileName, c);
+    for (const imp of c.imports) {
+      const next = byName.get(imp);
+      if (next) visit(next);
+    }
+    for (const imp of c.dynamicImports) {
+      const next = byName.get(imp);
+      if (next && !next.moduleIds.some(isAdmin)) visit(next);
+    }
+  };
+  visit(entry);
+  return [...seen.values()];
+}
+
+/** Bibliotecas só do construtor e do painel (R4): nenhuma pode entrar no fecho público. */
+const FORBIDDEN_VENDOR =
+  /node_modules\/(@dnd-kit|prosemirror-|orderedmap|rope-sequence|w3c-keyname|@preact\/signals-core|@radix-ui|radix-ui|lucide-react|zod)/;
+/** Módulos do `shared` só do servidor e do editor (inclusive tudo o que importa Zod). */
+const FORBIDDEN_SHARED =
+  /packages\/shared\/src\/(site\/(style\/(generate|contrast)|migrations|tree|richtext-convert|nodes\/|doc|richtext\.ts)|schemas\/|i18n\/pt-BR)/;
+
+const KB = 1000;
+/** Orçamento do casco público: JS + CSS gzip, sem fontes (FR-039, SC-005, R4 item b). */
+const SHELL_BUDGET = 150 * KB;
+/** Orçamento das fontes `woff2` que um texto em pt-BR baixa (R4 item b). */
+const FONT_BUDGET = 60 * KB;
+/** Caracteres de um texto em pt-BR: o navegador só baixa as faces cujo `unicode-range` os cobre. */
+const PT_BR_SAMPLE = "Aa Zz 09 áàâãéêíóôõúüç ÁÀÂÃÉÊÍÓÔÕÚÜÇ ªº §° “”‘’ – — … •";
+
+const gzipSize = (code: string | Uint8Array) => gzipSync(code).byteLength;
+
+function cssAssetsOf(chunks: OutputChunk[]): OutputAsset[] {
+  const names = new Set(chunks.flatMap((c) => [...(c.viteMetadata?.importedCss ?? [])]));
+  return [...names].map((n) => bundle[n]).filter((f): f is OutputAsset => f?.type === "asset");
+}
+
+const assetText = (a: OutputAsset) =>
+  typeof a.source === "string" ? a.source : new TextDecoder().decode(a.source);
+
+/** `U+0000-00FF, U+0131, U+04??` → intervalos numéricos. */
+function parseUnicodeRange(value: string): [number, number][] {
+  return value.split(",").map((part) => {
+    const r = part.trim().replace(/^U\+/i, "");
+    if (r.includes("?")) {
+      return [Number.parseInt(r.replaceAll("?", "0"), 16), Number.parseInt(r.replaceAll("?", "F"), 16)];
+    }
+    const [a = "", b = a] = r.split("-");
+    return [Number.parseInt(a, 16), Number.parseInt(b, 16)];
+  });
+}
+
+/** Arquivos `woff2` das faces `@font-face` do CSS público que um texto em pt-BR faz baixar. */
+function ptBrFontFiles(css: OutputAsset[]): string[] {
+  const codepoints = [...PT_BR_SAMPLE].map((ch) => ch.codePointAt(0) as number);
+  const files = new Set<string>();
+  for (const sheet of css) {
+    const dir = posix.dirname(sheet.fileName);
+    for (const face of assetText(sheet).matchAll(/@font-face\s*{([^}]*)}/g)) {
+      const body = face[1] ?? "";
+      const range = /unicode-range:([^;}]*)/.exec(body)?.[1];
+      const ranges: [number, number][] = range ? parseUnicodeRange(range) : [[0, 0x10ffff]];
+      if (!codepoints.some((cp) => ranges.some(([a, b]) => cp >= a && cp <= b))) continue;
+      for (const url of body.matchAll(/url\(\s*["']?([^"')]+\.woff2)["']?\s*\)/g)) {
+        const ref = url[1] ?? "";
+        files.add(ref.startsWith("/") ? ref.slice(1) : posix.normalize(posix.join(dir, ref)));
+      }
+    }
+  }
+  return [...files].sort();
+}
 
 beforeAll(async () => {
   outDir = mkdtempSync(join(tmpdir(), "nexhub-web-build-"));
@@ -69,6 +156,47 @@ describe("bundle do site público (FR-061)", () => {
     const html = readFileSync(join(outDir, "index.html"), "utf8");
     expect(html).not.toMatch(/#\/admin/);
     expect(html).toContain('lang="pt-BR"');
+  });
+});
+
+describe("fecho e orçamento do site público (T005, R4, FR-039, SC-005)", () => {
+  it("o fecho público não traz bibliotecas do construtor, módulos do editor no shared nem src/admin", () => {
+    const reach = publicReachable(bundle);
+    for (const c of publicShell(bundle)) expect(reach).toContain(c);
+    const ids = reach.flatMap((c) => c.moduleIds).map(norm);
+    expect(ids.filter((id) => FORBIDDEN_VENDOR.test(id))).toEqual([]);
+    expect(ids.filter((id) => FORBIDDEN_SHARED.test(id))).toEqual([]);
+    expect(ids.filter((id) => id.includes("/src/admin/"))).toEqual([]);
+  });
+
+  it("o fecho não segue os dynamicImports que levam ao painel", () => {
+    const reach = publicReachable(bundle);
+    const entry = reach.find((c) => c.isEntry) as OutputChunk;
+    const targets = entry.dynamicImports
+      .map((n) => bundle[n])
+      .filter((f): f is OutputChunk => f?.type === "chunk");
+    expect(targets.some((c) => c.moduleIds.some(isAdmin))).toBe(true);
+    expect(reach.filter((c) => c.moduleIds.some(isAdmin))).toEqual([]);
+  });
+
+  it(`JS + CSS gzip do casco ≤ ${SHELL_BUDGET / KB} KB, sem as fontes`, () => {
+    const reach = publicReachable(bundle);
+    const js = reach.reduce((n, c) => n + gzipSize(c.code), 0);
+    const css = cssAssetsOf(reach).reduce((n, a) => n + gzipSize(a.source), 0);
+    expect(css).toBeGreaterThan(0);
+    expect(js + css).toBeLessThanOrEqual(SHELL_BUDGET);
+  });
+
+  it(`fontes woff2 que um texto em pt-BR baixa ≤ ${FONT_BUDGET / KB} KB`, () => {
+    const files = ptBrFontFiles(cssAssetsOf(publicReachable(bundle)));
+    expect(files.length).toBeGreaterThan(0);
+    let total = 0;
+    for (const f of files) {
+      const asset = bundle[f];
+      expect(asset?.type, `fonte ${f} citada pelo CSS e ausente do build`).toBe("asset");
+      total += (asset as OutputAsset).source.length;
+    }
+    expect(total).toBeLessThanOrEqual(FONT_BUDGET);
   });
 });
 

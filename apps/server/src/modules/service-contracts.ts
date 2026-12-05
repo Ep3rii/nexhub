@@ -2,7 +2,7 @@
 // Módulos importam daqui apenas tipos; nunca o código de outro módulo (Constituição III).
 
 import type { SettingKey, SettingValue } from "@nexhub/shared";
-import type { AuthUser } from "../core/modules/types.ts";
+import type { AuthUser, SessionChannel } from "../core/modules/types.ts";
 
 export interface SettingsService {
   /** Valor atual (ou padrão) e versão; versão 0 = nunca gravado e sem padrão. */
@@ -49,12 +49,22 @@ export interface AccessService {
   adminRoleId(): number;
   /** Administradores ativos; o bootstrap só cria o primeiro quando não há nenhum. */
   countActiveAdmins(): number;
+  /** Fase 002: a área existe (ativa ou não). Para `site`/`directory` não lerem `access_areas`. */
+  areaExists(id: number): boolean;
+  /** Fase 002: áreas ativas, em ordem de nome (seletores de área do painel). */
+  listActiveAreas(): Array<{ id: number; name: string }>;
+  /**
+   * Fase 002: nomes de exibição por id, **inclusive de usuários desativados** (autoria e
+   * histórico continuam legíveis). Ids inexistentes ficam de fora do mapa.
+   */
+  displayNames(ids: number[]): Map<number, string>;
 }
 
 export interface SessionService {
   create(
     userId: number,
-    meta: { ip: string; userAgent: string },
+    /** `channel` padrão `"panel"`; o login do site cria sessões `"site"` (fase 002). */
+    meta: { ip: string; userAgent: string; channel?: SessionChannel },
   ): {
     token: string;
     sessionId: string;
@@ -67,4 +77,11 @@ export interface SessionService {
   invalidateAll(): number;
   /** Apaga o bloqueio e as falhas de login da conta (recuperação local). */
   unlockUser(username: string): void;
+  /**
+   * Fase 002 (research R15): um módulo de produto declara, no `onBoot`, um provedor de "há
+   * demanda de login no site". O `auth` não conhece quem registra.
+   */
+  registerPublicLoginDemand(provider: () => boolean): void;
+  /** `true` se algum provedor declarou demanda (`loginAvailable` e o login do site). */
+  publicLoginAvailable(): boolean;
 }

@@ -7,7 +7,7 @@ import { DbHandle } from "../../src/core/db/connection.ts";
 import { buildApp } from "../../src/core/http/app.ts";
 import { silentLogger } from "../../src/core/log/index.ts";
 import { bootCore, type Core } from "../../src/core/modules/registry.ts";
-import type { AuthUser, CoreContext, ServerModule } from "../../src/core/modules/types.ts";
+import type { AuthUser, CoreContext, ServerModule, SessionChannel } from "../../src/core/modules/types.ts";
 import { type ModuleOptions, productModules } from "../../src/modules/index.ts";
 import type { AccessService, SessionService } from "../../src/modules/service-contracts.ts";
 import { testDocumentsModule } from "./test-documents.ts";
@@ -68,6 +68,7 @@ export interface TestSession {
   sessionId: string;
   csrfToken: string;
   user: AuthUser;
+  channel: SessionChannel;
 }
 
 export interface RequestOptions {
@@ -179,14 +180,22 @@ export async function createTestApp(opts: TestAppOptions = {}) {
     return user;
   }
 
-  /** Sessão autenticada criada direto pelo serviço de sessão (sem a rota de login da US2). */
-  function loginAs(user: AuthUser): TestSession {
-    const s = ctx.service<SessionService>("auth").create(user.id, { ip: "127.0.0.1", userAgent: "vitest" });
-    return { token: s.token, sessionId: s.sessionId, csrfToken: s.csrfToken, user };
+  /**
+   * Sessão autenticada criada direto pelo serviço de sessão (sem a rota de login da US2).
+   * `channel` padrão `"panel"`; `"site"` simula o login do site público (fase 002).
+   */
+  function loginAs(user: AuthUser, channel: SessionChannel = "panel"): TestSession {
+    const s = ctx
+      .service<SessionService>("auth")
+      .create(user.id, { ip: "127.0.0.1", userAgent: "vitest", channel });
+    return { token: s.token, sessionId: s.sessionId, csrfToken: s.csrfToken, user, channel };
   }
 
-  async function userSession(o: Parameters<typeof createUser>[0] = {}): Promise<TestSession> {
-    return loginAs(await createUser(o));
+  async function userSession(
+    o: Parameters<typeof createUser>[0] & { channel?: SessionChannel } = {},
+  ): Promise<TestSession> {
+    const { channel, ...userOpts } = o;
+    return loginAs(await createUser(userOpts), channel);
   }
 
   function request(method: string, path: string, o: RequestOptions = {}): Promise<Response> {

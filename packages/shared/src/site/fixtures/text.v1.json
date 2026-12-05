@@ -1,0 +1,37 @@
+{
+  "format": 1,
+  "scope": "page",
+  "types": { "Text": 1 },
+  "nodes": [
+    {
+      "id": "txt9a8b7c6d",
+      "type": "Text",
+      "props": {
+        "content": {
+          "v": 1,
+          "blocks": [
+            { "t": "h", "level": 2, "c": [{ "t": "text", "text": "Bem-vindo à intranet" }] },
+            {
+              "t": "p",
+              "c": [
+                { "t": "text", "text": "Leia o " },
+                {
+                  "t": "link",
+                  "link": { "kind": "page", "pageId": 3 },
+                  "c": [{ "t": "text", "text": "regulamento", "b": true }]
+                },
+                { "t": "br" },
+                { "t": "text", "text": "e os avisos.", "i": true }
+              ]
+            },
+            {
+              "t": "ul",
+              "items": [[{ "t": "text", "text": "Primeiro item" }], [{ "t": "text", "text": "Segundo item" }]]
+            }
+          ]
+        }
+      },
+      "style": { "text": { "color": { "token": "text" }, "align": "center" }, "margin": { "bottom": "4" } }
+    }
+  ]
+}

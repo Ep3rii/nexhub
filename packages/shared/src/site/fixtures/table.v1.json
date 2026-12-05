@@ -1,0 +1,23 @@
+{
+  "format": 1,
+  "scope": "page",
+  "types": { "Table": 1 },
+  "nodes": [
+    {
+      "id": "tbl1a2b3c4d",
+      "type": "Table",
+      "props": {
+        "table": {
+          "v": 1,
+          "caption": "Ramais",
+          "header": ["Setor", "Ramal"],
+          "rows": [
+            [{ "text": "RH", "link": { "kind": "page", "pageId": 3 } }, { "text": "1234" }],
+            [{ "text": "TI" }, { "text": "5678" }]
+          ],
+          "rowHeaders": true
+        }
+      }
+    }
+  ]
+}

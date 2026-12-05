@@ -5,6 +5,7 @@ import {
   auditQuerySchema,
 } from "@nexhub/shared";
 import { requireSession } from "../../core/http/app.ts";
+import { CSV_BOM, CSV_EOL, csvField, csvRow } from "../../core/http/csv.ts";
 import type { CoreContext, Router } from "../../core/modules/types.ts";
 import type { AuditRepo } from "./repo.ts";
 
@@ -15,15 +16,11 @@ import type { AuditRepo } from "./repo.ts";
 
 const OUTCOME_LABEL = { success: "sucesso", denied: "recusado", error: "erro" } as const;
 
-/** Campo de CSV com `;`: aspas quando preciso e proteção contra fórmulas (CSV injection). */
-export function csvField(value: string): string {
-  let v = value;
-  if (/^[=+\-@\t\r]/.test(v)) v = `'${v}`;
-  return /[;"\r\n]/.test(v) ? `"${v.replaceAll('"', '""')}"` : v;
-}
+// `csvField` mudou para o núcleo (fase 002, core/http/csv.ts); reexportado para quem o importava daqui.
+export { csvField };
 
 export function csvLine(e: AuditEventDto): string {
-  return [
+  return csvRow([
     e.at,
     e.username,
     e.ip,
@@ -32,9 +29,7 @@ export function csvLine(e: AuditEventDto): string {
     e.itemId ?? "",
     OUTCOME_LABEL[e.outcome],
     JSON.stringify(e.summary),
-  ]
-    .map(csvField)
-    .join(";");
+  ]);
 }
 
 export const CSV_HEADER = "Data/hora (UTC);Usuário;IP;Ação;Recurso;Item;Resultado;Resumo";
@@ -68,7 +63,7 @@ export function auditRoutes(r: Router, ctx: CoreContext, repo: AuditRepo): void 
     const stream = new ReadableStream<Uint8Array>({
       start(controller) {
         // BOM: o Excel abre em UTF-8 com acentos corretos
-        controller.enqueue(encoder.encode(`\uFEFF${CSV_HEADER}\r\n`));
+        controller.enqueue(encoder.encode(`${CSV_BOM}${CSV_HEADER}${CSV_EOL}`));
       },
       pull(controller) {
         let lines = "";
@@ -79,7 +74,7 @@ export function auditRoutes(r: Router, ctx: CoreContext, repo: AuditRepo): void 
             controller.close();
             return;
           }
-          lines += `${csvLine(next.value)}\r\n`;
+          lines += `${csvLine(next.value)}${CSV_EOL}`;
         }
         controller.enqueue(encoder.encode(lines));
       },

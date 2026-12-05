@@ -20,8 +20,49 @@ export const SUITES: Record<"e2e" | "a11y", { root: string; port: number }> = {
   a11y: { root: join(tmpdir(), "nexhub-a11y"), port: 8092 },
 };
 
+type Projects = NonNullable<PlaywrightTestConfig["projects"]>;
+
+/**
+ * Specs do e2e que também rodam no Firefox (research R21): os riscos que dependem do navegador
+ * (CSP, teclado, arrastar e soltar). Os demais e2e e o axe rodam só no Chromium; o Safari fica
+ * no roteiro manual (quickstart, cenário 52).
+ */
+export const FIREFOX_SPECS = /(^|[\\/])editor-(csp|keyboard|dnd)\.spec\.ts$/;
+
+/** Projetos do e2e: todos os specs no Chromium e só os de {@link FIREFOX_SPECS} no Firefox. */
+export const E2E_PROJECTS: Projects = [
+  { name: "chromium", use: { browserName: "chromium" } },
+  { name: "firefox", use: { browserName: "firefox" }, testMatch: FIREFOX_SPECS },
+];
+
+/** Larguras do axe (Celular, Tablet e Computador, as mesmas da prévia do construtor). */
+export const A11Y_VIEWPORTS = [
+  { name: "390", viewport: { width: 390, height: 844 } },
+  { name: "768", viewport: { width: 768, height: 1024 } },
+  { name: "1280", viewport: { width: 1280, height: 720 } },
+] as const;
+
+/**
+ * Specs do axe que rodam só na largura de computador: as telas do painel da 001 (admin.spec.ts),
+ * cujo roteiro muda o estado do servidor (bloqueio, troca obrigatória) e não pode se repetir na
+ * mesma instalação. Os specs da 002 (site e construtor) rodam nas três larguras e precisam
+ * tolerar a repetição (dados próprios por largura ou só leitura).
+ */
+export const A11Y_DESKTOP_ONLY = /(^|[\\/])admin\.spec\.ts$/;
+
+/** Projetos do axe: um por largura, todos no Chromium. */
+export const A11Y_PROJECTS: Projects = A11Y_VIEWPORTS.map(({ name, viewport }) => ({
+  name: `chromium-${name}`,
+  use: { browserName: "chromium" as const, viewport },
+  ...(viewport.width === 1280 ? {} : { testIgnore: A11Y_DESKTOP_ONLY }),
+}));
+
 /** Configuração do Playwright para uma suíte: um worker, porque os testes mudam o mesmo servidor. */
-export function suiteConfig(name: keyof typeof SUITES, testDir: string): PlaywrightTestConfig {
+export function suiteConfig(
+  name: keyof typeof SUITES,
+  testDir: string,
+  projects: Projects = [{ name: "chromium", use: { browserName: "chromium" } }],
+): PlaywrightTestConfig {
   const { root, port } = SUITES[name];
   const serve = join(import.meta.dirname, "serve.mjs");
   const repo = resolve(import.meta.dirname, "../../../..");
@@ -40,7 +81,7 @@ export function suiteConfig(name: keyof typeof SUITES, testDir: string): Playwri
       locale: "pt-BR",
       trace: "retain-on-failure",
     },
-    projects: [{ name: "chromium", use: { browserName: "chromium" } }],
+    projects,
     webServer: {
       command: `node "${serve}" "${root}" ${port}`,
       url: `http://localhost:${port}/api/v1/health`,
