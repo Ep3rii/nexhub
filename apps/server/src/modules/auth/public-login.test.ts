@@ -243,6 +243,35 @@ describe("POST /public/auth/login", () => {
     expect(auditRows(t, "auth.logout").at(-1)).toMatchObject({ username: "teo", summary: { canal: "site" } });
   });
 
+  it("todas as rotas `/public/auth/*` respondem fora das faixas de IP do painel; `/auth/login` não", async () => {
+    const t = await createTestApp({ remoteAddress: "203.0.113.9" });
+    demand(t);
+    const user = await t.createUser({ username: "bia", mustChangePassword: true });
+    expect((await t.request("GET", "/public/auth/csrf")).status).toBe(200);
+    const login = await siteLogin(t, "bia", TEST_PASSWORD);
+    expect(login.status).toBe(200);
+    const { csrfToken } = (await login.json()) as { csrfToken: string };
+    const cookie = `nexhub_session=${sessionToken(login)}`;
+    const session = await t.request("GET", "/public/auth/session", { headers: { cookie } });
+    expect(((await session.json()) as { mustChangePassword: boolean }).mustChangePassword).toBe(true);
+    const pw = await t.request("POST", "/public/auth/password", {
+      headers: { cookie },
+      csrf: csrfToken,
+      body: { currentPassword: TEST_PASSWORD, newPassword: NEW_PASSWORD },
+    });
+    expect(pw.status).toBe(204);
+    const out = await t.request("POST", "/public/auth/logout", { headers: { cookie }, csrf: csrfToken });
+    expect(out.status).toBe(204);
+    expect(
+      t.db.get().prepare("SELECT count(*) AS n FROM auth_sessions WHERE user_id = ?").get(user.id),
+    ).toEqual({ n: 0 });
+    // o login do painel continua sob as faixas
+    const panel = await t.request("POST", "/auth/login", {
+      body: { username: "bia", password: NEW_PASSWORD },
+    });
+    expect(panel.status).toBe(403);
+  });
+
   it("`logout` aceita sessão `panel` e `site`", async () => {
     const t = await createTestApp();
     for (const channel of ["panel", "site"] as const) {
@@ -387,6 +416,8 @@ describe("log da aplicação (research R5)", () => {
       session: s,
       body: { currentPassword: wrong, newPassword: NEW_PASSWORD },
     });
+    // o logger está ligado: sem nenhuma linha, a verificação abaixo passaria por vazio
+    expect(lines.length).toBeGreaterThan(0);
     const all = lines.join("\n");
     for (const secret of ["sigiloso", "sigilosa", TEST_PASSWORD, wrong, NEW_PASSWORD]) {
       expect(all).not.toContain(secret);
