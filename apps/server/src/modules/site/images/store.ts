@@ -110,13 +110,11 @@ export async function storeImage(
     // 4. regrava o temporário com os bytes saneados, fsync e rename atômico
     await writeSynced(tmp, bytes);
     renameSync(tmp, finalPath);
-    if (existing) {
-      deps.db().prepare("UPDATE site_images SET unused_since = NULL WHERE id = ?").run(existing.id);
-      return { image: { ...existing, unused_since: null }, duplicate: true };
-    }
 
     // 5. linha depois do arquivo: nenhuma linha aponta para arquivo inexistente; envio
-    // simultâneo do mesmo conteúdo cai no `ON CONFLICT` e recebe a mesma linha
+    // simultâneo do mesmo conteúdo cai no `ON CONFLICT` e recebe a mesma linha. A linha lida no
+    // passo 3 não é reaproveitada: durante o `await` acima o `site.images.gc` pode tê-la apagado,
+    // e devolver a cópia antiga deixaria o chamador com um id que não existe mais.
     const at = deps.clock().toISOString();
     const inserted = deps
       .db()
@@ -134,9 +132,14 @@ export async function storeImage(
         uploadedBy,
         at,
       );
+    const duplicate = Number(inserted.changes) === 0;
+    if (duplicate) {
+      // a linha já existia (arquivo reposto ou envio simultâneo): reabre a contagem de "sem uso"
+      deps.db().prepare("UPDATE site_images SET unused_since = NULL WHERE sha256 = ?").run(sha256);
+    }
     const row = selectBySha(deps.db(), sha256);
     if (!row) throw new Error("site_images: linha recém-gravada não encontrada");
-    return { image: row, duplicate: Number(inserted.changes) === 0 };
+    return { image: row, duplicate };
   } finally {
     rmSync(tmp, { force: true });
   }

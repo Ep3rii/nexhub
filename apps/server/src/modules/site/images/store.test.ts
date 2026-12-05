@@ -93,6 +93,26 @@ describe("storeImage", () => {
     expect(sha256(new Uint8Array(readFileSync(file)))).toBe(first.image.sha256);
   });
 
+  it("linha apagada pelo gc durante a regravação do arquivo: grava uma linha nova, nunca um id morto", async () => {
+    const t = await createTestApp();
+    const first = await storeImage(deps(t), chunks(fixture("base.png")), null);
+    rmSync(join(t.config.dataDir, IMAGE_DIR, `${first.image.sha256}.png`));
+    // 1ª leitura do banco: a linha existe (arquivo sumido); antes da 2ª, o gc a apaga
+    let calls = 0;
+    const racing: ImageStoreDeps = {
+      ...deps(t),
+      db: () => {
+        calls += 1;
+        if (calls === 2) t.db.get().prepare("DELETE FROM site_images WHERE id = ?").run(first.image.id);
+        return t.db.get();
+      },
+    };
+    const again = await storeImage(racing, chunks(fixture("base.png")), null);
+    expect(again.duplicate).toBe(false);
+    const row = t.db.get().prepare("SELECT id FROM site_images WHERE sha256 = ?").get(first.image.sha256);
+    expect(row).toEqual({ id: again.image.id });
+  });
+
   it("envios simultâneos do mesmo conteúdo dão uma linha só", async () => {
     const t = await createTestApp();
     const results = await Promise.all(
