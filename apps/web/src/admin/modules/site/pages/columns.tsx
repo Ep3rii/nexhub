@@ -67,7 +67,7 @@ export function pageColumns(opts: { review?: boolean } = {}): Column<PageListIte
     cols.push({ key: "review", header: "Revisão", render: (p) => <ReviewText review={p.review} /> });
   }
   cols.push(
-    { key: "owner", header: "Responsável", render: (p) => p.owner.displayName },
+    { key: "owner", header: "Responsável", render: (p) => p.owner?.displayName ?? "—" },
     { key: "updated", header: "Atualizada em", render: (p) => formatDateTime(p.updatedAt) },
   );
   return cols;
