@@ -21,6 +21,7 @@ import {
   remove as treeRemove,
 } from "@nexhub/shared/site/tree";
 import type { z } from "zod";
+import { type MoveDirection, moveTarget } from "./move-commands.ts";
 import { createNode } from "./nodes.ts";
 
 /**
@@ -68,6 +69,8 @@ export type EditorEnv = { palette: Palette; newId?: IdGenerator; now?: () => num
 export type EditorCommand =
   | { type: "insert"; node: NodeType | DocNode | readonly DocNode[]; target: TreeTarget }
   | { type: "move"; id: string; target: TreeTarget }
+  /** Comandos de mover da Estrutura (T084): o destino sai de `moveTarget`. */
+  | { type: MoveDirection; id: string }
   | { type: "remove"; id: string }
   | { type: "duplicate"; id: string }
   | {
@@ -367,6 +370,16 @@ export function applyCommand(state: EditorState, cmd: EditorCommand, env: Editor
     }
     case "move": {
       const r = treeMove(state.doc, cmd.id, cmd.target);
+      if (!r.ok) return fail(r.reason, r.message, r.fields ? { fields: r.fields } : {});
+      return commit(state, r.doc, env, { selection: cmd.id });
+    }
+    case "moveUp":
+    case "moveDown":
+    case "indent":
+    case "outdent": {
+      const t = moveTarget(state.doc, cmd.id, cmd.type);
+      if (!t.ok) return fail(t.reason, t.message);
+      const r = treeMove(state.doc, cmd.id, t.target);
       if (!r.ok) return fail(r.reason, r.message, r.fields ? { fields: r.fields } : {});
       return commit(state, r.doc, env, { selection: cmd.id });
     }
