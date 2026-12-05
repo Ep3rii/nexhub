@@ -383,8 +383,24 @@ test("cópia local com mais de 7 dias é descartada ao abrir o editor (relógio 
   expect(await readCopy(page, key)).toBeNull();
 });
 
+/** Token da sessão de edição aberta da pessoa na página, ou `null`. */
+const openSessionToken = (pageId: number, userId: number) =>
+  withDb(
+    "e2e",
+    (db) =>
+      (
+        db
+          .prepare(
+            `SELECT token FROM site_edit_sessions
+             WHERE target_kind = 'page' AND target_id = ? AND user_id = ? AND closed_at IS NULL`,
+          )
+          .get(pageId, userId) as { token: string } | undefined
+      )?.token ?? null,
+  );
+
 test("troca de área no salvamento automático gera evento novo com campos.area", async () => {
-  const mark = auditMark();
+  let mark = 0;
+  let openToken: string | null = null;
   await withApi("e2e", EDITOR.username, EDITOR.password, async (s) => {
     const p = await api<{ version: number; areaId: number | null; draft: { title: string; doc: unknown } }>(
       s,
@@ -392,13 +408,24 @@ test("troca de área no salvamento automático gera evento novo com campos.area"
       `/site/pages/${ctx.small}`,
     );
     expect(p.areaId).toBeNull();
+    // um salvamento automático sem mudança sensível: há uma sessão aberta antes da troca de área
+    const opened = await api<{ version: number }>(s, "PUT", `/site/pages/${ctx.small}/draft`, {
+      title: p.draft.title,
+      loginOnly: false,
+      doc: p.draft.doc,
+      version: p.version,
+      autosave: true,
+    });
+    openToken = openSessionToken(ctx.small, ctx.editorId);
+    expect(openToken).toMatch(/^[a-z0-9]{12}$/);
+    mark = auditMark();
     // o corpo que o editor envia, com a área nova
     await api(s, "PUT", `/site/pages/${ctx.small}/draft`, {
       title: p.draft.title,
       loginOnly: false,
       areaId: ctx.areaId,
       doc: p.draft.doc,
-      version: p.version,
+      version: opened.version,
       autosave: true,
     });
     // outro salvamento automático logo depois: mesma sessão, sem evento
@@ -416,6 +443,7 @@ test("troca de área no salvamento automático gera evento novo com campos.area"
   expect(events).toHaveLength(1);
   expect(events[0]?.summary.origem).toBe("auto");
   expect(events[0]?.summary.sessao).toMatch(/^[a-z0-9]{12}$/);
+  expect(events[0]?.summary.sessao, "a troca de área abre sessão nova").not.toBe(openToken);
   expect(events[0]?.summary.campos).toEqual({ area: { de: null, para: ctx.areaId } });
 });
 

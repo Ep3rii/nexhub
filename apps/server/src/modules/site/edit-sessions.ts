@@ -201,7 +201,48 @@ export function createEditSessions(deps: EditSessionsDeps) {
     );
   }
 
+  /**
+   * Núcleo do salvamento automático, sem o evento: encerra a vencida da pessoa; com mudança
+   * sensível, encerra a aberta (`metadata`); depois atualiza a aberta ou abre uma nova. Roda dentro
+   * da transação de quem chama.
+   */
+  function track(target: EditTarget, userId: number, rev: number, sensitive: boolean): AutosaveResult {
+    const now = deps.clock();
+    const at = now.toISOString();
+    const [kind, id, key] = targetCols(target);
+    closeExpiredRows(expiredFor(target, userId, now));
+    if (sensitive) closeOpen(target, userId, "metadata", now);
+
+    const open = cached(
+      `SELECT * FROM site_edit_sessions
+       WHERE target_kind = ? AND target_id = ? AND target_key = ? AND user_id = ? AND closed_at IS NULL`,
+    ).get(kind, id, key, userId) as EditSessionRow | undefined;
+    if (open) {
+      cached(
+        "UPDATE site_edit_sessions SET last_save_at = ?, last_rev = ?, saves = saves + 1 WHERE id = ?",
+      ).run(at, rev, open.id);
+      return { sessao: open.token, opened: false };
+    }
+
+    const token = newSessionToken();
+    cached(
+      `INSERT INTO site_edit_sessions (token, target_kind, target_id, target_key, user_id, started_at,
+         last_save_at, first_rev, last_rev, saves)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+    ).run(token, kind, id, key, userId, at, at, rev, rev);
+    return { sessao: token, opened: true };
+  }
+
   return {
+    /**
+     * Salvamento automático de quem grava o próprio evento (o serviço de páginas, que já monta o
+     * `summary` com `slug` e `campos`): mesma regra de `autosave()`, sem gravar a auditoria. O
+     * evento cabe a quem chama quando `opened` é `true`.
+     */
+    track(target: EditTarget, userId: number, rev: number, sensitive: boolean): AutosaveResult {
+      return transaction(db(), () => track(target, userId, rev, sensitive));
+    },
+
     /**
      * Salvamento automático já gravado no rascunho: encerra a sessão vencida da pessoa, se houver;
      * com mudança sensível, encerra a aberta (`metadata`); depois atualiza a aberta ou abre uma
@@ -209,31 +250,10 @@ export function createEditSessions(deps: EditSessionsDeps) {
      */
     autosave(input: AutosaveInput): AutosaveResult {
       return transaction(db(), () => {
-        const now = deps.clock();
-        const at = now.toISOString();
-        const [kind, id, key] = targetCols(input.target);
-        const userId = input.actor.id;
-        closeExpiredRows(expiredFor(input.target, userId, now));
         const sensitive = hasChanges(input.changes);
-        if (sensitive) closeOpen(input.target, userId, "metadata", now);
-
-        const open = cached(
-          `SELECT * FROM site_edit_sessions
-           WHERE target_kind = ? AND target_id = ? AND target_key = ? AND user_id = ? AND closed_at IS NULL`,
-        ).get(kind, id, key, userId) as EditSessionRow | undefined;
-        if (open) {
-          cached(
-            "UPDATE site_edit_sessions SET last_save_at = ?, last_rev = ?, saves = saves + 1 WHERE id = ?",
-          ).run(at, input.rev, open.id);
-          return { sessao: open.token, opened: false };
-        }
-
-        const token = newSessionToken();
-        cached(
-          `INSERT INTO site_edit_sessions (token, target_kind, target_id, target_key, user_id, started_at,
-             last_save_at, first_rev, last_rev, saves)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
-        ).run(token, kind, id, key, userId, at, at, input.rev, input.rev);
+        const tracked = track(input.target, input.actor.id, input.rev, sensitive);
+        if (!tracked.opened) return tracked;
+        const token = tracked.sessao;
 
         const summary: Record<string, unknown> = {
           ...input.summary,
@@ -247,7 +267,7 @@ export function createEditSessions(deps: EditSessionsDeps) {
           summary.campos = campos;
         }
         deps.audit.record({
-          userId,
+          userId: input.actor.id,
           username: input.actor.username,
           ...auditTarget(input.target),
           outcome: "success",
