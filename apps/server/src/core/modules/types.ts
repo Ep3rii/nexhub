@@ -130,7 +130,17 @@ export type PublicFileMount =
       kind: "dir";
       /** Relativo a data/, ex.: "uploads/<módulo>". Só arquivos regulares, sem seguir links. */
       dir: string;
-      lookup(name: string, session: SessionInfo | null): { contentType: string; cache: PublicCache } | null;
+      /**
+       * Decide o acesso (`null` = `404`). Pode ser assíncrono: a decisão pode depender das
+       * permissões da sessão (`ctx.authz`), que são lidas de forma assíncrona.
+       */
+      lookup(
+        name: string,
+        session: SessionInfo | null,
+      ):
+        | { contentType: string; cache: PublicCache }
+        | null
+        | Promise<{ contentType: string; cache: PublicCache } | null>;
     }
   | {
       /** Ex.: "/<módulo>-css". */

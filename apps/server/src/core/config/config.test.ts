@@ -28,6 +28,18 @@ describe("config", () => {
     expect(c.dataDir).toBe(resolve("/inst", "data"));
     expect(c.secure).toBe(false);
     expect(c.uploadMaxBytes).toBe(10 * 1024 ** 3);
+    expect(c.imageMaxBytes).toBe(5 * 1024 ** 2);
+  });
+
+  it("NEXHUB_IMAGE_MAX_BYTES aceita de 1 a 20 MiB (fase 002)", () => {
+    const at = (v: number) => parseConfig({ ...base, NEXHUB_IMAGE_MAX_BYTES: String(v) }, "/inst");
+    expect(at(1024 ** 2).imageMaxBytes).toBe(1024 ** 2);
+    expect(at(20 * 1024 ** 2).imageMaxBytes).toBe(20 * 1024 ** 2);
+    for (const v of [1024 ** 2 - 1, 20 * 1024 ** 2 + 1]) {
+      expect(problems({ ...base, NEXHUB_IMAGE_MAX_BYTES: String(v) }).join()).toMatch(
+        /NEXHUB_IMAGE_MAX_BYTES/,
+      );
+    }
   });
 
   it("exige origem pública em todos os modos", () => {

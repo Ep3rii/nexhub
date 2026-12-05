@@ -156,10 +156,12 @@ interface ServerModule {
         namePattern: RegExp;                 // nome aceito
         kind: "dir";
         dir: string;                         // relativo a data/, ex.: "uploads/site"
-        /** Consulta o banco do módulo e decide o acesso. null = 404. */
+        /** Consulta o banco do módulo e decide o acesso. null = 404. Pode ser assíncrono
+         *  (as permissões da sessão vêm de `ctx.authz`, que é assíncrono). */
         lookup(name: string, session: SessionInfo | null):
           | { contentType: string; cache: PublicCache }
-          | null;
+          | null
+          | Promise<{ contentType: string; cache: PublicCache } | null>;
       }
     | {
         mount: string;                       // "/site-css"

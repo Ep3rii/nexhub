@@ -45,6 +45,7 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
     backupSigningSeed: "A".repeat(43), // 32 bytes em base64url
     logLevel: "error",
     uploadMaxBytes: 1024 ** 3,
+    imageMaxBytes: 5 * 1024 ** 2,
   };
   const merged = { ...base, ...overrides };
   if (overrides.secure === undefined) {
