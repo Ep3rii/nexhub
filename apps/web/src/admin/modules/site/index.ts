@@ -17,6 +17,7 @@ const PagesPage = lazy(() => import("./pages/PagesPage.tsx"));
 const ReviewQueuePage = lazy(() => import("./pages/ReviewQueuePage.tsx"));
 const ImagesPage = lazy(() => import("./images/ImagesPage.tsx"));
 const ReviewCountBadge = lazy(() => import("./ReviewCountBadge.tsx"));
+const PagePreviewScreen = lazy(() => import("./preview/PagePreviewScreen.tsx"));
 
 export const SITE_SCREENS: AdminScreen[] = [
   {
@@ -43,5 +44,12 @@ export const SITE_SCREENS: AdminScreen[] = [
     group: SITE_GROUP,
     requires: { resource: "site.pages", action: "view" },
     Component: ImagesPage,
+  },
+  {
+    // fora do menu: aberta pelo editor e pelas ações da página (T091, FR-018)
+    path: "/admin/site/paginas/:id/previa",
+    title: "Pré-visualizar página",
+    requires: { resource: "site.pages", action: "view" },
+    Component: PagePreviewScreen,
   },
 ];

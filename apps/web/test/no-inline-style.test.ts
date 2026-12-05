@@ -21,6 +21,13 @@ const norm = (p: string) => p.replaceAll("\\", "/");
 
 /** Pastas cobertas, relativas a `apps/web`. */
 const SCOPES = ["src/site", "src/public", "src/admin/modules/site/editor"] as const;
+/**
+ * Pastas só com a análise dos módulos-fonte: a pré-visualização (T091) exibe o site dentro do
+ * painel, com o mesmo `<style nonce>` do canvas. É uma tela do painel (usa a sessão, cujo chunk
+ * traz a Radix), então fica fora da varredura de terceiros dos chunks, que vale para o código que
+ * também roda no site público e para o editor.
+ */
+const SOURCE_ONLY_SCOPES = ["src/admin/modules/site/preview"] as const;
 /** Só `src/site/**` responde à largura da prévia, nunca à da janela (R20, R22). */
 const NO_VIEWPORT_VARIANTS = "src/site";
 /**
@@ -323,7 +330,7 @@ describe("analisador (autoteste)", () => {
 });
 
 describe("sem estilo inline nem HTML injetado (T006, R3, R20)", () => {
-  const sources = SCOPES.flatMap((s) => listSources(join(webRoot, s)));
+  const sources = [...SCOPES, ...SOURCE_ONLY_SCOPES].flatMap((s) => listSources(join(webRoot, s)));
   let buildIds: string[] = [];
   let scopedChunks: OutputChunk[] = [];
 
@@ -363,6 +370,7 @@ describe("sem estilo inline nem HTML injetado (T006, R3, R20)", () => {
 
   it("há módulos-fonte a analisar (o casco público existe)", () => {
     expect(sources.some((p) => p.includes("/src/public/"))).toBe(true);
+    expect(sources.some((p) => p.includes("/src/admin/modules/site/preview/"))).toBe(true);
   });
 
   it("os módulos-fonte não usam style, innerHTML, dangerouslySetInnerHTML nem setAttribute('style')", () => {
