@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { generateKeyring } from "../src/core/crypto/backup-keyring.ts";
 import type { BackupService } from "../src/modules/backup/service.ts";
-import type { SettingsService } from "../src/modules/service-contracts.ts";
+import type { SessionService, SettingsService } from "../src/modules/service-contracts.ts";
 import { IMAGE_GC_JOB_ID } from "../src/modules/site/images/gc.ts";
 import { SEED_HOME_SLUG } from "../src/modules/site/migrations/002.ts";
 import { createTestApp, TEST_PASSWORD, type TestApp, type TestSession } from "./helpers/app.ts";
@@ -597,6 +597,73 @@ const SITE_AUDIT_CASES: PhaseCase[] = [...PAGE_AUDIT_CASES, ...IMAGE_AUDIT_CASES
  */
 const DIRECTORY_AUDIT_CASES: PhaseCase[] = [];
 
+/** Estado compartilhado pelos casos do login do site (rodam em ordem no mesmo app). */
+const siteAuthCase = { cookie: "", csrfToken: "" };
+
+/**
+ * Login do site público (T098; FR-037b, research R15): `auth.login`, `auth.logout` e
+ * `auth.password` pelas rotas `/public/auth/*` levam `{ canal: "site" }` no resumo; a recusa do
+ * Administrador grava `auth.login` negado com `motivo: "perfil_administrador"` (a resposta é o
+ * mesmo `401` da senha errada). A troca de senha pelo site é só a obrigatória.
+ */
+const AUTH_SITE_AUDIT_CASES: PhaseCase[] = [
+  {
+    expected: { action: "auth.login", outcome: "denied", username: "chefe" },
+    summary: { canal: "site", motivo: "perfil_administrador" },
+    async run(env) {
+      // demanda declarada, como o `site` faz com uma página "somente com login" publicada
+      env.t.ctx.service<SessionService>("auth").registerPublicLoginDemand(() => true);
+      const res = await env.t.request("POST", "/public/auth/login", {
+        body: { username: "chefe", password: TEST_PASSWORD },
+      });
+      await okJson(res, 401);
+      expect(res.headers.getSetCookie().some((h) => h.startsWith("nexhub_session="))).toBe(false);
+    },
+  },
+  {
+    expected: { action: "auth.login", outcome: "success", username: "bia" },
+    summary: { canal: "site" },
+    async run(env) {
+      await env.t.createUser({ username: "bia", mustChangePassword: true });
+      const res = await env.t.request("POST", "/public/auth/login", {
+        body: { username: "bia", password: TEST_PASSWORD },
+      });
+      const cookie = res.headers.getSetCookie().find((h) => h.startsWith("nexhub_session=")) ?? "";
+      const body = await okJson(res, 200);
+      expect(body.mustChangePassword).toBe(true);
+      siteAuthCase.cookie = cookie.split(";")[0] as string;
+      siteAuthCase.csrfToken = body.csrfToken as string;
+    },
+  },
+  {
+    expected: { action: "auth.password", outcome: "success", username: "bia" },
+    summary: { canal: "site" },
+    async run(env) {
+      await okJson(
+        await env.t.request("POST", "/public/auth/password", {
+          headers: { cookie: siteAuthCase.cookie },
+          csrf: siteAuthCase.csrfToken,
+          body: { currentPassword: TEST_PASSWORD, newPassword: "Nova-Senha-Da-Bia-2026" },
+        }),
+        204,
+      );
+    },
+  },
+  {
+    expected: { action: "auth.logout", outcome: "success", username: "bia" },
+    summary: { canal: "site" },
+    async run(env) {
+      await okJson(
+        await env.t.request("POST", "/public/auth/logout", {
+          headers: { cookie: siteAuthCase.cookie },
+          csrf: siteAuthCase.csrfToken,
+        }),
+        204,
+      );
+    },
+  },
+];
+
 /** Ações distintas já gravadas com o prefixo (ex.: `site.`). */
 function actionsWithPrefix(t: TestApp, prefix: string): string[] {
   return (
@@ -636,5 +703,9 @@ describe("cobertura da auditoria da fase 002 (FR-035, SC-008)", () => {
 
   it("directory.*: cada ação aparece uma vez, com usuário, ação e resultado corretos", async () => {
     await runPhaseCases("directory.", DIRECTORY_AUDIT_CASES);
+  });
+
+  it('auth.* do login do site: `{ canal: "site" }` e a recusa do Administrador', async () => {
+    await runPhaseCases("auth.", AUTH_SITE_AUDIT_CASES);
   });
 });
