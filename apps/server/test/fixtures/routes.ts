@@ -4,6 +4,8 @@ import { fakePasswords } from "../helpers/app.ts";
 import { insertDocument } from "../helpers/test-documents.ts";
 import { ACCESS_ROUTE_FIXTURES } from "./routes-access.ts";
 import { BACKUP_ROUTE_FIXTURES } from "./routes-backup.ts";
+import { DIRECTORY_ROUTE_FIXTURES } from "./routes-directory.ts";
+import { SITE_ROUTE_FIXTURES } from "./routes-site.ts";
 
 /**
  * Fixtures da varredura de autorização (T035, T114): dados válidos para exercitar cada rota
@@ -37,6 +39,9 @@ export function routeKey(r: Pick<RouteDefinition, "method" | "path">): string {
 const FIXTURE_CURRENT_PASSWORD = "Fixture-Senha-Atual-2026";
 
 const AUTH_ROUTE_FIXTURES = {
+  // token CSRF pré-sessão (T051): público, sob as faixas de IP
+  "GET /auth/csrf": { expect: 200 },
+  // recebe o par pré-sessão pelo automático de `t.request` (helpers/app.ts): chega à senha
   "POST /auth/login": { body: { username: "ninguem", password: "senha-qualquer-123" }, expect: 401 },
   "POST /auth/logout": { expect: 204 },
   "GET /auth/me": { expect: 200 },
@@ -105,6 +110,9 @@ const groups: RouteFixtures[] = [
   SYSTEM_ROUTE_FIXTURES,
   ACCESS_ROUTE_FIXTURES,
   BACKUP_ROUTE_FIXTURES,
+  // fase 002: cada história preenche as suas (T057, T098, T112, T122, T137, T155)
+  SITE_ROUTE_FIXTURES,
+  DIRECTORY_ROUTE_FIXTURES,
   TEST_DOCUMENTS_ROUTE_FIXTURES,
 ];
 

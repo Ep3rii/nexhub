@@ -87,8 +87,12 @@ export interface RouteOptions {
   access: RouteAccess;
   /** Liberada mesmo com troca de senha obrigatória (`me`, `password`, `logout`). */
   allowDuringPasswordChange?: boolean;
-  /** Dispensa o token CSRF (só login); a verificação de `Origin` continua. */
-  csrfTokenExempt?: boolean;
+  /**
+   * Fase 002 (R15a): exige o token CSRF **pré-sessão** (`GET …/csrf`) em vez do token da sessão.
+   * Só nos logins; conferida antes do atalho das rotas `{ public: true }`. O `Origin` continua
+   * conferido antes, no middleware global. Nenhuma rota dispensa o token.
+   */
+  preSessionCsrf?: boolean;
   /** Corpo maior que 1 MB em stream (upload de backup). */
   streamingBody?: boolean;
   /** Sujeita às faixas de IP do painel (FR-010a). Padrão: sim; `false` para o site público e o health. */

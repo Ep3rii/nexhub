@@ -321,3 +321,70 @@ describe("cobertura da auditoria (SC-008)", () => {
     });
   });
 });
+
+// ---------------------------------------------------------------- fase 002 (site e diretório)
+
+/** Ambiente de cada caso da fase 002: app novo, com um administrador logado no painel. */
+interface PhaseEnv {
+  t: TestApp;
+  admin: TestSession;
+  asAdmin(method: string, path: string, body?: unknown): Promise<Response>;
+}
+
+/** Ação que deve gerar exatamente um evento, e a chamada que a produz. */
+interface PhaseCase {
+  expected: Expected;
+  run(env: PhaseEnv): Promise<unknown>;
+}
+
+/**
+ * Seção `site.*` (FR-035): cada história acrescenta aqui as ações que cria, na ordem em que podem
+ * rodar no mesmo app — páginas e revisão, inclusive as recusas por permissão do Autor (T057);
+ * `site.nav|header|footer.update` (manual e automática) e `.publish` (T112); `.restore` (T137);
+ * tema, seções salvas e modelos (T155). Documentos válidos vêm de `./helpers/site-docs.ts`.
+ */
+const SITE_AUDIT_CASES: PhaseCase[] = [];
+
+/**
+ * Seção `directory.*` (FR-035): departamentos, sistemas, categorias, visibilidade e a importação
+ * CSV com um único evento e as contagens (T122).
+ */
+const DIRECTORY_AUDIT_CASES: PhaseCase[] = [];
+
+/** Ações distintas já gravadas com o prefixo (ex.: `site.`). */
+function actionsWithPrefix(t: TestApp, prefix: string): string[] {
+  return (
+    t.db
+      .get()
+      .prepare("SELECT DISTINCT action FROM audit_events WHERE substr(action, 1, ?) = ? ORDER BY action")
+      .all(prefix.length, prefix) as Array<{ action: string }>
+  ).map((r) => r.action);
+}
+
+async function runPhaseCases(prefix: string, cases: PhaseCase[]) {
+  const t = await createTestApp();
+  const admin = t.loginAs(await t.createUser({ role: "admin", username: "chefe" }));
+  const env: PhaseEnv = {
+    t,
+    admin,
+    asAdmin: (method, path, body) =>
+      t.request(method, path, { session: admin, ...(body !== undefined ? { body } : {}) }),
+  };
+  for (const c of cases) {
+    expect(c.expected.action.startsWith(prefix), `${c.expected.action} fora de ${prefix}*`).toBe(true);
+    await expectOneEvent(t, c.expected, () => c.run(env));
+  }
+  // nenhuma ação do prefixo sem caso declarado (nem a semente, nem efeitos colaterais)
+  const declared = new Set(cases.map((c) => c.expected.action));
+  expect(actionsWithPrefix(t, prefix).filter((a) => !declared.has(a))).toEqual([]);
+}
+
+describe("cobertura da auditoria da fase 002 (FR-035, SC-008)", () => {
+  it("site.*: cada ação aparece uma vez, com usuário, ação e resultado corretos", async () => {
+    await runPhaseCases("site.", SITE_AUDIT_CASES);
+  });
+
+  it("directory.*: cada ação aparece uma vez, com usuário, ação e resultado corretos", async () => {
+    await runPhaseCases("directory.", DIRECTORY_AUDIT_CASES);
+  });
+});

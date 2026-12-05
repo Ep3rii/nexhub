@@ -2,6 +2,7 @@
 // Módulos importam daqui apenas tipos; nunca o código de outro módulo (Constituição III).
 
 import type { SettingKey, SettingValue } from "@nexhub/shared";
+import type { DocNode, DocScope } from "@nexhub/shared/site/doc";
 import type { AuthUser, SessionChannel } from "../core/modules/types.ts";
 
 export interface SettingsService {
@@ -84,4 +85,33 @@ export interface SessionService {
   registerPublicLoginDemand(provider: () => boolean): void;
   /** `true` se algum provedor declarou demanda (`loginAvailable` e o login do site). */
   publicLoginAvailable(): boolean;
+}
+
+/** Dados do nó passados ao validador de bloco registrado no `site`. */
+export interface SiteBlockValidatorInfo {
+  /** Caminho do nó no documento (ex.: `nodes[0].children[1].children[0]`). */
+  path: string;
+  scope: DocScope;
+  /** Gravação do rascunho ou publicação. */
+  level: "draft" | "publish";
+}
+
+/**
+ * Recusa de um validador: `null`/`undefined` = aceito; mensagem única ou lista de campos
+ * (relativos ao nó, ex.: `props.categoryIds`). A recusa vira `content_invalid` com o caminho do nó.
+ */
+export type SiteBlockValidatorResult = null | undefined | string | Array<{ field?: string; message: string }>;
+
+export type SiteBlockValidator = (
+  node: DocNode,
+  info: SiteBlockValidatorInfo,
+) => SiteBlockValidatorResult | Promise<SiteBlockValidatorResult>;
+
+/**
+ * Fase 002 (contracts/blocks.md, "Registrar blocos de fases futuras"): outro módulo valida a
+ * configuração dos próprios blocos sem o `site` depender dele (ex.: o `directory` registra o
+ * validador do bloco `Directory` no `onBoot`). Tipo fora da lista fechada de blocos → erro.
+ */
+export interface SiteService {
+  registerBlockValidator(type: string, fn: SiteBlockValidator): void;
 }

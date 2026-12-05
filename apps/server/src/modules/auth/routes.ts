@@ -3,6 +3,7 @@ import type { Context } from "hono";
 import { passwordProblem } from "../../core/crypto/password-policy.ts";
 import { readJson, requireSession } from "../../core/http/app.ts";
 import { AppError } from "../../core/http/errors.ts";
+import { clearPreSessionCsrf, issuePreSessionCsrf } from "../../core/http/precsrf.ts";
 import { clearSessionCookie, setSessionCookie } from "../../core/http/session-middleware.ts";
 import type { AppEnv, CoreContext, Router, SessionInfo } from "../../core/modules/types.ts";
 import type { AccessService, SessionService, SettingsService } from "../service-contracts.ts";
@@ -38,11 +39,16 @@ export function authRoutes(router: Router, ctx: CoreContext, passwords: AuthPass
     role: { id: s.role.id, name: s.role.name, isSystem: s.role.isSystem },
   });
 
+  // token CSRF pré-sessão do login do painel (T051, R15a): par novo a cada chamada, sob as faixas
+  router.get("/auth/csrf", { access: { public: true } }, (c) =>
+    c.json({ csrfToken: issuePreSessionCsrf(c, ctx) }),
+  );
+
   router.post(
     "/auth/login",
     {
       access: { public: true },
-      csrfTokenExempt: true,
+      preSessionCsrf: true,
     },
     async (c) => {
       const body = await readJson(c, loginRequestSchema);
@@ -102,6 +108,8 @@ export function authRoutes(router: Router, ctx: CoreContext, passwords: AuthPass
       if (previous) sessions().destroy(previous.sessionId);
       const s = sessions().create(authUser.id, { ip, userAgent: userAgent(c) });
       setSessionCookie(c, ctx.config, s.token, s.maxAgeSeconds);
+      // o token da sessão assume: o par pré-sessão não vale mais
+      clearPreSessionCsrf(c, ctx);
       ctx.audit.record({
         userId: authUser.id,
         username: authUser.username,

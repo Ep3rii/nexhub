@@ -231,7 +231,10 @@ describe("/users: status, senha temporária e sessões", () => {
 
 describe("/users: escalada de privilégio", () => {
   it("quem gerencia usuários sem ser administrador não mexe em administradores", async () => {
-    const { t, admin, editorRoleId, adminRoleId } = await setup();
+    const { t, admin, adminRoleId } = await setup();
+    // perfil sem permissões: o Editor semeado tem concessões do site (002), que a delegação
+    // impede quem só gerencia usuários de atribuir
+    const commonRoleId = t.createRole("Comum sem permissões");
     const manager = await t.userSession({
       role: (["view", "create", "edit", "delete"] as const).map((action) => ({
         resource: "access.users",
@@ -239,7 +242,7 @@ describe("/users: escalada de privilégio", () => {
         scope: "all" as const,
       })),
     });
-    const plain = await json(await create(t, admin, newUser(editorRoleId)));
+    const plain = await json(await create(t, admin, newUser(commonRoleId)));
 
     const attempts: [string, string, Json | undefined][] = [
       ["POST", "/users", newUser(adminRoleId, { username: "intruso" })],
@@ -260,7 +263,7 @@ describe("/users: escalada de privilégio", () => {
       body: { displayName: "Ajustado", version: plain.version },
     });
     expect(ok.status).toBe(200);
-    expect((await create(t, manager, newUser(editorRoleId, { username: "nova.conta" }))).status).toBe(201);
+    expect((await create(t, manager, newUser(commonRoleId, { username: "nova.conta" }))).status).toBe(201);
   });
 
   it("quem não é administrador não assume contas com perfil mais amplo (senha, edição, exclusão)", async () => {

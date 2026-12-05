@@ -7,6 +7,7 @@ import { z } from "zod";
  */
 
 // Sem `\n` (tratado à parte), sem TAB e sem CR.
+// biome-ignore lint/suspicious/noControlCharactersInRegex: recusar caracteres de controle é o objetivo
 const CONTROL = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]/;
 
 export function hasForbiddenChars(value: string, multiline = false): boolean {
@@ -31,7 +32,9 @@ export function safeText({ min = 0, max, multiline = false }: SafeTextOptions) {
         .max(max, `Use no máximo ${max} caracteres.`)
         .refine(
           (s) => !hasForbiddenChars(s, multiline),
-          multiline ? "Caracteres de controle não são permitidos." : "Use uma só linha, sem caracteres de controle.",
+          multiline
+            ? "Caracteres de controle não são permitidos."
+            : "Use uma só linha, sem caracteres de controle.",
         ),
     );
 }

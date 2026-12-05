@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { E2E_ADMIN } from "./env.ts";
+import { E2E_ADMIN, SUITES } from "./env.ts";
 import { login, runSetup, submitLogin, withDb } from "./helpers.ts";
 
 // Checkpoint da US2 (quickstart 6–8) contra o pacote instalado pelo setup.mjs. Os testes rodam em
@@ -34,6 +34,31 @@ test("entra, vê o painel de administrador e sai", async ({ page }) => {
 
   await page.getByRole("button", { name: "Sair" }).click();
   await expect(page.getByRole("heading", { name: "Entrar no painel" })).toBeVisible();
+  expect((await page.request.get("/api/v1/auth/me")).status()).toBe(401);
+});
+
+test("login pela API exige o token pré-sessão e recusa outra origem (T051, quickstart 53)", async ({
+  page,
+}) => {
+  const data = { username: E2E_ADMIN.username, password };
+  // sem o token (com a origem certa): 403 csrf, antes de conferir a senha
+  const noToken = await page.request.post("/api/v1/auth/login", {
+    data,
+    headers: { Origin: `http://localhost:${SUITES.e2e.port}` },
+  });
+  expect(noToken.status()).toBe(403);
+  expect(((await noToken.json()) as { error: { reason?: string } }).error.reason).toBe("csrf");
+
+  // com o par certo, mas vindo de outro site: 403 pela origem (sem `reason`)
+  const pre = await page.request.get("/api/v1/auth/csrf");
+  expect(pre.status()).toBe(200);
+  const { csrfToken } = (await pre.json()) as { csrfToken: string };
+  const crossSite = await page.request.post("/api/v1/auth/login", {
+    data,
+    headers: { Origin: "http://evil.example", "X-CSRF-Token": csrfToken },
+  });
+  expect(crossSite.status()).toBe(403);
+  expect(((await crossSite.json()) as { error: { reason?: string } }).error.reason).toBeUndefined();
   expect((await page.request.get("/api/v1/auth/me")).status()).toBe(401);
 });
 
