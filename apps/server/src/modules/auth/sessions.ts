@@ -1,7 +1,7 @@
 import { randomToken, sha256Hex } from "../../core/crypto/tokens.ts";
 import type { CoreContext, SessionChannel, SessionInfo, SessionResolver } from "../../core/modules/types.ts";
 import type { AccessService, SessionService, SettingsService } from "../service-contracts.ts";
-import { userKey } from "./attempts.ts";
+import { siteKey, userKey } from "./attempts.ts";
 import { createLoginDemand } from "./login-demand.ts";
 
 const USER_AGENT_MAX = 300;
@@ -58,19 +58,26 @@ export function createSessionService(ctx: Ctx): SessionService {
     destroy(sessionId) {
       db().prepare("DELETE FROM auth_sessions WHERE id_hash = ?").run(sessionId);
     },
-    invalidateUser(userId, exceptSessionId) {
-      const res = db()
-        .prepare("DELETE FROM auth_sessions WHERE user_id = ? AND id_hash IS NOT ?")
-        .run(userId, exceptSessionId ?? null);
+    invalidateUser(userId, exceptSessionId, channel) {
+      const res =
+        channel === undefined
+          ? db()
+              .prepare("DELETE FROM auth_sessions WHERE user_id = ? AND id_hash IS NOT ?")
+              .run(userId, exceptSessionId ?? null)
+          : db()
+              .prepare("DELETE FROM auth_sessions WHERE user_id = ? AND id_hash IS NOT ? AND channel = ?")
+              .run(userId, exceptSessionId ?? null, channel);
       return Number(res.changes);
     },
     invalidateAll() {
       return Number(db().prepare("DELETE FROM auth_sessions").run().changes);
     },
     unlockUser(username) {
-      const key = userKey(username);
-      db().prepare("DELETE FROM auth_lockouts WHERE key = ?").run(key);
-      db().prepare("DELETE FROM auth_login_attempts WHERE key = ? AND success = 0").run(key);
+      // painel e site (fase 002): a recuperação local libera a conta nos dois logins
+      for (const key of [userKey(username), siteKey(username)]) {
+        db().prepare("DELETE FROM auth_lockouts WHERE key = ?").run(key);
+        db().prepare("DELETE FROM auth_login_attempts WHERE key = ? AND success = 0").run(key);
+      }
     },
   };
 }

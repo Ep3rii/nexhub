@@ -5,7 +5,7 @@ import type { SettingsService } from "../service-contracts.ts";
 /**
  * Tentativas de login e bloqueio (T062, FR-013, data-model.md `auth_login_attempts`/`auth_lockouts`).
  *
- * - Chave `u:<usuário normalizado>`, que vale também para nomes inexistentes: o bloqueio não
+ * - Chave `u:<usuário normalizado>` (painel) ou `s:<usuário normalizado>` (site, fase 002), que vale também para nomes inexistentes: o bloqueio não
  *   revela se a conta existe. Não há bloqueio por endereço de origem (decisão de 2026-12-04,
  *   FR-013): numa rede atrás de NAT, erros de pessoas diferentes bloqueariam o login de todos. O
  *   IP de cada tentativa continua na auditoria.
@@ -17,8 +17,20 @@ import type { SettingsService } from "../service-contracts.ts";
 
 type Ctx = Pick<CoreContext, "db" | "clock" | "service">;
 
+function normalizeUsername(username: string): string {
+  return username.normalize("NFKC").trim().toLowerCase();
+}
+
 export function userKey(username: string): string {
-  return `u:${username.normalize("NFKC").trim().toLowerCase()}`;
+  return `u:${normalizeUsername(username)}`;
+}
+
+/**
+ * Chave do login do site público (fase 002, research R15; data-model.md da 002): `s:<usuário>`,
+ * separada da `u:`. Erros no site não bloqueiam o painel, e vice-versa.
+ */
+export function siteKey(username: string): string {
+  return `s:${normalizeUsername(username)}`;
 }
 
 export interface LoginThrottle {

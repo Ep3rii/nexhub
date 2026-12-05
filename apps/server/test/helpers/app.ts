@@ -5,7 +5,7 @@ import type { Action, Scope } from "@nexhub/shared";
 import type { Config } from "../../src/core/config/index.ts";
 import { DbHandle } from "../../src/core/db/connection.ts";
 import { buildApp } from "../../src/core/http/app.ts";
-import { silentLogger } from "../../src/core/log/index.ts";
+import { type Logger, silentLogger } from "../../src/core/log/index.ts";
 import { bootCore, type Core } from "../../src/core/modules/registry.ts";
 import type { AuthUser, CoreContext, ServerModule, SessionChannel } from "../../src/core/modules/types.ts";
 import { type ModuleOptions, productModules } from "../../src/modules/index.ts";
@@ -100,6 +100,8 @@ export interface TestAppOptions {
   remoteAddress?: string;
   /** Banco em arquivo dentro de `dataDir/db` (a restauração fecha e reabre o banco). */
   fileDb?: boolean;
+  /** Logger do núcleo (padrão: descarta tudo); ex.: um `createLogger` com `sink` para conferir linhas. */
+  logger?: Logger;
 }
 
 /** App em memória com SQLite temporário, módulos do produto + `test.documents` (T034). */
@@ -123,7 +125,7 @@ export async function createTestApp(opts: TestAppOptions = {}) {
     ],
     db,
     config,
-    logger: silentLogger,
+    logger: opts.logger ?? silentLogger,
     clock: () => now,
   });
   const ctx: CoreContext = core.ctx;
