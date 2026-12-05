@@ -21,6 +21,7 @@ import {
   remove as treeRemove,
 } from "@nexhub/shared/site/tree";
 import type { z } from "zod";
+import { keepResolvedImage, unresolve } from "../../unresolve.ts";
 import { type MoveDirection, moveTarget } from "./move-commands.ts";
 import { createNode } from "./nodes.ts";
 
@@ -296,11 +297,14 @@ function updateProps(
       children = resizeColumns(node.children ?? [], count, env.newId ?? newNodeId);
     }
   }
-  const parsed = def.props.safeParse(merged);
+  // o rascunho chega resolvido (imagens com `image`, links com `slug`): valida o formato gravado
+  // e devolve a imagem resolvida para o canvas continuar a exibi-la
+  const parsed = def.props.safeParse(unresolve(merged));
   if (!parsed.success) return zodFailure(parsed.error, "props", nodePath(state.doc, cmd.id));
+  const props = keepResolvedImage(merged, parsed.data as Record<string, unknown>);
 
   const next = replaceNode(state.doc, cmd.id, (n) => {
-    const out: DocNode = { ...n, props: parsed.data };
+    const out: DocNode = { ...n, props };
     if (children !== undefined) out.children = children;
     return out;
   }) as Doc;
@@ -329,9 +333,10 @@ function updateAspect(
   let parsedValue: StyleSpec | Responsive | undefined;
   if (value !== undefined) {
     const schema = key === "style" ? styleSpecSchema : responsiveSchema;
-    const parsed = schema.safeParse(value);
+    const parsed = schema.safeParse(unresolve(value));
     if (!parsed.success) return zodFailure(parsed.error, key, nodePath(state.doc, cmd.id));
-    parsedValue = isEmpty(parsed.data) ? undefined : parsed.data;
+    const data = key === "style" ? keepResolvedImage(value, parsed.data, ["bg", "image"]) : parsed.data;
+    parsedValue = isEmpty(data) ? undefined : data;
   }
   const next = replaceNode(state.doc, cmd.id, (n) => {
     const out: DocNode = { ...n };

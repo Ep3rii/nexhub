@@ -13,6 +13,7 @@ import { ApiError, describeError } from "../../../api/client.ts";
 import { useSession } from "../../../session.tsx";
 import { type PageDetail, type ThemeRef, useSiteApi } from "../api.ts";
 import { issueLines } from "../pages/labels.ts";
+import { unresolve } from "../unresolve.ts";
 import {
   AutosaveIndicator,
   AutosaveNotices,
@@ -88,7 +89,8 @@ export function pageDraftBody(req: {
   const body: PageDraft = {
     title: req.content.title,
     loginOnly: req.content.loginOnly,
-    doc: req.content.doc as unknown as PageDraft["doc"],
+    // grava o formato sem os dados resolvidos pela leitura do editor (imagens e links)
+    doc: unresolve(req.content.doc) as unknown as PageDraft["doc"],
     version: req.version,
     autosave: req.autosave,
   };
@@ -294,7 +296,7 @@ function PageEditor({ page, initialDoc, migrated, backHref, onReload }: PageEdit
       // a cópia vem do `localStorage` (dado do navegador, não do servidor): além de migrar, passa
       // pela validação do esquema atual antes de chegar ao modelo e ao canvas
       const opened = openDoc(copy.doc, "page");
-      const checked = opened.ok ? validateDoc(opened.doc, { scope: "page" }) : null;
+      const checked = opened.ok ? validateDoc(unresolve(opened.doc), { scope: "page" }) : null;
       if (!checked?.ok) {
         setNotice(T.recoveredInvalid);
         return;

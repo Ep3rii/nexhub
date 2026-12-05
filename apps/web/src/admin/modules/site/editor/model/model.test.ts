@@ -474,6 +474,75 @@ describe("contraste (research R24)", () => {
     ).toBe(true);
   });
 
+  it("rascunho resolvido (como o servidor entrega ao editor): edita o fundo e as props sem perder a imagem", () => {
+    const e = env();
+    const doc = page();
+    const resolved = { id: 7, src: `/media/site/${"a".repeat(64)}.png`, width: 160, height: 90 };
+    const veil = { color: { token: "black" as const }, opacity: 75 as const };
+    (doc.nodes[0] as DocNode).style = {
+      bg: { image: { imageId: 7, fit: "cover", position: "center", overlay: veil, image: resolved } },
+    } as DocNode["style"];
+    const s0 = createEditorState(doc);
+    const bg = (s: EditorState) => (s.doc.nodes[0] as DocNode).style?.bg?.image as Record<string, unknown>;
+
+    // sem véu: recusado pelo contraste (e não por "Campos não reconhecidos")
+    const { overlay: _veil, ...noVeil } = bg(s0);
+    const refused = applyCommand(
+      s0,
+      { type: "updateStyle", id: "secao0001", style: { bg: { image: noVeil as never } } },
+      e,
+    );
+    expect(refused.ok).toBe(false);
+    if (!refused.ok) expect(refused.reason).toBe("contrast_image_overlay");
+
+    // véu do tema: aceito, e a imagem resolvida continua para o canvas
+    const s1 = ok(
+      applyCommand(
+        s0,
+        {
+          type: "updateStyle",
+          id: "secao0001",
+          style: {
+            bg: { image: { ...bg(s0), overlay: { color: { token: "secondary" }, opacity: 75 } } as never },
+          },
+        },
+        e,
+      ),
+    );
+    expect(bg(s1)).toMatchObject({ imageId: 7, overlay: { color: { token: "secondary" } }, image: resolved });
+
+    // outra imagem: a resolvida antiga não acompanha
+    const s2 = ok(
+      applyCommand(
+        s1,
+        {
+          type: "updateStyle",
+          id: "secao0001",
+          style: { bg: { image: { ...bg(s1), imageId: 8 } as never } },
+        },
+        e,
+      ),
+    );
+    expect(bg(s2).image).toBeUndefined();
+
+    // props de Image com `image` resolvido: a legenda muda e a imagem fica
+    const img: DocNode = {
+      id: "imagem001",
+      type: "Image",
+      props: { imageId: 7, alt: "Fachada", decorative: false, size: "lg", image: resolved },
+    };
+    const withImage: Doc = { ...page(), types: { ...page().types, Image: 1 } };
+    withImage.nodes = [...withImage.nodes, img];
+    const s3 = ok(
+      applyCommand(
+        createEditorState(withImage),
+        { type: "updateProps", id: "imagem001", props: { caption: "Sede" } },
+        e,
+      ),
+    );
+    expect(s3.doc.nodes[2]?.props).toMatchObject({ caption: "Sede", imageId: 7, image: resolved });
+  });
+
   it("problema que já existia não bloqueia outras edições", () => {
     const e = env();
     const doc = page();
