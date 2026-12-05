@@ -384,26 +384,34 @@ test("login do site pela tela com o token pré-sessão e recusa de outra origem 
   expect(cookies.some((c) => c.name.includes("nexhub_session"))).toBe(true);
 
   const before = siteSessions(users.siteUser);
+  const csrfBefore = deniedAudits("auth.csrf");
+  const originBefore = deniedAudits("auth.origin");
   const data = { username: E2E_ACCOUNTS.siteUser.username, password: siteUserPassword };
   // sem o token (origem certa): 403 csrf, antes de conferir a senha
   const noToken = await request.post("/api/v1/public/auth/login", { data, headers: { Origin: ORIGIN } });
   expect(noToken.status()).toBe(403);
   expect((await errorOf(noToken)).reason).toBe("csrf");
+  expect(deniedAudits("auth.csrf")).toBe(csrfBefore + 1);
   // com o par certo, mas vindo de outro site: 403 pela origem (sem `reason`)
   const crossSite = await publicLogin(request, data.username, data.password, {
     Origin: "http://evil.example",
   });
   expect(crossSite.status()).toBe(403);
   expect((await errorOf(crossSite)).reason).toBeUndefined();
+  expect(deniedAudits("auth.origin")).toBe(originBefore + 1);
   expect(siteSessions(users.siteUser)).toBe(before);
-
-  const origin = withDb("e2e", (db) =>
-    db
-      .prepare("SELECT COUNT(*) AS n FROM audit_events WHERE action = 'auth.origin' AND outcome = 'denied'")
-      .get(),
-  ) as { n: number };
-  expect(origin.n).toBeGreaterThan(0);
 });
+
+/** Quantos eventos `denied` da ação há na auditoria. */
+function deniedAudits(action: string): number {
+  return (
+    withDb("e2e", (db) =>
+      db
+        .prepare("SELECT COUNT(*) AS n FROM audit_events WHERE action = ? AND outcome = 'denied'")
+        .get(action),
+    ) as { n: number }
+  ).n;
+}
 
 // ------------------------------------------------------------------ cenário 13
 
