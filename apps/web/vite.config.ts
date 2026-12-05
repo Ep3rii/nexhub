@@ -24,6 +24,13 @@ export default defineConfig({
         manualChunks(id) {
           const p = id.replaceAll("\\", "/");
           if (/\/node_modules\/(react|react-dom|scheduler)\//.test(p)) return "vendor-react";
+          // o Zod e o `zod-config` (JIT desligado) no mesmo chunk, nessa ordem: qualquer chunk
+          // que crie esquemas importa este e só roda depois do `z.config({ jitless: true })`.
+          // Com o `zod-config` no chunk do painel, os chunks importados por ele (cliente da API
+          // com esquemas no topo do módulo) rodavam antes e o teste de JIT do Zod violava a CSP
+          // (`script-src` `eval`, e2e editor-csp; research R3). Só o painel carrega este chunk.
+          if (/\/node_modules\/zod\//.test(p) || p.endsWith("/shared/src/schemas/zod-config.ts"))
+            return "vendor-zod";
           return undefined;
         },
       },
