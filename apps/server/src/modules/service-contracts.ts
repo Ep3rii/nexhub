@@ -73,10 +73,13 @@ export interface SessionService {
     maxAgeSeconds: number;
   };
   destroy(sessionId: string): void;
-  /** Encerra as sessões do usuário, exceto a indicada. */
-  invalidateUser(userId: number, exceptSessionId?: string): number;
+  /**
+   * Encerra as sessões do usuário, exceto a indicada. Com `channel`, só as desse canal (a troca
+   * de senha pelo site encerra as outras sessões `site` e mantém as `panel`; fase 002).
+   */
+  invalidateUser(userId: number, exceptSessionId?: string, channel?: SessionChannel): number;
   invalidateAll(): number;
-  /** Apaga o bloqueio e as falhas de login da conta (recuperação local). */
+  /** Apaga o bloqueio e as falhas de login da conta, no painel e no site (recuperação local). */
   unlockUser(username: string): void;
   /**
    * Fase 002 (research R15): um módulo de produto declara, no `onBoot`, um provedor de "há

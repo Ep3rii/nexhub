@@ -7,12 +7,18 @@ type OutputBundle = Rollup.OutputBundle;
 type OutputChunk = Rollup.OutputChunk;
 
 /**
- * Gera `sw.js` no build (US6, T107a) sem dependências: pré-cache do que o site público carrega
+ * Gera `sw.js` no build (US6, T107a, T109) sem dependências: pré-cache do que o site público carrega
  * de forma estática a partir da entrada (JS + CSS) e dos ícones. Imports dinâmicos (o painel)
  * ficam de fora; se algum módulo de `src/admin` aparecer no casco público, o build falha (FR-061).
  */
 
 export const SW_FILE = "sw.js";
+
+/**
+ * Caminhos que o service worker nunca toca (research R16): dados, imagens e folhas geradas do
+ * site. Nada com esses prefixos entra no pré-cache, e as requisições seguem direto para a rede.
+ */
+export const SW_BYPASS_PREFIXES = ["/api/", "/media/", "/site-css/"] as const;
 
 /** Chunks alcançáveis por imports estáticos a partir da entrada. */
 export function publicShell(bundle: OutputBundle): OutputChunk[] {
@@ -52,11 +58,18 @@ export function pwaPlugin(opts: { iconsDir: string }): Plugin {
       }
       for (const name of readdirSync(opts.iconsDir).sort()) files.add(`/icons/${name}`);
       const list = [...files].sort();
+      const forbidden = list.filter((u) => SW_BYPASS_PREFIXES.some((p) => u.startsWith(p)));
+      if (forbidden.length) {
+        this.error(
+          `O pré-cache do PWA inclui caminhos que nunca vão para o cache (R16): ${forbidden.join(", ")}`,
+        );
+      }
       const version = createHash("sha256").update(list.join("\n")).digest("hex").slice(0, 16);
       const template = readFileSync(join(import.meta.dirname, "service-worker.js"), "utf8");
       const source = template
         .replace("__NEXHUB_SW_VERSION__", version)
-        .replace("/* __NEXHUB_PRECACHE__ */ []", JSON.stringify(list));
+        .replace("/* __NEXHUB_PRECACHE__ */ []", JSON.stringify(list))
+        .replace("/* __NEXHUB_BYPASS__ */ []", JSON.stringify(SW_BYPASS_PREFIXES));
       this.emitFile({ type: "asset", fileName: SW_FILE, source });
     },
   };

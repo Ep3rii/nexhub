@@ -2,9 +2,15 @@ import { type ThemeDoc, themeDocSchema } from "@nexhub/shared/site/theme";
 import type { CoreContext, ServerModule } from "../../core/modules/types.ts";
 import type { SessionService, SiteService } from "../service-contracts.ts";
 import { createSiteContent, type ImageInfo, type SiteContent } from "./content.ts";
+import { createEditSessions, type EditSessions, editSessionJobs } from "./edit-sessions.ts";
+import { createImageAccess, type ImageAccess } from "./images/access.ts";
+import { siteImageJobs } from "./images/gc.ts";
+import { imageRoutes } from "./images/routes.ts";
 import { m001 } from "./migrations/001.ts";
 import { m002 } from "./migrations/002.ts";
+import { publicSiteRoutes } from "./public.routes.ts";
 import { createSiteRepo, type SiteRepo } from "./repo.ts";
+import { siteRoutes } from "./routes.ts";
 import { createStylesheets, type Stylesheets } from "./stylesheets.ts";
 
 /** Peças internas do módulo, uma por contexto (repositório, conteúdo e folhas geradas). */
@@ -13,6 +19,10 @@ export interface SiteInternals {
   content: SiteContent;
   /** Folhas `/site-css/*` (research R4), com o cache LRU do contexto. */
   stylesheets: Stylesheets;
+  /** Sessões de edição do salvamento automático (T071, research R25). */
+  editSessions: EditSessions;
+  /** Acesso às imagens `/media/site/*` pela classe derivada de `site_refs` (research R12). */
+  images: ImageAccess;
 }
 
 const internals = new WeakMap<CoreContext, SiteInternals>();
@@ -43,7 +53,19 @@ export function siteInternals(ctx: CoreContext): SiteInternals {
     log: ctx.logger,
     image: (id) => imageInfo(ctx, id),
   });
-  s = { repo, content, stylesheets };
+  const editSessions = createEditSessions({
+    db: () => ctx.db.get(),
+    prepare: (sql) => ctx.db.prepare(sql),
+    clock: ctx.clock,
+    audit: ctx.audit,
+  });
+  // `ctx.authz` lido a cada pedido: este objeto pode nascer antes de o núcleo montar o `authz`
+  const images = createImageAccess({
+    db: () => ctx.db.get(),
+    repo,
+    authz: { filter: (user, resource, action) => ctx.authz.filter(user, resource, action) },
+  });
+  s = { repo, content, stylesheets, editSessions, images };
   internals.set(ctx, s);
   return s;
 }
@@ -73,8 +95,10 @@ function publishedTheme(repo: SiteRepo): ThemeDoc | null {
  * Módulo `site` (fase 002; data-model.md, "Permissões"): páginas, menu, cabeçalho, rodapé, tema,
  * seções salvas e modelos. Os `defaultGrants` valem só no primeiro registro do recurso; o Editor
  * recebe `delete: all` nas páginas (P12, FR-034). As folhas geradas `/site-css/*` são um
- * `publicFiles` `generated` (T041); rotas, jobs e imagens entram nas tarefas seguintes
- * (T071, T073–T075).
+ * `publicFiles` `generated` (T041); as imagens, um `publicFiles` `dir` em `/media/site` e o job
+ * `site.images.gc` (T073); o job `site.edit_sessions.prune` é da T071; as rotas do painel crescem
+ * nas tarefas seguintes (páginas e pré-visualização na T075); as de imagens, `/site/images`, são da
+ * T074.
  */
 export function createSiteModule(): ServerModule {
   return {
@@ -141,8 +165,26 @@ export function createSiteModule(): ServerModule {
     providers: (ctx) => ({
       areaUsage: [{ countItemsInArea: async (areaId) => siteInternals(ctx).repo.countPagesInArea(areaId) }],
     }),
-    // Folhas de estilo geradas fora de /api, com cache longo (research R4).
-    publicFiles: (ctx) => [siteInternals(ctx).stylesheets.mount()],
+    // Rotas do painel (/site/*): páginas e pré-visualização (T075), histórico de páginas (T076) e
+    // imagens (T074); e do site público (/public/*; T104)
+    routes: (r, ctx) => {
+      siteRoutes(r, ctx);
+      imageRoutes(r, ctx);
+      publicSiteRoutes(r, ctx);
+    },
+    // Folhas de estilo geradas (research R4) e imagens (R12), fora de /api.
+    publicFiles: (ctx) => [siteInternals(ctx).stylesheets.mount(), siteInternals(ctx).images.mount()],
+    // Sessões de edição vencidas e antigas (T071, research R25) e gc das imagens (T073).
+    jobs: (ctx) => [
+      ...editSessionJobs(ctx, () => siteInternals(ctx).editSessions),
+      ...siteImageJobs({
+        db: () => ctx.db.get(),
+        dataDir: ctx.config.dataDir,
+        clock: ctx.clock,
+        audit: ctx.audit,
+        logger: ctx.logger,
+      }),
+    ],
     onBoot(ctx) {
       // Demanda de login no site (research R15): existe página publicada "somente com login".
       const { repo } = siteInternals(ctx);

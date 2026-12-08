@@ -1,0 +1,55 @@
+/*
+ * Estilos do construtor (T090; research R3, R9, R22). Arquivo servido pelo próprio servidor
+ * ('self' na CSP): nada de estilo inline. As cores e espaçamentos vêm das classes do Tailwind do
+ * painel; aqui ficam só regras que as classes não cobrem bem.
+ */
+
+/* Barra de ações fixa no alto da tela enquanto se rola o canvas. O foco que cai nos painéis não
+   fica encoberto por ela (WCAG 2.4.11): o `scroll-margin` dá a folga ao rolar até o elemento. */
+.nx-editor-bar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  padding-block: 0.5rem;
+  background: var(--color-ink-50, #f4f6fb);
+  border-bottom: 1px solid var(--color-ink-200, #e3e8f2);
+}
+
+.nx-editor :focus-visible {
+  scroll-margin-top: 6rem;
+}
+
+/* Painéis laterais roláveis por conta própria em telas largas. */
+@media (min-width: 64rem) {
+  .nx-editor-panel {
+    position: sticky;
+    top: 5.5rem;
+    max-height: calc(100vh - 6.5rem);
+    overflow: auto;
+  }
+
+  .nx-editor-canvas {
+    max-height: calc(100vh - 9rem);
+  }
+}
+
+/*
+ * Menos animação (FR-045): com "reduzir movimento" no sistema, nenhuma transição nem animação no
+ * editor (inclusive o indicador "Salvando…"). A soltura do dnd-kit é desligada pelo adaptador.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .nx-editor *,
+  .nx-editor *::before,
+  .nx-editor *::after {
+    /* biome-ignore lint/complexity/noImportantStyles: precisa vencer as utilidades */
+    animation-duration: 0s !important;
+    /* biome-ignore lint/complexity/noImportantStyles: precisa vencer as utilidades */
+    animation-iteration-count: 1 !important;
+    /* biome-ignore lint/complexity/noImportantStyles: precisa vencer as utilidades */
+    transition-duration: 0s !important;
+    /* biome-ignore lint/complexity/noImportantStyles: precisa vencer as utilidades */
+    transition-delay: 0s !important;
+    /* biome-ignore lint/complexity/noImportantStyles: precisa vencer as utilidades */
+    scroll-behavior: auto !important;
+  }
+}

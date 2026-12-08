@@ -29,6 +29,8 @@ async function setup(remoteAddress?: string) {
   writeFileSync(join(dir, "pub-a.png"), PNG);
   writeFileSync(join(dir, "priv-a.txt"), "segredo");
   writeFileSync(join(dir, "nada.txt"), "sem acesso");
+  writeFileSync(join(dir, "async-pub.png"), PNG);
+  writeFileSync(join(dir, "async-nada.png"), PNG);
   return { t, calls, dir };
 }
 
@@ -118,6 +120,18 @@ describe("publicFiles — variante dir", () => {
       expectCommon(res, DIR_CSP);
       expect(res.headers.get("cache-control")).toBe("no-store");
     }
+  });
+
+  it("lookup assíncrono (Promise): o núcleo espera a decisão do módulo", async () => {
+    const { t } = await setup();
+    const ok = await get(t, `${TEST_FILES_MOUNT}/async-pub.png`);
+    expect(ok.status).toBe(200);
+    expect(new Uint8Array(await ok.arrayBuffer())).toEqual(PNG);
+    expectCommon(ok, DIR_CSP);
+    expect(ok.headers.get("cache-control")).toBe("private, max-age=31536000, immutable");
+    const denied = await get(t, `${TEST_FILES_MOUNT}/async-nada.png`);
+    expect(denied.status).toBe(404);
+    expect(await denied.text()).toBe("");
   });
 
   it("nome fora do namePattern → 404 sem consultar o módulo", async () => {

@@ -1,5 +1,5 @@
 import type { AuthUser, CoreContext, RouteDefinition } from "../../src/core/modules/types.ts";
-import type { AccessService, SettingsService } from "../../src/modules/service-contracts.ts";
+import type { AccessService, SessionService, SettingsService } from "../../src/modules/service-contracts.ts";
 import { fakePasswords } from "../helpers/app.ts";
 import { insertDocument } from "../helpers/test-documents.ts";
 import { ACCESS_ROUTE_FIXTURES } from "./routes-access.ts";
@@ -21,6 +21,16 @@ export interface RouteFixture {
   body?: unknown | ((ctx: CoreContext) => unknown);
   /** Status esperado para o usuário com permissão. */
   expect: number;
+  /**
+   * Fixa o resultado do perfil restrito a área (padrão: o esperado, `403` ou `404`), quando a
+   * resposta certa é outra (ex.: `400` ao criar sem informar uma das áreas do perfil).
+   */
+  expectAreaRestricted?: number;
+  /**
+   * Rotas `{ authenticated: true }` cuja permissão é conferida no serviço (ex.: `POST /site/preview`):
+   * resultado esperado para o usuário autenticado sem nenhuma permissão (padrão: `expect`).
+   */
+  expectNoGrants?: number;
   /** Prepara dados antes da chamada (ex.: cria o item a editar); pode devolver params. */
   setup?: (
     ctx: CoreContext,
@@ -57,6 +67,25 @@ const AUTH_ROUTE_FIXTURES = {
         });
       return undefined;
     },
+  },
+  // login do site público (T105; contracts/api.md "Login no site público"), fora das faixas de IP
+  "GET /public/auth/csrf": { expect: 200 },
+  // com demanda declarada, o par pré-sessão automático de `t.request` leva à recusa de senha
+  "POST /public/auth/login": {
+    body: { username: "ninguem", password: "senha-qualquer-123" },
+    expect: 401,
+    setup(ctx) {
+      ctx.service<SessionService>("auth").registerPublicLoginDemand(() => true);
+      return undefined;
+    },
+  },
+  "POST /public/auth/logout": { expect: 204 },
+  "GET /public/auth/session": { expect: 200 },
+  // sem demanda: `404 site_login_disabled` para qualquer sessão `site` (com demanda, a resposta
+  // dependeria da troca pendente; coberta em src/modules/auth/public-login.test.ts)
+  "POST /public/auth/password": {
+    body: { currentPassword: FIXTURE_CURRENT_PASSWORD, newPassword: "Nova-Senha-Fixture-2026" },
+    expect: 404,
   },
 } satisfies RouteFixtures;
 

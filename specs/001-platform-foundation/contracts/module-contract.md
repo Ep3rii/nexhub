@@ -82,8 +82,12 @@ type PublicFileMount =
       namePattern: RegExp;            // nome aceito; o resto é 404
       kind: "dir";
       dir: string;                    // relativo a data/, ex.: "uploads/site"
-      /** Consulta o banco do módulo e decide o acesso. null = 404. */
-      lookup(name: string, session: SessionInfo | null): { contentType: string; cache: PublicCache } | null;
+      /** Consulta o banco do módulo e decide o acesso. null = 404. Pode devolver uma Promise
+       *  (a decisão pode depender das permissões da sessão, lidas por `ctx.authz`). */
+      lookup(name: string, session: SessionInfo | null):
+        | { contentType: string; cache: PublicCache }
+        | null
+        | Promise<{ contentType: string; cache: PublicCache } | null>;
     }
   | {
       mount: string;                  // ex.: "/site-css"

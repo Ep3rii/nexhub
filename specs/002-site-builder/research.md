@@ -1308,11 +1308,46 @@ substituídas pela D1. As pendências novas, P16 a P20, estão no fim do documen
 | `@dnd-kit/*` 0.x, com versões a cada ~2 semanas | quebra ao atualizar | versão exata e `overrides`; adaptador único; e2e como contrato; atualização só deliberada |
 | Defeitos do protótipo: soltar em coluna vazia, anúncio final | arrasto errado e anúncio confuso | detector de colisão próprio e anúncios do nosso modelo (R9, R22); testes de regressão |
 | Código próprio do editor (≈ 4–6 mil linhas) para manter | custo contínuo | modelo puro testado, componentes pequenos, sem biblioteca de estado |
-| ProseMirror direto ainda não medido sob a CSP real | violação inesperada | `prosemirror-view` só usa CSSOM (lido no código); e2e `editor-csp` como primeira tarefa; TipTap como alternativa |
+| ProseMirror direto ainda não medido sob a CSP real | violação inesperada | **Resolvido (T065, 2026-12-05)**: medido no repositório, 0 violações no Chromium e no Firefox (decisão abaixo); o e2e `editor-csp` segue como contrato |
 | Consultas de contêiner (`@container`) | navegador antigo sem suporte | navegadores evergreen são o alvo da 001 (Chrome 105+, Firefox 110+, Safari 16+) |
 | Troca de tema recusada por contraste em muitos documentos | atrito para quem cuida do tema | "Verificar contraste" antes de publicar, com a lista de onde corrigir |
 | `keepalive` com teto de 64 KiB no navegador (usado só até 60 KiB, R25) | perder o último salvamento ao fechar a aba com documento grande | cópia no `localStorage` (sobrevive ao fechamento da aba), aviso `beforeunload` e "Recuperar alterações não salvas" (FR-017a) |
 | Canvas com 200 nós e 4 níveis | lentidão ao arrastar | memorização por identidade; meta de desempenho no plano; medição no e2e |
+
+### Decisão: ProseMirror direto × TipTap 3.35.1 (T065, 2026-12-05)
+
+- **Decisão**: **ProseMirror direto** (os 8 pacotes `prosemirror-*` de R6, versões exatas). O
+  TipTap 3.35.1 fica descartado; a tabela "Primary Dependencies" e o Constitution Check VI do
+  plan.md e as listas de pacotes de T002, T003, T005 e T170 não mudam.
+- **Medição no repositório** (spike `editor/spike/CspProbe.tsx`, rota `#/admin/site/sonda-csp`,
+  com o `DndRoot` mínimo e o `RichTextField` mínimo; `apps/server/test/e2e/editor-csp.spec.ts`
+  contra o servidor real instalado pelo `setup.mjs`, CSP global sem mudança):
+  - Chromium e Firefox: **0 `securitypolicyviolation`** e 0 mensagens de CSP no console na carga
+    da tela, no arrasto com mouse, no arrasto com teclado e na digitação com negrito (Ctrl+B),
+    itálico (barra), novo parágrafo e desfazer no campo; repetido 3 vezes em cada navegador;
+  - durante o arrasto com mouse, as regras do `StyleInjector` entram num `<style>` **com** o
+    nonce da resposta (o e2e confere), o que confirma o caminho do nonce nativo (R3);
+  - casos negativos no painel e no site: `<style>` por `innerHTML` e `setAttribute("style")`
+    continuam bloqueados (`style-src-elem` e `style-src-attr`) e o estilo não se aplica;
+    nenhuma resposta tem CSP com `'unsafe-inline'`;
+  - orçamento do construtor (`bundle.test.ts`): dnd-kit + ProseMirror + spike ≈ **105 KB** gzip
+    (JS 104,4 KB + CSS 0,4 KB), contra o teto de 250 KB.
+- **Achado do spike (corrigido)**: a primeira medição acusou uma violação de `script-src`
+  (`eval`) já na carga do painel, que **não vinha** do dnd-kit nem do ProseMirror: o Zod 4, ao
+  criar cada esquema de objeto, testa `Function("")` para decidir se compila o validador (JIT).
+  A correção é desligar o JIT no painel (`z.config({ jitless: true })` em
+  `packages/shared/src/schemas/zod-config.ts`, primeiro import de `apps/web/src/admin/index.tsx`,
+  antes de qualquer esquema ser criado). O servidor não importa o módulo e mantém o JIT. A CSP
+  não ganhou `'unsafe-eval'`.
+- **Por que não o TipTap**: o resultado sob a CSP é o mesmo (0 violações), então o critério de
+  desempate de R6 vale: uma camada a mais (≈ 13 pacotes, com os mesmos `prosemirror-*` dentro
+  de `@tiptap/pm`) sem ganho de segurança nem de tamanho para o esquema pequeno da AST.
+- **Atenção para as próximas tarefas**: o teste estático `no-inline-style.test.ts` olha os
+  chunks com código do editor e o que eles importam estaticamente. Importar `admin/modules/
+  common.tsx` ou `ui/index.ts` no editor traz junto o chunk com a Radix (`@radix-ui/react-select`
+  usa `dangerouslySetInnerHTML` num `<style nonce>`), fora das exceções registradas de terceiros;
+  o spike evitou esses imports. Quando o editor precisar desses componentes, a exceção (ou a
+  divisão do chunk) tem de ser decidida e registrada no teste e em contracts/blocks.md.
 
 ## Pendências do responsável
 

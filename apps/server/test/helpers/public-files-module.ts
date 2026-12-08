@@ -7,7 +7,8 @@ import type { PublicCache, ServerModule, SessionInfo } from "../../src/core/modu
  * Regra de acesso (decidida aqui, como faria um módulo real):
  * - nome começando com `pub` → público (`immutable`);
  * - `priv` → exige sessão de qualquer canal sem troca de senha pendente (`no-store`);
- * - qualquer outro → `null` (404).
+ * - `async-pub` → público, decidido de forma assíncrona (`lookup` devolve uma Promise);
+ * - qualquer outro → `null` (404; `async-…` também assíncrono).
  */
 
 export const TEST_FILES_DIR = "uploads/test-files";
@@ -38,6 +39,15 @@ export function publicFilesTestModule(calls: PublicFilesCall[] = []): ServerModu
         dir: TEST_FILES_DIR,
         lookup(name, session) {
           calls.push({ kind: "dir", name, session });
+          if (name.startsWith("async")) {
+            return new Promise((res) =>
+              setTimeout(
+                () =>
+                  res(name.startsWith("async-pub") ? { contentType: "image/png", cache: "immutable" } : null),
+                1,
+              ),
+            );
+          }
           const cache = decide(name, session);
           if (!cache) return null;
           return { contentType: name.endsWith(".png") ? "image/png" : "text/plain; charset=utf-8", cache };

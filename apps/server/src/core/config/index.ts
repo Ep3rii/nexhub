@@ -56,6 +56,13 @@ const envSchema = z
       .int()
       .min(1024 * 1024)
       .default(10 * 1024 ** 3),
+    // fase 002: limite de envio de imagem do site (contracts/config.md da 001), 1 a 20 MiB
+    NEXHUB_IMAGE_MAX_BYTES: z.coerce
+      .number()
+      .int()
+      .min(1024 * 1024)
+      .max(20 * 1024 * 1024)
+      .default(5 * 1024 * 1024),
   })
   .superRefine((e, ctx) => {
     if (e.NEXHUB_TRANSPORT === "https") {
@@ -92,6 +99,8 @@ export interface Config {
   backupSigningSeed: string;
   logLevel: "debug" | "info" | "warn" | "error";
   uploadMaxBytes: number;
+  /** Fase 002: limite de envio de imagem do site (`NEXHUB_IMAGE_MAX_BYTES`). */
+  imageMaxBytes: number;
 }
 
 export class ConfigError extends Error {
@@ -139,6 +148,7 @@ export function parseConfig(env: Record<string, string | undefined>, baseDir: st
     backupSigningSeed: e.NEXHUB_BACKUP_SIGNING_SEED,
     logLevel: e.NEXHUB_LOG_LEVEL,
     uploadMaxBytes: e.NEXHUB_UPLOAD_MAX_BYTES,
+    imageMaxBytes: e.NEXHUB_IMAGE_MAX_BYTES,
   };
 }
 

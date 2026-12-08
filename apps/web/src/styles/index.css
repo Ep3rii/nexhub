@@ -45,6 +45,87 @@
   outline-color: var(--color-accent);
 }
 
+/*
+ * Casco do site público (T110; research R20; FR-042, FR-045). As cores vêm do tema publicado
+ * (variáveis `--nx-*` em `.nx-site`, folha gerada); aqui só o que não depende do tema.
+ */
+
+/* Contêiner de consulta `nx`: blocos, menu e casco respondem à largura dele (`@md/nx:`…), não à
+   da janela, para a mesma folha valer no site e na prévia do painel. */
+.nx-site {
+  container: nx / inline-size;
+}
+
+/* WCAG 2.4.11: a rolagem até um elemento focado reserva a altura do cabeçalho. O cabeçalho do
+   site fica no fluxo (não é fixo), então a reserva é só a folga do anel de foco; quem fixar o
+   cabeçalho define `--nx-header-h` com a altura dele. */
+html:has(.nx-site) {
+  scroll-padding-top: calc(var(--nx-header-h, 0px) + 0.5rem);
+}
+
+/* Anel de foco de duas cores (contorno escuro e halo claro): visível sobre qualquer cor livre
+   escolhida no tema ou nos estilos dos nós (FR-042, WCAG 2.4.7 / 2.4.13). */
+.nx-site :focus-visible {
+  outline: 3px solid #0c0e2e;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px #ffffff;
+}
+
+/* O `<main tabindex="-1">` recebe o foco a cada navegação, mas não é um controle: sem anel. */
+.nx-site .nx-main:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+/* "Pular para o conteúdo": fora da tela até receber o foco. */
+.nx-skip {
+  position: absolute;
+  left: 0.5rem;
+  top: 0.5rem;
+  z-index: 50;
+  padding: 0.5rem 1rem;
+  border-radius: var(--nx-radius-sm, 0.25rem);
+  background: #ffffff;
+  color: #0c0e2e;
+  font-weight: 600;
+  transform: translateY(-200%);
+}
+.nx-skip:focus,
+.nx-skip:focus-visible {
+  transform: none;
+}
+
+/* WCAG 2.5.8: alvos do menu e das ações do cabeçalho com pelo menos 24 × 24 px. */
+.nx-site nav a,
+.nx-site nav button,
+.nx-site .nx-header a,
+.nx-site .nx-header button {
+  min-width: 24px;
+  min-height: 24px;
+}
+
+/* FR-045: com menos movimento, transições e animações do casco, do menu e do bloco Diretório
+   ficam com duração 0 (o !important vence as utilidades do Tailwind). */
+@media (prefers-reduced-motion: reduce) {
+  html:has(.nx-site) {
+    scroll-behavior: auto;
+  }
+  .nx-site *,
+  .nx-site *::before,
+  .nx-site *::after {
+    /* biome-ignore lint/complexity/noImportantStyles: precisa vencer as utilidades */
+    transition-duration: 0s !important;
+    /* biome-ignore lint/complexity/noImportantStyles: precisa vencer as utilidades */
+    transition-delay: 0s !important;
+    /* biome-ignore lint/complexity/noImportantStyles: precisa vencer as utilidades */
+    animation-duration: 0s !important;
+    /* biome-ignore lint/complexity/noImportantStyles: precisa vencer as utilidades */
+    animation-delay: 0s !important;
+    /* biome-ignore lint/complexity/noImportantStyles: precisa vencer as utilidades */
+    animation-iteration-count: 1 !important;
+  }
+}
+
 /* Quem pede menos movimento não vê animações (WCAG 2.3.3); !important é necessário para
    vencer as utilidades do Tailwind. */
 @media (prefers-reduced-motion: reduce) {
