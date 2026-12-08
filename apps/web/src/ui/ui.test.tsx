@@ -124,11 +124,27 @@ describe("Table", () => {
     expect(q(el, "tbody th").getAttribute("scope")).toBe("row");
     const [prev, next] = [...el.querySelectorAll("nav button")] as HTMLButtonElement[];
     expect(el.textContent).toContain("Página 1 de 3");
-    expect(prev?.disabled).toBe(true);
+    expect(prev?.getAttribute("aria-disabled")).toBe("true");
+    act(() => prev?.click());
+    expect(el.textContent).toContain("Página 1 de 3");
     act(() => next?.click());
     act(() => next?.click());
     expect(el.textContent).toContain("Página 3 de 3");
-    expect(next?.disabled).toBe(true);
+    expect(next?.getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("carregando, os botões de página ignoram o clique sem perder o foco", () => {
+    const onPageChange = vi.fn();
+    const pagination = { page: 2, pageSize: 2, total: 5, onPageChange };
+    const el = render(
+      <Table caption="X" columns={[]} rows={rows} rowKey={(r) => r.id} busy pagination={pagination} />,
+    );
+    for (const button of el.querySelectorAll<HTMLButtonElement>("nav button")) {
+      button.focus();
+      act(() => button.click());
+      expect(document.activeElement).toBe(button);
+    }
+    expect(onPageChange).not.toHaveBeenCalled();
   });
 
   it("mostra mensagem quando vazia", () => {

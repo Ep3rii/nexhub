@@ -1,10 +1,7 @@
 import type { DirectoryCsvKind } from "@nexhub/shared/schemas/directory-csv";
-import { useRef, useState } from "react";
 import { useToast } from "../../../ui/index.ts";
-import { describeError } from "../../api/client.ts";
-import { saveFile } from "../../api/save-file.ts";
-import { useSession } from "../../session.tsx";
-import type { Problem } from "../common.tsx";
+import type { DownloadedFile } from "../../api/client.ts";
+import { type CsvDownload, useCsvDownload } from "./useCsvDownload.ts";
 
 const FALLBACK_FILE_NAMES: Record<DirectoryCsvKind, string> = {
   departments: "diretorio-departamentos.csv",
@@ -25,39 +22,18 @@ function exportedRowsMessage(kind: DirectoryCsvKind, totalRows: string | null): 
   return `${count.toLocaleString("pt-BR")} ${count === 1 ? one : many} no arquivo.`;
 }
 
-export interface DirectoryExport {
-  /** Planilha sendo baixada; `null` = nenhuma. */
-  exportingKind: DirectoryCsvKind | null;
-  problem: Problem | null;
-  exportDirectory: (kind: DirectoryCsvKind) => Promise<void>;
-}
-
-/** Exportação do diretório em CSV (FR-027a), um download por vez. */
-export function useDirectoryExport(): DirectoryExport {
-  const { api } = useSession();
+/** Exportação do diretório em CSV (FR-027a). */
+export function useDirectoryExport(): CsvDownload {
   const toast = useToast();
-  const [exportingKind, setExportingKind] = useState<DirectoryCsvKind | null>(null);
-  const [problem, setProblem] = useState<Problem | null>(null);
-  // o estado só muda no próximo desenho da tela; a referência barra o segundo clique na hora
-  const downloading = useRef(false);
 
-  async function exportDirectory(kind: DirectoryCsvKind): Promise<void> {
-    if (downloading.current) return;
-    downloading.current = true;
-    setExportingKind(kind);
-    setProblem(null);
-    try {
-      const file = await api.download("/directory/export.csv", { query: { kind } });
-      saveFile(file.blob, file.fileName ?? FALLBACK_FILE_NAMES[kind]);
-      const description = exportedRowsMessage(kind, file.headers.get("x-total-rows"));
-      toast({ title: "Exportação concluída", variant: "success", ...(description ? { description } : {}) });
-    } catch (err) {
-      setProblem(describeError(err));
-    } finally {
-      downloading.current = false;
-      setExportingKind(null);
-    }
+  function announceExport(kind: DirectoryCsvKind, file: DownloadedFile): void {
+    const description = exportedRowsMessage(kind, file.headers.get("x-total-rows"));
+    toast({ title: "Exportação concluída", variant: "success", ...(description ? { description } : {}) });
   }
 
-  return { exportingKind, problem, exportDirectory };
+  return useCsvDownload({
+    path: "/directory/export.csv",
+    fallbackFileNames: FALLBACK_FILE_NAMES,
+    onSaved: announceExport,
+  });
 }

@@ -41,10 +41,12 @@ async function call(t: TestApp, route: RouteDefinition, session: TestSession | u
   // anônimo também precisa de um item real (senão o 404 mascararia o 401)
   const actor = session?.user ?? (await t.createUser({ role: "admin" }));
   const params = { ...f.params, ...((await f.setup?.(t.ctx, actor)) ?? {}) };
+  const query = typeof f.query === "function" ? await f.query(t.ctx, actor) : f.query;
   return t.request(route.method, fillPath(route.path, params), {
     ...(session ? { session } : {}),
     ...(f.body !== undefined ? { body: typeof f.body === "function" ? f.body(t.ctx) : f.body } : {}),
-    ...(f.query ? { query: f.query } : {}),
+    ...(f.rawBody ? { rawBody: f.rawBody } : {}),
+    ...(query ? { query } : {}),
   });
 }
 

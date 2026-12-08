@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { directoryNode, pageDoc, sectionNode, textNode } from "../helpers/site-docs.ts";
+import { clearDirectory } from "./directory-cleanup.ts";
 import { restoreAdminPassword, saveDraftPage } from "./editor-helpers.ts";
 import {
   api,
@@ -25,26 +26,6 @@ const SYSTEMS = "Sistemas E2E";
 
 const asEditor = <T>(fn: Parameters<typeof withApi<T>>[3]) =>
   withApi("e2e", editor.username, editor.password, fn);
-
-/** Apaga tudo do diretório: os outros specs esperam o cadastro vazio. */
-async function clearDirectory() {
-  await asEditor(async (s) => {
-    for (const path of ["systems", "departments", "categories"]) {
-      const query = path === "categories" ? "" : "?pageSize=100";
-      const { items } = await api<{ items: Array<{ id: number }> }>(s, "GET", `/directory/${path}${query}`);
-      for (const { id } of items) {
-        // a versão muda quando um item ligado é apagado: lê de novo antes de cada exclusão
-        const now = await api<{ items: Array<{ id: number; version: number }> }>(
-          s,
-          "GET",
-          `/directory/${path}${query}`,
-        );
-        const version = now.items.find((i) => i.id === id)?.version;
-        await api(s, "DELETE", `/directory/${path}/${id}?version=${version}`);
-      }
-    }
-  });
-}
 
 async function open(page: Page, name: string, heading = name) {
   await page
@@ -74,10 +55,10 @@ async function fillDepartment(page: Page, name: string, acronym: string) {
 test.beforeAll(async () => {
   await restoreAdminPassword("e2e");
   await withAdminApi("e2e", (s) => seedAccounts(s));
-  await clearDirectory();
+  await asEditor(clearDirectory);
 });
 
-test.afterAll(clearDirectory);
+test.afterAll(() => asEditor(clearDirectory));
 
 test("o Editor cadastra, busca, reordena, desativa e exclui (cenário 24, cadastro)", async ({ page }) => {
   await login(page, editor.username, editor.password);
@@ -185,7 +166,7 @@ test("o bloco Diretório entra pelo editor, e o visitante busca no site (cenári
   page,
   browser,
 }) => {
-  await clearDirectory();
+  await asEditor(clearDirectory);
   await withAdminApi("e2e", (s) => seedDirectory(s));
   const draft = await asEditor((s) =>
     saveDraftPage(s, {

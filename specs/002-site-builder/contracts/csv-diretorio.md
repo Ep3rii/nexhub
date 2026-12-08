@@ -54,8 +54,9 @@ importação nunca a altera.
 
 ## Regras de casamento e do plano
 
-1. Cada linha é limpa (espaços nas pontas e NFC) e o `'` inicial é retirado quando vem antes de
-   `= + - @` (desfaz a proteção da exportação). Depois a linha é validada com o **mesmo esquema
+1. Cada linha é limpa (espaços nas pontas e NFC, menos o `endereco`, que não é normalizado em NFC) e
+   **um** `'` inicial é retirado quando, depois dele e de outros `'`, vem `= + - @` (desfaz a
+   proteção da exportação). Depois a linha é validada com o **mesmo esquema
    Zod** do formulário do painel.
 2. A linha casa com um item existente pela chave: `sigla` nos departamentos e `nome` nos
    sistemas.
@@ -75,7 +76,7 @@ importação nunca a altera.
    - coluna obrigatória ausente;
    - coluna desconhecida;
    - coluna repetida.
-8. **`planHash`**: SHA-256 da lista ordenada de `{ linha, ação, chave, valores normalizados }`,
+8. **`planHash`**: SHA-256 da lista ordenada de `{ linha, ação, chave, valores normalizados, mudanças }`,
    mais as categorias a criar e o `version` atual de cada item que vai ser atualizado.
 
    Na confirmação, o servidor recalcula. Se outra pessoa alterou um desses itens no intervalo, ou
@@ -123,6 +124,8 @@ importação nunca a altera.
   recebe `'` na frente. É a função `csvField` da fase 001, movida para
   `apps/server/src/core/http/csv.ts` junto com um `csvRow(fields: string[])` genérico e o leitor
   RFC 4180. O `csvLine(AuditEventDto)` da auditoria continua em `modules/audit`.
+- **Ida e volta**: uma célula que já começa com um ou mais `'` seguidos de `= + - @` recebe mais um
+  `'`, que a importação retira (só no diretório; `csvField` não muda).
 - `Content-Type: text/csv; charset=utf-8` e
   `Content-Disposition: attachment; filename="diretorio-<departamentos|sistemas>-AAAA-MM-DD.csv"`.
   O cabeçalho `X-Total-Rows` traz a quantidade de linhas.

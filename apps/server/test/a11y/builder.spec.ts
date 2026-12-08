@@ -138,3 +138,15 @@ test("cadastro do diretório sem violações", async ({ page }) => {
   await expect(page.getByRole("dialog", { name: "Nova categoria" })).toBeVisible();
   await expectNoViolations(page, "diretório: nova categoria");
 });
+
+test("conferência da planilha do diretório sem violações", async ({ page }) => {
+  await page.goto("/#/admin/diretorio/planilhas");
+  await page.getByLabel("Escolher arquivo").setInputFiles({
+    name: "departamentos.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from("sigla;nome;categoria;email\nA11Y;Acessibilidade;Nova;\nRUIM;Recusado;;sem-arroba"),
+  });
+  await page.getByRole("button", { name: "Conferir planilha" }).click();
+  await expect(page.getByRole("button", { name: "Importar 1 item", exact: true })).toBeVisible();
+  await expectNoViolations(page, "diretório: conferência da planilha");
+});
