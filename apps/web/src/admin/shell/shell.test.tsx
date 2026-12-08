@@ -43,7 +43,8 @@ describe("casca do painel", () => {
         json(200, { user: me().user, csrfToken: "csrf-1", mustChangePassword: false }),
     });
     const el = await render("/admin");
-    await submitLogin(el, "admin", "Senha-Correta-2026");
+    const password = "Senha-Correta-2026";
+    await submitLogin(el, "admin", password);
 
     expect(text(el)).toContain("Olá, Ana Admin");
     expect(text(el)).toContain("(Administrador)");
@@ -57,6 +58,7 @@ describe("casca do painel", () => {
       "Departamentos",
       "Sistemas",
       "Categorias",
+      "Planilhas (CSV)",
       "Visibilidade dos campos",
       "Usuários",
       "Perfis e permissões",
@@ -69,10 +71,7 @@ describe("casca do painel", () => {
     const login = fetch.mock.calls.find(
       ([u, i]) => String(u).endsWith("/auth/login") && i?.method === "POST",
     );
-    expect(JSON.parse(String(login?.[1]?.body))).toEqual({
-      username: "admin",
-      password: "Senha-Correta-2026",
-    });
+    expect(JSON.parse(String(login?.[1]?.body))).toEqual({ username: "admin", password });
     // token CSRF pré-sessão (T051): buscado logo antes do envio e mandado no cabeçalho
     expect(new Headers(login?.[1]?.headers).get("x-csrf-token")).toBe("pre-1");
     const keys = fetch.mock.calls.map(

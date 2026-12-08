@@ -5,8 +5,8 @@ import type { RouteFixtures } from "./routes.ts";
 /**
  * Fixtures das rotas do módulo `directory` para a varredura de autorização (T044, T122;
  * research.md, "Fixtures"; quickstart, cenário 8): categorias, departamentos, sistemas, ordem,
- * opções de área e visibilidade dos campos. O CSV (com a matriz da regra 10 de
- * contracts/csv-diretorio.md) entra aqui com as rotas dele.
+ * opções de área, visibilidade dos campos e exportação em CSV. A importação (com a matriz da regra
+ * 10 de contracts/csv-diretorio.md) e a planilha de exemplo entram aqui com as rotas delas.
  */
 
 /** Siglas e nomes únicos: cada chamada da varredura cria o próprio item (`version` 1). */
@@ -83,6 +83,7 @@ export const DIRECTORY_ROUTE_FIXTURES = {
     },
   },
   "GET /directory/area-options": { expect: 200 },
+  "GET /directory/export.csv": { query: { kind: "departments" }, expect: 200 },
 
   "GET /directory/visibility": { expect: 200 },
   "PUT /directory/visibility": {

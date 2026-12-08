@@ -2,17 +2,11 @@ import {
   type DirectoryVisibilitySettings,
   directoryVisibilitySettingsSchema,
 } from "@nexhub/shared/schemas/directory-visibility";
-import {
-  type FormEvent,
-  type KeyboardEvent,
-  type MouseEvent,
-  type ReactElement,
-  useCallback,
-  useRef,
-} from "react";
+import { type FormEvent, type MouseEvent, type ReactElement, useCallback, useRef } from "react";
 import { Button, FormErrors } from "../../../ui/index.ts";
 import { useSession } from "../../session.tsx";
 import { Loading, PageHeader, ProblemAlert, useLoad } from "../common.tsx";
+import { ignoreHeldEnter } from "./held-enter.ts";
 import { useVisibilityForm, VISIBILITY_PATH } from "./useVisibilityForm.ts";
 import { VisibilityConflictNotice } from "./VisibilityConflictNotice.tsx";
 import { VisibilityFieldRow } from "./VisibilityFieldRow.tsx";
@@ -67,10 +61,6 @@ function unsavedSummary(count: number): string {
 // gravaria por cima da outra pessoa antes de alguém ler o aviso.
 function ignoreRepeatedClick(event: MouseEvent): void {
   if (event.detail > 1) event.preventDefault();
-}
-
-function ignoreHeldEnter(event: KeyboardEvent): void {
-  if (event.key === "Enter" && event.repeat) event.preventDefault();
 }
 
 function VisibilityForm({ settings }: { settings: DirectoryVisibilitySettings }): ReactElement {
