@@ -8,12 +8,13 @@ import { createDirectoryLinkChecks, type ListActiveAreas } from "./link-checks.t
 import { createDirectoryOrderService } from "./order.service.ts";
 import { createDirectoryRepo } from "./repo.ts";
 import { createDirectorySystemsService } from "./systems.service.ts";
+import { createDirectoryVisibilityService } from "./visibility.service.ts";
 
 /**
- * Serviço do diretório (T128; FR-027, FR-035): categorias, departamentos, sistemas e ordem. Cada
- * escrita confere as regras, grava e audita na mesma transação, com `version` otimista. A área do
- * departamento é só um vínculo: `directory.entries` não tem restrição por área (data-model.md,
- * "Permissões"), então a permissão é toda conferida pela guarda da rota.
+ * Serviço do diretório (T128; FR-027, FR-035): categorias, departamentos, sistemas, ordem e
+ * visibilidade dos campos. Cada escrita confere as regras, grava e audita na mesma transação, com
+ * `version` otimista. A área do departamento é só um vínculo: `directory.entries` não tem restrição
+ * por área (data-model.md, "Permissões"), então a permissão é toda conferida pela guarda da rota.
  */
 export function createDirectoryService(ctx: Pick<CoreContext, "db" | "clock" | "audit" | "service">) {
   const listActiveAreas: ListActiveAreas = () => ctx.service<AccessService>("access").listActiveAreas();
@@ -29,6 +30,7 @@ export function createDirectoryService(ctx: Pick<CoreContext, "db" | "clock" | "
     ...createDirectoryDepartmentsService(repo, store, links),
     ...createDirectorySystemsService(repo, store, links),
     ...createDirectoryOrderService(repo, store),
+    ...createDirectoryVisibilityService(repo, store),
   };
 }
 

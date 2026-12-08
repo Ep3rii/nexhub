@@ -7,39 +7,23 @@ import type { BackupService } from "../src/modules/backup/service.ts";
 import type { SessionService, SettingsService } from "../src/modules/service-contracts.ts";
 import { IMAGE_GC_JOB_ID } from "../src/modules/site/images/gc.ts";
 import { SEED_HOME_SLUG } from "../src/modules/site/migrations/002.ts";
-import { createTestApp, TEST_PASSWORD, type TestApp, type TestSession } from "./helpers/app.ts";
+import { createTestApp, TEST_PASSWORD, type TestSession } from "./helpers/app.ts";
+import {
+  expectOneEvent,
+  type Json,
+  okJson,
+  type PhaseCase,
+  type PhaseEnv,
+  runPhaseCases,
+} from "./helpers/audit-cases.ts";
 import { footerDoc, headerDoc, navDoc, pageDoc } from "./helpers/site-docs.ts";
 
 // T099 (SC-008): cada ação administrativa das US1–US4 gera exatamente um evento de auditoria
 // com o usuário, a ação e o resultado corretos. As ações só do terminal (setup, recuperação)
 // têm a auditoria conferida em setup-recovery.test.ts e no bootstrap.
 
-// biome-ignore lint/suspicious/noExplicitAny: respostas JSON inspecionadas livremente nos testes de API
-type Json = Record<string, any>;
 const json = async (res: Response): Promise<Json> => (await res.json()) as Json;
 const BACKUP_PASSWORD = "senha-de-backup-cobertura-1";
-
-interface Expected {
-  action: string;
-  outcome: "success" | "denied" | "error";
-  username: string;
-}
-
-function eventsOf(t: TestApp, action: string) {
-  return t.db
-    .get()
-    .prepare("SELECT username, outcome FROM audit_events WHERE action = ? ORDER BY id")
-    .all(action) as Array<{ username: string; outcome: string }>;
-}
-
-/** Roda `fn` e confere que surgiu exatamente um evento novo da ação, com usuário e resultado. */
-async function expectOneEvent(t: TestApp, e: Expected, fn: () => Promise<unknown>) {
-  const before = eventsOf(t, e.action).length;
-  await fn();
-  const after = eventsOf(t, e.action);
-  expect(after.length - before, `${e.action}: um evento novo`).toBe(1);
-  expect(after.at(-1), e.action).toEqual({ username: e.username, outcome: e.outcome });
-}
 
 async function idle(svc: BackupService) {
   for (let i = 0; i < 800 && svc.lock.busy; i++) await new Promise((r) => setTimeout(r, 25));
@@ -328,40 +312,10 @@ describe("cobertura da auditoria (SC-008)", () => {
   });
 });
 
-// ---------------------------------------------------------------- fase 002 (site e diretório)
-
-/** Ambiente de cada caso da fase 002: app novo, com um administrador logado no painel. */
-interface PhaseEnv {
-  t: TestApp;
-  admin: TestSession;
-  asAdmin(method: string, path: string, body?: unknown): Promise<Response>;
-}
-
-/** Ação que deve gerar exatamente um evento, e a chamada que a produz. */
-interface PhaseCase {
-  expected: Expected;
-  /** Campos esperados no `summary` do evento novo (data-model.md, "Auditoria"). */
-  summary?: Json | (() => Json);
-  run(env: PhaseEnv): Promise<unknown>;
-}
-
-/** `summary` do último evento da ação. */
-function lastSummary(t: TestApp, action: string): Json {
-  const row = t.db
-    .get()
-    .prepare("SELECT summary FROM audit_events WHERE action = ? ORDER BY id DESC LIMIT 1")
-    .get(action) as { summary: string };
-  return JSON.parse(row.summary) as Json;
-}
+// ---------------- fase 002: site (o diretório está em audit-coverage-directory.test.ts)
 
 /** Estado compartilhado pelos casos de páginas (rodam em ordem no mesmo app). */
 const pageCase = { id: 0, homeId: 0, author: undefined as TestSession | undefined };
-
-async function okJson(res: Response, status: number): Promise<Json> {
-  const text = await res.text();
-  expect(res.status, text).toBe(status);
-  return text ? (JSON.parse(text) as Json) : {};
-}
 
 /** Página do caso, lida pelo painel (para `version` e `draft.rev` atuais). */
 async function currentPage(env: PhaseEnv): Promise<Json> {
@@ -678,112 +632,6 @@ const SITE_AUDIT_CASES: PhaseCase[] = [
   ...globalAuditCases("footer"),
 ];
 
-/** Ids dos itens criados pelos casos do diretório (rodam em ordem no mesmo app). */
-const directoryCase: Record<string, number> = {};
-
-/** Criar, alterar e excluir um tipo de item do diretório: um evento por operação. */
-function directoryAuditCases(
-  item: "category" | "department" | "system",
-  path: string,
-  body: Json,
-  patch: Json,
-  created: Json,
-  updated: Json,
-  removed: Json = created,
-): { create: PhaseCase; update: PhaseCase; remove: PhaseCase } {
-  const expected = (op: string): Expected => ({
-    action: `directory.${item}.${op}`,
-    outcome: "success",
-    username: "chefe",
-  });
-  return {
-    create: {
-      expected: expected("create"),
-      summary: created,
-      async run(env) {
-        directoryCase[item] = (await okJson(await env.asAdmin("POST", path, body), 201)).id;
-      },
-    },
-    update: {
-      expected: expected("update"),
-      summary: updated,
-      async run(env) {
-        const url = `${path}/${directoryCase[item]}`;
-        await okJson(await env.asAdmin("PATCH", url, { ...patch, version: 1 }), 200);
-      },
-    },
-    remove: {
-      expected: expected("delete"),
-      summary: removed,
-      async run(env) {
-        await okJson(await env.asAdmin("DELETE", `${path}/${directoryCase[item]}?version=2`), 204);
-      },
-    },
-  };
-}
-
-const categoryAudit = directoryAuditCases(
-  "category",
-  "/directory/categories",
-  { kind: "department", name: "Unidades" },
-  { name: "Setores" },
-  { tipo: "department", nome: "Unidades" },
-  { tipo: "department", alteracoes: { nome: { de: "Unidades", para: "Setores" } } },
-  { tipo: "department", nome: "Setores" },
-);
-const departmentAudit = directoryAuditCases(
-  "department",
-  "/directory/departments",
-  { name: "Administração", acronym: "ADM", phone: "4000-1234" },
-  { phone: "4000-9999" },
-  { sigla: "ADM" },
-  { sigla: "ADM", alteracoes: { phone: { de: "4000-1234", para: "4000-9999" } } },
-);
-const systemAudit = directoryAuditCases(
-  "system",
-  "/directory/systems",
-  { name: "Protocolo", url: "https://protocolo.exemplo.gov.br" },
-  { active: false },
-  { nome: "Protocolo" },
-  { nome: "Protocolo", alteracoes: { active: { de: true, para: false } } },
-);
-
-/**
- * Seção `directory.*` (FR-035; T122): categorias, departamentos, sistemas, ordem e a recusa por
- * permissão. A visibilidade e o CSV (a importação com um único evento e as contagens) entram com
- * as rotas deles.
- */
-const DIRECTORY_AUDIT_CASES: PhaseCase[] = [
-  categoryAudit.create,
-  categoryAudit.update,
-  departmentAudit.create,
-  departmentAudit.update,
-  systemAudit.create,
-  systemAudit.update,
-  {
-    expected: { action: "directory.reorder", outcome: "success", username: "chefe" },
-    summary: { colecao: "categories", quantidade: 1 },
-    async run(env) {
-      const body = { scope: { kind: "department" }, ids: [directoryCase.category] };
-      await okJson(await env.asAdmin("PUT", "/directory/categories/order", body), 204);
-    },
-  },
-  {
-    expected: { action: "directory.entries.delete", outcome: "denied", username: "leitora" },
-    async run(env) {
-      const session = await env.t.userSession({
-        username: "leitora",
-        role: [{ resource: "directory.entries", action: "view", scope: "all" }],
-      });
-      const path = `/directory/departments/${directoryCase.department}`;
-      await okJson(await env.t.request("DELETE", path, { session, query: { version: "2" } }), 403);
-    },
-  },
-  systemAudit.remove,
-  departmentAudit.remove,
-  categoryAudit.remove,
-];
-
 /** Estado compartilhado pelos casos do login do site (rodam em ordem no mesmo app). */
 const siteAuthCase = { cookie: "", csrfToken: "" };
 
@@ -851,45 +699,9 @@ const AUTH_SITE_AUDIT_CASES: PhaseCase[] = [
   },
 ];
 
-/** Ações distintas já gravadas com o prefixo (ex.: `site.`). */
-function actionsWithPrefix(t: TestApp, prefix: string): string[] {
-  return (
-    t.db
-      .get()
-      .prepare("SELECT DISTINCT action FROM audit_events WHERE substr(action, 1, ?) = ? ORDER BY action")
-      .all(prefix.length, prefix) as Array<{ action: string }>
-  ).map((r) => r.action);
-}
-
-async function runPhaseCases(prefix: string, cases: PhaseCase[]) {
-  const t = await createTestApp();
-  const admin = t.loginAs(await t.createUser({ role: "admin", username: "chefe" }));
-  const env: PhaseEnv = {
-    t,
-    admin,
-    asAdmin: (method, path, body) =>
-      t.request(method, path, { session: admin, ...(body !== undefined ? { body } : {}) }),
-  };
-  for (const c of cases) {
-    expect(c.expected.action.startsWith(prefix), `${c.expected.action} fora de ${prefix}*`).toBe(true);
-    await expectOneEvent(t, c.expected, () => c.run(env));
-    if (c.summary) {
-      const want = typeof c.summary === "function" ? c.summary() : c.summary;
-      expect(lastSummary(t, c.expected.action), `${c.expected.action}: summary`).toMatchObject(want);
-    }
-  }
-  // nenhuma ação do prefixo sem caso declarado (nem a semente, nem efeitos colaterais)
-  const declared = new Set(cases.map((c) => c.expected.action));
-  expect(actionsWithPrefix(t, prefix).filter((a) => !declared.has(a))).toEqual([]);
-}
-
 describe("cobertura da auditoria da fase 002 (FR-035, SC-008)", () => {
   it("site.*: cada ação aparece uma vez, com usuário, ação e resultado corretos", async () => {
     await runPhaseCases("site.", SITE_AUDIT_CASES);
-  });
-
-  it("directory.*: cada ação aparece uma vez, com usuário, ação e resultado corretos", async () => {
-    await runPhaseCases("directory.", DIRECTORY_AUDIT_CASES);
   });
 
   it('auth.* do login do site: `{ canal: "site" }` e a recusa do Administrador', async () => {

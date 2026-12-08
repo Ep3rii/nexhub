@@ -4,9 +4,9 @@ import type { RouteFixtures } from "./routes.ts";
 
 /**
  * Fixtures das rotas do módulo `directory` para a varredura de autorização (T044, T122;
- * research.md, "Fixtures"; quickstart, cenário 8): categorias, departamentos, sistemas, ordem e
- * opções de área. O CSV (com a matriz da regra 10 de contracts/csv-diretorio.md) e a visibilidade
- * entram aqui com as rotas deles.
+ * research.md, "Fixtures"; quickstart, cenário 8): categorias, departamentos, sistemas, ordem,
+ * opções de área e visibilidade dos campos. O CSV (com a matriz da regra 10 de
+ * contracts/csv-diretorio.md) entra aqui com as rotas dele.
  */
 
 /** Siglas e nomes únicos: cada chamada da varredura cria o próprio item (`version` 1). */
@@ -83,6 +83,18 @@ export const DIRECTORY_ROUTE_FIXTURES = {
     },
   },
   "GET /directory/area-options": { expect: 200 },
+
+  "GET /directory/visibility": { expect: 200 },
+  "PUT /directory/visibility": {
+    // a varredura usa a mesma linha em várias chamadas: a `version` é a gravada
+    body: (ctx: CoreContext) => ({
+      items: createDirectoryService(ctx)
+        .visibilitySettings()
+        .system.filter(({ field }) => field === "url")
+        .map(({ field, version }) => ({ entity: "system", field, visibility: "login", version })),
+    }),
+    expect: 200,
+  },
 
   "GET /public/directory": { query: { kinds: "department,system" }, expect: 200 },
 } satisfies RouteFixtures;

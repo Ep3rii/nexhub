@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Button } from "./Button.tsx";
+import { ScrollableTableArea } from "./ScrollableTableArea.tsx";
 
 export interface Column<T> {
   key: string;
@@ -50,7 +51,7 @@ export function Table<T>({
   const pages = pagination ? pageCount(pagination.total, pagination.pageSize) : 1;
   return (
     <div className="flex flex-col gap-3">
-      <div className="overflow-x-auto rounded-md border border-ink-300">
+      <ScrollableTableArea label={caption}>
         <table className="w-full border-collapse text-left text-sm" aria-busy={busy || undefined}>
           <caption className={showCaption ? "p-3 text-left font-semibold" : "sr-only"}>{caption}</caption>
           <thead className="bg-ink-100">
@@ -88,7 +89,7 @@ export function Table<T>({
             )}
           </tbody>
         </table>
-      </div>
+      </ScrollableTableArea>
       {pagination && pagination.total > 0 && (
         <nav
           aria-label={`Paginação de ${caption}`}

@@ -65,6 +65,7 @@ export interface VisibilityRow {
   entity: DirectoryKind;
   field: string;
   visibility: DirectoryVisibility;
+  version: number;
 }
 
 /** Valor da chave única de um item (sigla ou nome). */
@@ -174,8 +175,15 @@ export function createDirectoryRepo(db: () => DatabaseSync) {
 
     visibility(): VisibilityRow[] {
       return prepare(
-        "SELECT entity, field, visibility FROM directory_field_visibility",
+        "SELECT entity, field, visibility, version FROM directory_field_visibility",
       ).all() as unknown as VisibilityRow[];
+    },
+    updateVisibility(row: VisibilityRow, updatedBy: number, now: string): void {
+      prepare(
+        `UPDATE directory_field_visibility
+         SET visibility = ?, version = version + 1, updated_by = ?, updated_at = ?
+         WHERE entity = ? AND field = ?`,
+      ).run(row.visibility, updatedBy, now, row.entity, row.field);
     },
 
     /** Siglas de todos os departamentos (a comparação sem maiúsculas é do serviço). */

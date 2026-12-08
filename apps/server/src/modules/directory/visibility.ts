@@ -4,8 +4,8 @@ import type { SessionInfo } from "../../core/modules/types.ts";
 import type { DirectoryRepo } from "./repo.ts";
 
 /**
- * Visibilidade dos campos do diretório por quem vê (T129; FR-030, FR-047; research R17). O `PUT` da
- * visibilidade entra com a tela do Administrador.
+ * Visibilidade dos campos do diretório por quem vê (T129; FR-030, FR-047; research R17). A leitura e a
+ * alteração pelo Administrador ficam em `visibility.service.ts`.
  *
  * Um campo que quem vê não pode ver não sai do servidor por nenhum caminho: nem no item, nem na
  * sigla de um departamento vinculado, nem na ordem, nem no resultado do filtro por categoria.

@@ -10,12 +10,11 @@ import {
   seedDirectory,
   withAdminApi,
   withApi,
-  withDb,
 } from "./helpers.ts";
 
-// T123 (quickstart 24 e parte do 25; US4, FR-027, FR-028, FR-030): o Editor cadastra categorias,
-// departamentos e sistemas pela tela, põe o bloco Diretório numa página e o visitante busca. A tela de
-// visibilidade e o CSV entram com as próximas fatias. Também cobre o link para uma página do site
+// T123 (quickstart 24; US4, FR-027, FR-028): o Editor cadastra categorias,
+// departamentos e sistemas pela tela, põe o bloco Diretório numa página e o visitante busca. A
+// visibilidade está em directory-visibility.spec.ts. Também cobre o link para uma página do site
 // dentro de um texto.
 
 test.describe.configure({ mode: "serial" });
@@ -239,33 +238,6 @@ test("o bloco Diretório entra pelo editor, e o visitante busca no site (cenári
     expect(overflow, "rolagem horizontal a 390 px").toBeLessThanOrEqual(0);
   } finally {
     await visitor.close();
-  }
-});
-
-test("campo só com login e campo oculto não saem para o anônimo (cenário 25, leitura)", async ({
-  request,
-}) => {
-  const setVisibility = (field: string, visibility: string) =>
-    withDb("e2e", (db) =>
-      db
-        .prepare(
-          "UPDATE directory_field_visibility SET visibility = ? WHERE entity = 'department' AND field = ?",
-        )
-        .run(visibility, field),
-    );
-  try {
-    setVisibility("extension", "login");
-    setVisibility("email", "hidden");
-    const anonymous = await (await request.get("/api/v1/public/directory")).text();
-    expect(anonymous).toContain("Secretaria de Administração");
-    expect(anonymous).not.toContain('"extension"');
-    expect(anonymous).not.toContain("sead@exemplo.gov.br");
-    const logged = JSON.stringify(await asEditor((s) => api(s, "GET", "/public/directory")));
-    expect(logged).toContain('"extension":"1010"');
-    expect(logged).not.toContain("sead@exemplo.gov.br");
-  } finally {
-    setVisibility("extension", "public");
-    setVisibility("email", "public");
   }
 });
 

@@ -57,6 +57,7 @@ describe("casca do painel", () => {
       "Departamentos",
       "Sistemas",
       "Categorias",
+      "Visibilidade dos campos",
       "Usuários",
       "Perfis e permissões",
       "Áreas",
@@ -246,8 +247,8 @@ describe("configurações", () => {
     act(() => (el.querySelector("form") as HTMLFormElement).requestSubmit());
     await flush();
   };
-  const openAccessTab = async (el: HTMLElement) => {
-    const tab = [...el.querySelectorAll('[role="tab"]')].find((t) => t.textContent === "Acesso ao painel");
+  const openTab = async (el: HTMLElement, name: string) => {
+    const tab = [...el.querySelectorAll('[role="tab"]')].find((t) => t.textContent === name);
     act(() => {
       tab?.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
     });
@@ -289,7 +290,7 @@ describe("configurações", () => {
     });
     const el = await render("/admin/configuracoes");
     await until(() => !!el.querySelector('[role="tab"]'));
-    await openAccessTab(el);
+    await openTab(el, "Acesso ao painel");
     expect(text(el)).toContain("10.1.2.3");
 
     type(byId(el, "ranges.0.cidr"), "10.0.0.0/33");
@@ -319,10 +320,7 @@ describe("configurações", () => {
     });
     const el = await render("/admin/configuracoes");
     await until(() => !!el.querySelector('[role="tab"]'));
-    const tab = [...el.querySelectorAll('[role="tab"]')].find((t) => t.textContent === "Site");
-    act(() => {
-      tab?.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
-    });
+    await openTab(el, "Site");
     await until(() => !!byId(el, "site-name"));
     expect(byId(el, "site-name").value).toBe("Portal Nexhub");
 
@@ -358,10 +356,7 @@ describe("configurações", () => {
     });
     const el = await render("/admin/configuracoes");
     await until(() => !!el.querySelector('[role="tab"]'));
-    const tab = [...el.querySelectorAll('[role="tab"]')].find((t) => t.textContent === "Site");
-    act(() => {
-      tab?.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
-    });
+    await openTab(el, "Site");
     await until(() => !!byId(el, "site-name"));
 
     type(byId(el, "site-name"), "Meu nome");

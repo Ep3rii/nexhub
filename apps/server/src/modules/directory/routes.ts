@@ -9,6 +9,7 @@ import {
   directoryItemOrderSchema,
   directoryListQuerySchema,
   directoryVersionQuerySchema,
+  directoryVisibilityUpdateSchema,
   systemCreateSchema,
   systemPatchSchema,
 } from "@nexhub/shared";
@@ -21,7 +22,7 @@ import type { DirectoryService } from "./service.ts";
 
 /**
  * Rotas `/directory/*` do painel (T131; contracts/api.md, "Diretório"): categorias, departamentos,
- * sistemas, ordem e opções de área. CSV e visibilidade dos campos entram nas tarefas seguintes.
+ * sistemas, ordem, opções de área e visibilidade dos campos. O CSV entra na tarefa seguinte.
  */
 
 type C = Context<AppEnv>;
@@ -30,6 +31,8 @@ const VIEW = { access: { resource: "directory.entries", action: "view" } } as co
 const CREATE = { access: { resource: "directory.entries", action: "create" } } as const;
 const EDIT = { access: { resource: "directory.entries", action: "edit" } } as const;
 const DELETE = { access: { resource: "directory.entries", action: "delete" } } as const;
+/** Recurso `directory.settings` (data-model.md, "Permissões"): nenhum outro perfil o recebe. */
+const ADMIN_ONLY = { access: { adminOnly: true } } as const;
 
 const actorOf = (c: C): DirectoryActor => ({ user: requireSession(c).user, ip: c.get("ip") });
 const versionOf = (c: C) => directoryVersionQuerySchema.parse(c.req.query()).version;
@@ -110,4 +113,12 @@ export function directoryRoutes(r: Router, s: DirectoryService): void {
   });
 
   r.get("/directory/area-options", VIEW, (c) => c.json(s.areaOptions()));
+
+  // ------------------------------------------------------------------ visibilidade dos campos
+
+  r.get("/directory/visibility", ADMIN_ONLY, (c) => c.json(s.visibilitySettings()));
+
+  r.put("/directory/visibility", ADMIN_ONLY, async (c) =>
+    c.json(s.updateVisibility(actorOf(c), await readJson(c, directoryVisibilityUpdateSchema))),
+  );
 }

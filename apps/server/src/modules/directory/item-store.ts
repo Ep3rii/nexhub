@@ -4,10 +4,10 @@ import { AppError } from "../../core/http/errors.ts";
 import type { CoreContext } from "../../core/modules/types.ts";
 import type { DirectoryActor } from "./actor.ts";
 import { DIRECTORY_NOT_FOUND, directoryKeyTakenError, directoryVersionMismatchError } from "./errors.ts";
-import type { DirectoryRepo, KeyRow, Values } from "./repo.ts";
+import type { DirectoryRepo, KeyRow, Values, VisibilityRow } from "./repo.ts";
 import { foldUniqueKey } from "./text-folding.ts";
 
-const AUDIT_RESOURCE = "directory.entries";
+type AuditResource = "directory.entries" | "directory.settings";
 
 export function requireDirectoryRow<Row>(collection: DirectoryCollection, row: Row | undefined): Row {
   if (!row) throw new AppError("not_found", { message: DIRECTORY_NOT_FOUND[collection] });
@@ -46,7 +46,7 @@ function translateUniqueViolation<T>(collection: DirectoryCollection, write: () 
   }
 }
 
-/** Escrita comum às três coleções: transação, `version` otimista e auditoria. */
+/** Escrita do diretório: transação, relógio, `version` otimista dos itens e auditoria. */
 export function createDirectoryItemStore(
   ctx: Pick<CoreContext, "db" | "clock" | "audit">,
   repo: DirectoryRepo,
@@ -82,17 +82,22 @@ export function createDirectoryItemStore(
       repo.writeOrder(collection, ids, now());
     },
 
+    writeVisibility(actor: DirectoryActor, row: VisibilityRow): void {
+      repo.updateVisibility(row, actor.user.id, now());
+    },
+
     audit(
       actor: DirectoryActor,
       action: string,
       itemId: number | null,
       summary: Record<string, unknown>,
+      resource: AuditResource = "directory.entries",
     ): void {
       ctx.audit.record({
         userId: actor.user.id,
         username: actor.user.username,
         action: `directory.${action}`,
-        resource: AUDIT_RESOURCE,
+        resource,
         ...(itemId !== null ? { itemId: String(itemId) } : {}),
         outcome: "success",
         summary,
