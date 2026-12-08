@@ -30,7 +30,7 @@ describe("visibilidade dos campos: acesso e leitura", () => {
   it("fica no fim do grupo Diretório e mostra os campos de cada tipo com a escolha gravada", async () => {
     const { el } = await open({ get: () => json(200, stored()) });
     const menu = menuLabels(el);
-    expect(menu[menu.indexOf("Categorias") + 1]).toBe("Visibilidade dos campos");
+    expect(menu[menu.indexOf("Planilhas (CSV)") + 1]).toBe("Visibilidade dos campos");
     expect(document.title).toBe("Visibilidade dos campos · Painel");
     expect([...el.querySelectorAll("main legend")].map((l) => l.textContent)).toEqual([
       "Departamentos",
@@ -56,7 +56,7 @@ describe("visibilidade dos campos: acesso e leitura", () => {
     }));
     const { calls } = fakeFetch({ "GET /auth/me": () => json(200, me({ isAdmin: false, permissions })) });
     const el = await render(PATH);
-    expect(menuLabels(el)).toEqual(["Início", "Departamentos", "Sistemas", "Categorias"]);
+    expect(menuLabels(el)).toEqual(["Início", "Departamentos", "Sistemas", "Categorias", "Planilhas (CSV)"]);
     expect(text(el)).toContain("Você não tem permissão para acessar esta tela.");
     expect(calls).not.toContain(`GET ${ROUTE}`);
   });

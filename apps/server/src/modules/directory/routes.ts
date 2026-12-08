@@ -6,6 +6,7 @@ import {
   directoryCategoryOrderSchema,
   directoryCategoryPatchSchema,
   directoryCollectionSchema,
+  directoryCsvQuerySchema,
   directoryItemOrderSchema,
   directoryListQuerySchema,
   directoryVersionQuerySchema,
@@ -22,7 +23,8 @@ import type { DirectoryService } from "./service.ts";
 
 /**
  * Rotas `/directory/*` do painel (T131; contracts/api.md, "Diretório"): categorias, departamentos,
- * sistemas, ordem, opções de área e visibilidade dos campos. O CSV entra na tarefa seguinte.
+ * sistemas, ordem, opções de área, visibilidade dos campos e exportação em CSV. A importação e a
+ * planilha de exemplo entram na tarefa seguinte.
  */
 
 type C = Context<AppEnv>;
@@ -113,6 +115,19 @@ export function directoryRoutes(r: Router, s: DirectoryService): void {
   });
 
   r.get("/directory/area-options", VIEW, (c) => c.json(s.areaOptions()));
+
+  // ------------------------------------------------------------------ CSV
+
+  r.get("/directory/export.csv", VIEW, (c) => {
+    const { kind } = directoryCsvQuerySchema.parse(c.req.query());
+    const file = s.exportCsv(actorOf(c), kind);
+    return c.body(file.content, 200, {
+      "Content-Type": "text/csv; charset=utf-8",
+      "Content-Disposition": `attachment; filename="${file.fileName}"`,
+      "Cache-Control": "no-store",
+      "X-Total-Rows": String(file.rowCount),
+    });
+  });
 
   // ------------------------------------------------------------------ visibilidade dos campos
 

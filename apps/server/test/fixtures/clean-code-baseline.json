@@ -70,7 +70,7 @@
     "apps/web/src/admin/modules/site/preview/preview.test.tsx": 362,
     "apps/web/src/admin/modules/site/shared/TreeView.tsx": 346,
     "apps/web/src/admin/modules/users/UserFormPage.tsx": 414,
-    "apps/web/src/admin/shell/shell.test.tsx": 497,
+    "apps/web/src/admin/shell/shell.test.tsx": 496,
     "apps/web/src/public/index.tsx": 306,
     "apps/web/src/site/blocks/Directory.test.tsx": 343,
     "apps/web/src/site/blocks/DirectoryList.tsx": 350,

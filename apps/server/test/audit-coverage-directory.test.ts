@@ -1,4 +1,4 @@
-import { describe, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { type Expected, type Json, okJson, type PhaseCase, runPhaseCases } from "./helpers/audit-cases.ts";
 
 /** Ids dos itens criados pelos casos do diretório (rodam em ordem no mesmo app). */
@@ -92,8 +92,8 @@ function visibilityDeniedCase(method: "GET" | "PUT", username: string): PhaseCas
 
 /**
  * Seção `directory.*` (FR-035; T122): categorias, departamentos, sistemas, ordem,
- * visibilidade dos campos e as recusas por permissão. O CSV (a importação com um único evento e as
- * contagens) entra com as rotas dele.
+ * visibilidade dos campos, exportação em CSV e as recusas por permissão. A importação (um único
+ * evento, com as contagens) entra com as rotas dela.
  */
 const DIRECTORY_AUDIT_CASES: PhaseCase[] = [
   categoryAudit.create,
@@ -108,6 +108,14 @@ const DIRECTORY_AUDIT_CASES: PhaseCase[] = [
     async run(env) {
       const body = { scope: { kind: "department" }, ids: [directoryCase.category] };
       await okJson(await env.asAdmin("PUT", "/directory/categories/order", body), 204);
+    },
+  },
+  {
+    expected: { action: "directory.export", outcome: "success", username: "chefe" },
+    summary: { tipo: "departments", linhas: 1 },
+    async run(env) {
+      const res = await env.asAdmin("GET", "/directory/export.csv?kind=departments");
+      expect(res.status).toBe(200);
     },
   },
   {

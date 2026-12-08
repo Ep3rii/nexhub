@@ -6,5 +6,6 @@ export * from "./schemas/auth.ts";
 export * from "./schemas/backup.ts";
 export * from "./schemas/common.ts";
 export * from "./schemas/directory.ts";
+export * from "./schemas/directory-csv.ts";
 export * from "./schemas/directory-visibility.ts";
 export * from "./schemas/settings.ts";

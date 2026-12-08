@@ -152,7 +152,7 @@ describe("lista de departamentos", () => {
     api(withActions("view"), { "GET /directory/departments": () => pageOf([department()]) });
     const el = await render(LIST);
     await until(() => rowNames(el).length === 1);
-    expect(menuLabels(el)).toEqual(["Início", "Departamentos", "Sistemas", "Categorias"]);
+    expect(menuLabels(el)).toEqual(["Início", "Departamentos", "Sistemas", "Categorias", "Planilhas (CSV)"]);
     expect(el.querySelector("tbody")?.textContent).toContain("PROT");
     expect(buttonByText("Novo departamento", el)).toBeUndefined();
     choose("filtro-categoria", "1");

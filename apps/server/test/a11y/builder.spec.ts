@@ -127,6 +127,7 @@ test("cadastro do diretório sem violações", async ({ page }) => {
     ["sistemas", "Sistemas"],
     ["sistemas/novo", "Novo sistema"],
     ["visibilidade", "Visibilidade dos campos"],
+    ["planilhas", "Planilhas (CSV)"],
     ["categorias", "Categorias do diretório"],
   ]) {
     await page.goto(`/#/admin/diretorio/${path}`);

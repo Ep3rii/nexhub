@@ -2,6 +2,7 @@ import type { DirectoryAreaOptions } from "@nexhub/shared";
 import type { CoreContext } from "../../core/modules/types.ts";
 import type { AccessService } from "../service-contracts.ts";
 import { createDirectoryCategoriesService } from "./categories.service.ts";
+import { createDirectoryCsvExportService } from "./csv-export.service.ts";
 import { createDirectoryDepartmentsService } from "./departments.service.ts";
 import { createDirectoryItemStore } from "./item-store.ts";
 import { createDirectoryLinkChecks, type ListActiveAreas } from "./link-checks.ts";
@@ -11,10 +12,11 @@ import { createDirectorySystemsService } from "./systems.service.ts";
 import { createDirectoryVisibilityService } from "./visibility.service.ts";
 
 /**
- * Serviço do diretório (T128; FR-027, FR-035): categorias, departamentos, sistemas, ordem e
- * visibilidade dos campos. Cada escrita confere as regras, grava e audita na mesma transação, com
- * `version` otimista. A área do departamento é só um vínculo: `directory.entries` não tem restrição
- * por área (data-model.md, "Permissões"), então a permissão é toda conferida pela guarda da rota.
+ * Serviço do diretório (T128; FR-027, FR-035): categorias, departamentos, sistemas, ordem,
+ * visibilidade dos campos e exportação em CSV. Cada escrita confere as regras, grava e audita na mesma
+ * transação, com `version` otimista. A área do departamento é só um vínculo: `directory.entries` não
+ * tem restrição por área (data-model.md, "Permissões"), então a permissão é toda conferida pela guarda
+ * da rota.
  */
 export function createDirectoryService(ctx: Pick<CoreContext, "db" | "clock" | "audit" | "service">) {
   const listActiveAreas: ListActiveAreas = () => ctx.service<AccessService>("access").listActiveAreas();
@@ -31,6 +33,7 @@ export function createDirectoryService(ctx: Pick<CoreContext, "db" | "clock" | "
     ...createDirectorySystemsService(repo, store, links),
     ...createDirectoryOrderService(repo, store),
     ...createDirectoryVisibilityService(repo, store),
+    ...createDirectoryCsvExportService(repo, store, ctx.clock),
   };
 }
 
