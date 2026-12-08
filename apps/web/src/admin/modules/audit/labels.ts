@@ -74,6 +74,9 @@ const ACTIONS: Record<string, string> = {
   "directory.category.delete": "Categoria do diretório excluída",
   "directory.reorder": "Ordem do diretório alterada",
   "directory.visibility.update": "Visibilidade do diretório alterada",
+  // recusas de rota só do Administrador saem como `<módulo>.<método>`; no diretório, só a visibilidade
+  "directory.get": "Sem permissão: Visibilidade do diretório (ver)",
+  "directory.put": "Sem permissão: Visibilidade do diretório (editar)",
   "directory.import": "Diretório importado (CSV)",
   "directory.export": "Diretório exportado (CSV)",
 };

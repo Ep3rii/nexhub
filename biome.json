@@ -42,6 +42,16 @@
   },
   "overrides": [
     {
+      "includes": ["apps/server/src/modules/directory/**"],
+      "linter": {
+        "rules": {
+          "complexity": {
+            "noExcessiveCognitiveComplexity": { "level": "error", "options": { "maxAllowedComplexity": 15 } }
+          }
+        }
+      }
+    },
+    {
       "includes": ["apps/server/src/core/**"],
       "linter": {
         "rules": {

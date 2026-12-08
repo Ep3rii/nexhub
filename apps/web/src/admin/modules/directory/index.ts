@@ -2,8 +2,9 @@ import { lazy } from "react";
 import type { AdminScreen } from "../index.ts";
 
 /**
- * Registro do diretório no painel (T134, FR-027): grupo "Diretório" no menu com Departamentos,
- * Sistemas e Categorias; os formulários ficam fora do menu. Cada tela é carregada sob demanda.
+ * Registro do diretório no painel (T134, T135; FR-027, FR-030): grupo "Diretório" no menu com
+ * Departamentos, Sistemas, Categorias e, só para o Administrador, Visibilidade dos campos; os
+ * formulários ficam fora do menu. Cada tela é carregada sob demanda.
  */
 
 const GROUP = "Diretório";
@@ -15,6 +16,7 @@ const DepartmentFormPage = lazy(() => import("./DepartmentFormPage.tsx"));
 const SystemsPage = lazy(() => import("./SystemsPage.tsx"));
 const SystemFormPage = lazy(() => import("./SystemFormPage.tsx"));
 const CategoriesPage = lazy(() => import("./CategoriesPage.tsx"));
+const VisibilityScreen = lazy(() => import("./VisibilityScreen.tsx"));
 
 // "novo" antes de ":id" (a primeira rota que casa vence)
 export const DIRECTORY_SCREENS: AdminScreen[] = [
@@ -65,5 +67,13 @@ export const DIRECTORY_SCREENS: AdminScreen[] = [
     group: GROUP,
     requires: VIEW,
     Component: CategoriesPage,
+  },
+  {
+    path: "/admin/diretorio/visibilidade",
+    title: "Visibilidade dos campos",
+    menu: "Visibilidade dos campos",
+    group: GROUP,
+    requires: { adminOnly: true },
+    Component: VisibilityScreen,
   },
 ];

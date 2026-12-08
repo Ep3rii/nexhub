@@ -1,4 +1,5 @@
-import type { DIRECTORY_VISIBILITY_FIELDS, DirectoryKind } from "../schemas/directory.ts";
+import type { DirectoryKind } from "../schemas/directory.ts";
+import type { DIRECTORY_VISIBILITY_FIELDS } from "../schemas/directory-visibility.ts";
 
 /**
  * Resposta de `GET /public/directory` (contracts/api.md, "Site público"; FR-030). Só tipos, sem

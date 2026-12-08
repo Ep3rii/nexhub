@@ -2,8 +2,9 @@ import { directoryKindSchema } from "@nexhub/shared";
 import { DIRECTORY_MAX_CATEGORIES } from "@nexhub/shared/site/nodes/directory";
 import { z } from "zod";
 import type { Router } from "../../core/modules/types.ts";
+import { publicDirectory } from "./public-directory.ts";
 import type { DirectoryRepo } from "./repo.ts";
-import { publicDirectory, viewerOf } from "./visibility.ts";
+import { viewerOf } from "./visibility.ts";
 
 /**
  * `GET /public/directory` (T129; contracts/api.md, "Site público"): os dados do bloco Diretório,

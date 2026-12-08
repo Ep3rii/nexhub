@@ -65,6 +65,7 @@ export interface VisibilityRow {
   entity: DirectoryKind;
   field: string;
   visibility: DirectoryVisibility;
+  version: number;
 }
 
 /** Valor da chave única de um item (sigla ou nome). */
@@ -174,8 +175,15 @@ export function createDirectoryRepo(db: () => DatabaseSync) {
 
     visibility(): VisibilityRow[] {
       return prepare(
-        "SELECT entity, field, visibility FROM directory_field_visibility",
+        "SELECT entity, field, visibility, version FROM directory_field_visibility",
       ).all() as unknown as VisibilityRow[];
+    },
+    updateVisibility(row: VisibilityRow, updatedBy: number, now: string): void {
+      prepare(
+        `UPDATE directory_field_visibility
+         SET visibility = ?, version = version + 1, updated_by = ?, updated_at = ?
+         WHERE entity = ? AND field = ?`,
+      ).run(row.visibility, updatedBy, now, row.entity, row.field);
     },
 
     /** Siglas de todos os departamentos (a comparação sem maiúsculas é do serviço). */
@@ -233,14 +241,13 @@ export function createDirectoryRepo(db: () => DatabaseSync) {
       collection: DirectoryCollection,
       scope: { kind?: DirectoryKind | undefined; categoryId?: number | null | undefined },
     ): number[] {
-      const table = TABLES[collection];
-      const rows =
-        collection === "categories"
-          ? prepare(`SELECT id FROM ${table} WHERE kind = ?`).all(scope.kind ?? null)
-          : scope.categoryId === undefined
-            ? prepare(`SELECT id FROM ${table}`).all()
-            : prepare(`SELECT id FROM ${table} WHERE category_id IS ?`).all(scope.categoryId);
-      return (rows as Array<{ id: number }>).map((r) => r.id);
+      const selectIds = `SELECT id FROM ${TABLES[collection]}`;
+      const toIds = (rows: unknown[]): number[] => (rows as Array<{ id: number }>).map((row) => row.id);
+      if (collection === "categories") {
+        return toIds(prepare(`${selectIds} WHERE kind = ?`).all(scope.kind ?? null));
+      }
+      if (scope.categoryId === undefined) return toIds(prepare(selectIds).all());
+      return toIds(prepare(`${selectIds} WHERE category_id IS ?`).all(scope.categoryId));
     },
 
     /** Posição = índice na lista. Só muda (e só sobe a `version` de) quem trocou de posição. */

@@ -33,6 +33,7 @@ test("entra, vê o painel de administrador e sai", async ({ page }) => {
     "Departamentos",
     "Sistemas",
     "Categorias",
+    "Visibilidade dos campos",
     "Usuários",
     "Perfis e permissões",
     "Áreas",

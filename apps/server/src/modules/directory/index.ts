@@ -11,7 +11,7 @@ import { createDirectoryService } from "./service.ts";
  * Módulo `directory` (fase 002; data-model.md, "Permissões"): departamentos, sistemas,
  * categorias e visibilidade dos campos. Os `defaultGrants` valem só no primeiro registro do
  * recurso; o Editor recebe `delete: all` no diretório (P12, FR-034). O
- * CSV e a alteração da visibilidade dos campos entram nas tarefas seguintes.
+ * CSV entra na tarefa seguinte.
  */
 export function createDirectoryModule(): ServerModule {
   return {

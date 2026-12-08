@@ -6,6 +6,7 @@ import { type AdminScreen, MODULE_SCREENS, type Requirement } from "../modules/i
 import { useSession } from "../session.tsx";
 import { ChangePasswordPage } from "./ChangePasswordPage.tsx";
 import { LoginPage } from "./LoginPage.tsx";
+import { SkipToContent } from "./SkipToContent.tsx";
 import { useLogout } from "./useLogout.ts";
 
 /**
@@ -228,17 +229,10 @@ export function AdminShell({ path }: { path: string }) {
 
   return (
     <div className="flex min-h-screen flex-col bg-ink-50">
-      {/* botão, não link: o roteamento usa o hash da URL e "#conteudo" trocaria a rota */}
-      <button
-        type="button"
-        onClick={() => mainRef.current?.focus()}
-        className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-white focus:p-2"
-      >
-        Pular para o conteúdo
-      </button>
+      <SkipToContent contentRef={mainRef} />
       <InsecureBanner />
       <MaintenanceBanner />
-      <header className="flex items-center justify-between gap-4 border-b border-ink-300 bg-white px-6 py-3">
+      <header className="flex items-center justify-between gap-4 max-md:flex-wrap border-b border-ink-300 bg-white px-6 py-3">
         <span className="flex items-center gap-3">
           <BrandLogo className="h-7" />
           <span className="border-l border-ink-300 pl-3 font-semibold text-brand-900">Painel</span>
@@ -258,9 +252,13 @@ export function AdminShell({ path }: { path: string }) {
           </Button>
         </div>
       </header>
-      <div className="flex flex-1">
+      {/* em tela estreita o menu fica acima do conteúdo: ao lado, sobrariam cerca de 100 px */}
+      <div className="flex flex-1 max-md:flex-col">
         {!me.mustChangePassword ? (
-          <nav aria-label="Menu do painel" className="w-56 shrink-0 border-r border-ink-300 bg-white p-4">
+          <nav
+            aria-label="Menu do painel"
+            className="shrink-0 border-ink-300 bg-white p-4 max-md:border-b md:w-56 md:border-r"
+          >
             <ul className="flex flex-col gap-1">
               {menuSections(menu).map((section) =>
                 section.group ? (
@@ -286,7 +284,7 @@ export function AdminShell({ path }: { path: string }) {
             </ul>
           </nav>
         ) : null}
-        <main id="conteudo" ref={mainRef} tabIndex={-1} className="flex-1 p-8 outline-none">
+        <main id="conteudo" ref={mainRef} tabIndex={-1} className="flex-1 p-8 outline-none max-md:p-4">
           {content}
         </main>
       </div>

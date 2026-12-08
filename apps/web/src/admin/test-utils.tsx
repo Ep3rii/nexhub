@@ -63,7 +63,7 @@ export function me(overrides: Partial<MeResponse> = {}): MeResponse {
   };
 }
 
-export type Handler = (init: RequestInit | undefined) => Response;
+export type Handler = (init: RequestInit | undefined) => Response | Promise<Response>;
 
 /** `fetch` que responde por `MÉTODO /caminho`; uma rota pode trocar de resposta a cada chamada. */
 export function fakeFetch(routes: Record<string, Handler | Handler[]>) {
