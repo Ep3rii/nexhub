@@ -10,7 +10,8 @@ import type { AdminScreen } from "../index.ts";
  *
  * Permissões (data-model, "Permissões"; contracts/api.md): a lista de páginas e a biblioteca de
  * imagens pedem `site.pages: view`; "Aguardando publicação" pede `site.pages: publish`, porque a
- * fila e o contador só mostram o que a pessoa pode publicar (FR-020a).
+ * fila e o contador só mostram o que a pessoa pode publicar (FR-020a). O editor de menu (T116) pede
+ * `site.navigation: view`.
  */
 
 const SITE_GROUP = "Site";
@@ -23,6 +24,8 @@ const ReviewQueuePage = lazy(() => import("./pages/ReviewQueuePage.tsx"));
 const ImagesPage = lazy(() => import("./images/ImagesPage.tsx"));
 const ReviewCountBadge = lazy(() => import("./ReviewCountBadge.tsx"));
 const PagePreviewScreen = lazy(() => import("./preview/PagePreviewScreen.tsx"));
+const NavScreen = lazy(() => import("./nav/NavScreen.tsx"));
+const NavPreviewScreen = lazy(() => import("./nav/NavPreviewScreen.tsx"));
 const PageEditorScreen = lazy(() => import("./editor/index.tsx"));
 
 export const SITE_SCREENS: AdminScreen[] = [
@@ -76,6 +79,21 @@ export const SITE_SCREENS: AdminScreen[] = [
     group: SITE_GROUP,
     requires: { resource: "site.pages", action: "view" },
     Component: ImagesPage,
+  },
+  {
+    path: "/admin/site/menu",
+    title: "Menu do site",
+    menu: "Menu",
+    group: SITE_GROUP,
+    requires: { resource: "site.navigation", action: "view" },
+    Component: NavScreen,
+  },
+  {
+    // fora do menu: aberta pelo editor de menu
+    path: "/admin/site/menu/previa",
+    title: "Pré-visualizar menu",
+    requires: { resource: "site.navigation", action: "view" },
+    Component: NavPreviewScreen,
   },
   {
     // fora do menu: aberta pelo editor e pelas ações da página (T091, FR-018)

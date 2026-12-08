@@ -51,6 +51,7 @@ describe("casca do painel", () => {
       "Páginas",
       "Aguardando publicação",
       "Imagens",
+      "Menu",
       "Usuários",
       "Perfis e permissões",
       "Áreas",

@@ -89,3 +89,18 @@ test("imagens sem violações", async ({ page }) => {
   await expect(page.getByRole("img").first()).toBeVisible();
   await expectNoViolations(page, "imagens");
 });
+
+test("menu do site sem violações", async ({ page }) => {
+  // só leitura do que está salvo: nada é publicado nem salvo (o item fica incompleto de propósito)
+  await page.goto("/#/admin/site/menu");
+  await expect(page.getByRole("heading", { level: 1, name: "Menu do site" })).toBeVisible();
+  await expectNoViolations(page, "menu vazio");
+  await page.getByRole("button", { name: "Adicionar grupo" }).click();
+  const dialog = page.getByRole("dialog", { name: "Adicionar grupo" });
+  await dialog.getByLabel("Nome do grupo").fill("Serviços");
+  await expectNoViolations(page, "diálogo de adicionar grupo");
+  await dialog.getByRole("button", { name: "Adicionar", exact: true }).click();
+  await expect(page.getByRole("treeitem", { name: /Serviços/ })).toBeVisible();
+  await expect(page.getByText("O menu não é salvo enquanto houver itens incompletos")).toBeVisible();
+  await expectNoViolations(page, "menu com item selecionado e incompleto");
+});

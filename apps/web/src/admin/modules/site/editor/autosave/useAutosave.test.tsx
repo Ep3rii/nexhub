@@ -385,6 +385,19 @@ describe("useAutosave", () => {
       expect(localStorage.getItem(KEY)).toBeNull();
     });
 
+    it("recuperada sobre a versão de outra pessoa e não confirmada: ao reabrir, avisa de novo", async () => {
+      writeDraft(localStorage, KEY, { version: 1, savedAt: START - 1000, doc: { text: "local" } });
+      const { send, ctl } = mount({ initialVersion: 2 });
+      act(() => button(AUTOSAVE_TEXT.recover)?.click());
+      ctl.setContent({ text: "local e mais" });
+      act(() => root?.unmount());
+      root = null;
+      expect(send).not.toHaveBeenCalled();
+      expect(stored()).toMatchObject({ version: 1, doc: { text: "local e mais" } });
+      mount({ initialVersion: 2 });
+      expect(text()).toContain(AUTOSAVE_TEXT.recoveryOverwrite);
+    });
+
     it("descartar apaga a cópia", () => {
       writeDraft(localStorage, KEY, { version: 1, savedAt: START - 1000, doc: { text: "local" } });
       mount();

@@ -959,21 +959,27 @@ export function createPagesService(ctx: CoreContext, opts: PagesServiceOptions =
     }
     const warnings: PreviewResult["warnings"] = [...checked.warnings];
 
-    let useDraft = body.globals === "draft";
-    if (useDraft) {
-      const nav = await ctx.authz.filter(actor.user, "site.navigation", "view");
-      const layout = await ctx.authz.filter(actor.user, "site.layout", "view");
-      if (("none" in nav && nav.none) || ("none" in layout && layout.none)) {
-        useDraft = false;
-        warnings.push({
-          path: "",
-          kind: "globals_live_only",
-          message: "Menu, cabeçalho e rodapé aparecem como estão publicados.",
-        });
-      }
+    // cada rascunho depende do `view` no recurso dele: o menu não exige `site.layout`
+    const wantDraft = body.globals === "draft";
+    const canView = async (resource: string) => {
+      const f = await ctx.authz.filter(actor.user, resource, "view");
+      return f.all || !f.none;
+    };
+    const navDraft = wantDraft && (await canView("site.navigation"));
+    const layoutDraft = wantDraft && (await canView("site.layout"));
+    if (wantDraft && !(navDraft && layoutDraft)) {
+      warnings.push({
+        path: "",
+        kind: "globals_live_only",
+        message: navDraft
+          ? "Cabeçalho, rodapé e tema aparecem como estão publicados."
+          : layoutDraft
+            ? "O menu aparece como está publicado."
+            : "Menu, cabeçalho e rodapé aparecem como estão publicados.",
+      });
     }
     const globalDoc = (key: "nav" | "header" | "footer" | "theme"): { id: number; doc: string } | null => {
-      if (useDraft) {
+      if (key === "nav" ? navDraft : layoutDraft) {
         const g = repo.global(key);
         return g ? { id: 0, doc: g.draft_doc } : null;
       }

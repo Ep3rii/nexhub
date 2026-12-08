@@ -1,4 +1,6 @@
 import {
+  globalDraftSchema,
+  globalPublishSchema,
   pageCreateSchema,
   pageDraftSchema,
   pageListQuerySchema,
@@ -18,6 +20,12 @@ import type { Context } from "hono";
 import { idParam, readJson, requireSession } from "../../core/http/app.ts";
 import { AppError } from "../../core/http/errors.ts";
 import type { AppEnv, CoreContext, Router } from "../../core/modules/types.ts";
+import {
+  createGlobalsService,
+  GLOBAL_RESOURCES,
+  type GlobalsService,
+  SUPPORTED_GLOBALS,
+} from "./globals.service.ts";
 import { type Actor, createPagesService, type PagesService } from "./pages.service.ts";
 
 /**
@@ -30,6 +38,7 @@ import { type Actor, createPagesService, type PagesService } from "./pages.servi
  *   página e a pré-visualização (`POST /site/preview`, alvo `page`).
  * - T076 (mínimo da US5): a lista de versões e a restauração de uma versão como rascunho. A
  *   leitura da versão n entra na T139 (US5).
+ * - T115: ler, salvar e publicar os globais; por enquanto só o menu (`nav`).
  */
 
 type C = Context<AppEnv>;
@@ -161,6 +170,31 @@ export function pageVersionRoutes(r: Router, pages: PagesService): void {
 }
 
 /**
+ * `/site/globals/:key` (contracts/api.md, "Menu, cabeçalho, rodapé e tema"). Um caminho fixo por
+ * chave atendida, porque o recurso de permissão depende da chave e a guarda o lê da rota. Chave
+ * desconhecida ou ainda não atendida cai no `404` comum da API.
+ */
+export function globalRoutes(r: Router, globals: GlobalsService): void {
+  for (const key of SUPPORTED_GLOBALS) {
+    const resource = GLOBAL_RESOURCES[key];
+
+    r.get(`/site/globals/${key}`, { access: { resource, action: "view" } }, async (c) =>
+      c.json(await globals.get(key)),
+    );
+
+    r.put(
+      `/site/globals/${key}/draft`,
+      { access: { resource, action: "edit" }, bodyLimitBytes: DOC_BODY_LIMIT_BYTES },
+      async (c) => c.json(await globals.saveDraft(actorOf(c), key, await readJson(c, globalDraftSchema))),
+    );
+
+    r.post(`/site/globals/${key}/publish`, { access: { resource, action: "publish" } }, async (c) =>
+      c.json(await globals.publish(actorOf(c), key, await readJson(c, globalPublishSchema))),
+    );
+  }
+}
+
+/**
  * `POST /site/preview` (FR-018): `{ authenticated: true }` na rota e a permissão no serviço
  * (`ctx.authz.check`, que audita a recusa com a ação certa). Não grava nada.
  *
@@ -197,5 +231,6 @@ export function siteRoutes(r: Router, ctx: CoreContext): void {
   const pages = createPagesService(ctx);
   pageRoutes(r, pages);
   pageVersionRoutes(r, pages);
+  globalRoutes(r, createGlobalsService(ctx));
   previewRoutes(r, ctx, pages);
 }
