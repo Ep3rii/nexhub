@@ -1,12 +1,12 @@
-import type { AuthUser, CoreContext } from "../../src/core/modules/types.ts";
+import type { AuthUser, CoreContext, SessionInfo } from "../../src/core/modules/types.ts";
 import { createDirectoryService } from "../../src/modules/directory/service.ts";
 import type { RouteFixtures } from "./routes.ts";
 
 /**
  * Fixtures das rotas do módulo `directory` para a varredura de autorização (T044, T122;
  * research.md, "Fixtures"; quickstart, cenário 8): categorias, departamentos, sistemas, ordem,
- * opções de área, visibilidade dos campos e exportação em CSV. A importação (com a matriz da regra
- * 10 de contracts/csv-diretorio.md) e a planilha de exemplo entram aqui com as rotas delas.
+ * opções de área, visibilidade dos campos e CSV. A matriz da regra 10 de contracts/csv-diretorio.md
+ * (permissões da importação conforme o plano) está em `test/directory-import-permissions.test.ts`.
  */
 
 /** Siglas e nomes únicos: cada chamada da varredura cria o próprio item (`version` 1). */
@@ -31,6 +31,16 @@ const system = (ctx: CoreContext, user: AuthUser) => ({
     ).id,
   ),
 });
+
+/** Só uma linha recusada: o plano não exige mais que o `view` da rota e não depende do banco. */
+const REJECTED_ROW_CSV = new TextEncoder().encode("sigla;nome\n;Sem sigla");
+
+async function rejectedRowCommitQuery(ctx: CoreContext, user: AuthUser): Promise<Record<string, string>> {
+  const session: SessionInfo = { sessionId: "varredura", csrfToken: "", channel: "panel", user };
+  const directory = createDirectoryService(ctx);
+  const { planHash } = await directory.previewImport({ session }, "departments", REJECTED_ROW_CSV);
+  return { kind: "departments", planHash };
+}
 
 export const DIRECTORY_ROUTE_FIXTURES = {
   "GET /directory/categories": { query: { kind: "department" }, expect: 200 },
@@ -83,7 +93,15 @@ export const DIRECTORY_ROUTE_FIXTURES = {
     },
   },
   "GET /directory/area-options": { expect: 200 },
+
+  "GET /directory/sample.csv": { query: { kind: "departments" }, expect: 200 },
   "GET /directory/export.csv": { query: { kind: "departments" }, expect: 200 },
+  "POST /directory/import/preview": {
+    query: { kind: "departments" },
+    rawBody: REJECTED_ROW_CSV,
+    expect: 200,
+  },
+  "POST /directory/import/commit": { query: rejectedRowCommitQuery, rawBody: REJECTED_ROW_CSV, expect: 200 },
 
   "GET /directory/visibility": { expect: 200 },
   "PUT /directory/visibility": {

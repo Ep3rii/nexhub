@@ -37,6 +37,26 @@ export function pageCount(total: number, pageSize: number): number {
   return Math.max(1, Math.ceil(total / pageSize));
 }
 
+interface PageButtonProps {
+  unavailable: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}
+
+/** Sem `disabled`: ao chegar à última página, o botão que acabou de ser usado perderia o foco. */
+function PageButton({ unavailable, onClick, children }: PageButtonProps): ReactNode {
+  return (
+    <Button
+      variant="secondary"
+      aria-disabled={unavailable || undefined}
+      className="aria-disabled:cursor-not-allowed aria-disabled:text-ink-500"
+      onClick={unavailable ? undefined : onClick}
+    >
+      {children}
+    </Button>
+  );
+}
+
 export function Table<T>({
   caption,
   showCaption = false,
@@ -100,20 +120,18 @@ export function Table<T>({
             {pagination.total === 1 ? "registro" : "registros"}
           </p>
           <div className="flex gap-2">
-            <Button
-              variant="secondary"
-              disabled={pagination.page <= 1 || busy}
+            <PageButton
+              unavailable={pagination.page <= 1 || busy}
               onClick={() => pagination.onPageChange(pagination.page - 1)}
             >
               Anterior
-            </Button>
-            <Button
-              variant="secondary"
-              disabled={pagination.page >= pages || busy}
+            </PageButton>
+            <PageButton
+              unavailable={pagination.page >= pages || busy}
               onClick={() => pagination.onPageChange(pagination.page + 1)}
             >
               Próxima
-            </Button>
+            </PageButton>
           </div>
         </nav>
       )}

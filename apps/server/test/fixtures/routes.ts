@@ -16,9 +16,12 @@ import { SITE_ROUTE_FIXTURES } from "./routes-site.ts";
  */
 export interface RouteFixture {
   params?: Record<string, string>;
-  query?: Record<string, string>;
+  /** Consulta fixa, ou função lida depois do `setup` (ex.: com o `planHash` do arquivo enviado). */
+  query?: Record<string, string> | ((ctx: CoreContext, actor: AuthUser) => Promise<Record<string, string>>);
   /** Corpo fixo, ou função lida depois do `setup` (ex.: com a `version` atual de um registro). */
   body?: unknown | ((ctx: CoreContext) => unknown);
+  /** Corpo bruto (ex.: um arquivo CSV), no lugar de `body`. */
+  rawBody?: Uint8Array;
   /** Status esperado para o usuário com permissão. */
   expect: number;
   /**

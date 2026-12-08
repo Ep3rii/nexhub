@@ -1,14 +1,14 @@
-import {
-  DIRECTORY_POSITION_MAX,
-  type DirectoryCategoryCreate,
-  type DirectoryCategoryDto,
-  type DirectoryCategoryPatch,
-  type DirectoryKind,
-  type DirectorySaved,
+import type {
+  DirectoryCategoryCreate,
+  DirectoryCategoryDto,
+  DirectoryCategoryPatch,
+  DirectoryKind,
+  DirectorySaved,
 } from "@nexhub/shared";
 import { auditDiff } from "../../core/audit-diff.ts";
 import { AppError } from "../../core/http/errors.ts";
 import type { DirectoryActor } from "./actor.ts";
+import { nextCategoryPosition } from "./category-position.ts";
 import { byCategoryOrder } from "./display-order.ts";
 import { toCategoryDto } from "./dto.ts";
 import { type DirectoryItemStore, requireDirectoryVersion, requireFreeKey } from "./item-store.ts";
@@ -23,14 +23,6 @@ function categoryInUseError(itemCount: number): AppError {
 }
 
 export function createDirectoryCategoriesService(repo: DirectoryRepo, store: DirectoryItemStore) {
-  function nextPosition(kind: DirectoryKind): number {
-    const lastPosition = repo
-      .categories()
-      .filter((row) => row.kind === kind)
-      .reduce((highest, row) => Math.max(highest, row.position), -1);
-    return Math.min(lastPosition + 1, DIRECTORY_POSITION_MAX);
-  }
-
   return {
     listCategories(kind?: DirectoryKind): { items: DirectoryCategoryDto[] } {
       const rows = repo.categories().filter((row) => kind === undefined || row.kind === kind);
@@ -41,7 +33,8 @@ export function createDirectoryCategoriesService(repo: DirectoryRepo, store: Dir
     createCategory(actor: DirectoryActor, input: DirectoryCategoryCreate): DirectorySaved {
       return store.inTransaction(() => {
         requireFreeKey("categories", repo.categoryNames(input.kind), input.name);
-        const id = store.insert("categories", { ...input, position: nextPosition(input.kind) });
+        const position = nextCategoryPosition(repo.categories(), input.kind);
+        const id = store.insert("categories", { ...input, position });
         store.audit(actor, "category.create", id, { tipo: input.kind, nome: input.name });
         return { id, version: 1 };
       });

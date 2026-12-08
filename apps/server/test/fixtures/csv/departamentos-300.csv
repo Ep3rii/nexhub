@@ -1,0 +1,301 @@
+﻿sigla;nome;sigla_superior;categoria;telefone;ramal;email;local;horario;responsavel;ordem;ativo
+D001;Diretoria de Administração 001;;Direção;(61) 3333-0001;1001;d001@exemplo.org;Bloco B, sala 1;8h às 18h;Bruno Fictício;1;sim
+D002;Diretoria de Orçamento 002;;Direção;(61) 3333-0002;1002;d002@exemplo.org;Bloco C, sala 2;8h às 18h;Célia Modelo;2;sim
+D003;Diretoria de Comunicação 003;;Direção;(61) 3333-0003;1003;d003@exemplo.org;Bloco D, sala 3;8h às 18h;Davi Amostra;3;sim
+D004;Diretoria de Informática 004;;Direção;(61) 3333-0004;1004;d004@exemplo.org;Bloco A, sala 4;8h às 18h;;4;sim
+D005;Diretoria de Pessoas 005;;Direção;(61) 3333-0005;1005;d005@exemplo.org;Bloco B, sala 5;8h às 18h;Ana Exemplo;5;sim
+D006;Diretoria de Compras 006;;Direção;(61) 3333-0006;1006;d006@exemplo.org;Bloco C, sala 6;8h às 18h;Bruno Fictício;6;sim
+D007;Diretoria de Arquivo 007;;Direção;(61) 3333-0007;1007;d007@exemplo.org;Bloco D, sala 7;8h às 18h;Célia Modelo;7;sim
+D008;Diretoria de Protocolo 008;;Direção;(61) 3333-0008;1008;d008@exemplo.org;Bloco A, sala 8;8h às 18h;Davi Amostra;8;sim
+D009;Diretoria de Manutenção 009;;Direção;(61) 3333-0009;1009;d009@exemplo.org;Bloco B, sala 9;8h às 18h;;9;sim
+D010;Diretoria de Formação 010;;Direção;(61) 3333-0010;1010;d010@exemplo.org;Bloco C, sala 10;8h às 18h;Ana Exemplo;10;sim
+D011;Coordenação de Administração 011;D001;Áreas-meio;(61) 3333-0011;1011;d011@exemplo.org;Bloco D, sala 11;8h às 18h;Bruno Fictício;11;sim
+D012;Coordenação de Orçamento 012;D002;Áreas-meio;(61) 3333-0012;1012;d012@exemplo.org;Bloco A, sala 12;8h às 18h;Célia Modelo;12;sim
+D013;Coordenação de Comunicação 013;D003;Áreas-meio;(61) 3333-0013;1013;d013@exemplo.org;Bloco B, sala 13;8h às 18h;Davi Amostra;13;sim
+D014;Coordenação de Informática 014;D004;Áreas-meio;(61) 3333-0014;1014;d014@exemplo.org;Bloco C, sala 14;8h às 18h;;14;sim
+D015;Coordenação de Pessoas 015;D005;Áreas-meio;(61) 3333-0015;1015;d015@exemplo.org;Bloco D, sala 15;8h às 18h;Ana Exemplo;15;sim
+D016;Coordenação de Compras 016;D006;Áreas-meio;(61) 3333-0016;1016;d016@exemplo.org;Bloco A, sala 16;8h às 18h;Bruno Fictício;16;sim
+D017;Coordenação de Arquivo 017;D007;Áreas-meio;(61) 3333-0017;1017;d017@exemplo.org;Bloco B, sala 17;8h às 18h;Célia Modelo;17;sim
+D018;Coordenação de Protocolo 018;D008;Áreas-meio;(61) 3333-0018;1018;d018@exemplo.org;Bloco C, sala 18;8h às 18h;Davi Amostra;18;sim
+D019;Coordenação de Manutenção 019;D009;Áreas-meio;(61) 3333-0019;1019;d019@exemplo.org;Bloco D, sala 19;8h às 18h;;19;sim
+D020;Coordenação de Formação 020;D010;Áreas-meio;(61) 3333-0020;1020;d020@exemplo.org;Bloco A, sala 20;8h às 18h;Ana Exemplo;20;sim
+D021;Coordenação de Administração 021;D001;Áreas-meio;(61) 3333-0021;1021;d021@exemplo.org;Bloco B, sala 21;8h às 18h;Bruno Fictício;21;sim
+D022;Coordenação de Orçamento 022;D002;Áreas-meio;(61) 3333-0022;1022;d022@exemplo.org;Bloco C, sala 22;8h às 18h;Célia Modelo;22;sim
+D023;Coordenação de Comunicação 023;D003;Áreas-meio;(61) 3333-0023;1023;d023@exemplo.org;Bloco D, sala 23;8h às 18h;Davi Amostra;23;sim
+D024;Coordenação de Informática 024;D004;Áreas-meio;(61) 3333-0024;1024;d024@exemplo.org;Bloco A, sala 24;8h às 18h;;24;sim
+D025;Coordenação de Pessoas 025;D005;Áreas-meio;(61) 3333-0025;1025;d025@exemplo.org;Bloco B, sala 25;8h às 18h;Ana Exemplo;25;sim
+D026;Coordenação de Compras 026;D006;Áreas-meio;(61) 3333-0026;1026;d026@exemplo.org;Bloco C, sala 26;8h às 18h;Bruno Fictício;26;sim
+D027;Coordenação de Arquivo 027;D007;Áreas-meio;(61) 3333-0027;1027;d027@exemplo.org;Bloco D, sala 27;8h às 18h;Célia Modelo;27;sim
+D028;Coordenação de Protocolo 028;D008;Áreas-meio;(61) 3333-0028;1028;d028@exemplo.org;Bloco A, sala 28;8h às 18h;Davi Amostra;28;sim
+D029;Coordenação de Manutenção 029;D009;Áreas-meio;(61) 3333-0029;1029;d029@exemplo.org;Bloco B, sala 29;8h às 18h;;29;sim
+D030;Coordenação de Formação 030;D010;Áreas-meio;(61) 3333-0030;1030;d030@exemplo.org;Bloco C, sala 30;8h às 18h;Ana Exemplo;30;sim
+D031;Coordenação de Administração 031;D001;Áreas-meio;(61) 3333-0031;1031;d031@exemplo.org;Bloco D, sala 31;8h às 18h;Bruno Fictício;31;sim
+D032;Coordenação de Orçamento 032;D002;Áreas-meio;(61) 3333-0032;1032;d032@exemplo.org;Bloco A, sala 32;8h às 18h;Célia Modelo;32;sim
+D033;Coordenação de Comunicação 033;D003;Áreas-meio;(61) 3333-0033;1033;d033@exemplo.org;Bloco B, sala 33;8h às 18h;Davi Amostra;33;sim
+D034;Coordenação de Informática 034;D004;Áreas-meio;(61) 3333-0034;1034;d034@exemplo.org;Bloco C, sala 34;8h às 18h;;34;sim
+D035;Coordenação de Pessoas 035;D005;Áreas-meio;(61) 3333-0035;1035;d035@exemplo.org;Bloco D, sala 35;8h às 18h;Ana Exemplo;35;sim
+D036;Coordenação de Compras 036;D006;Áreas-meio;(61) 3333-0036;1036;d036@exemplo.org;Bloco A, sala 36;8h às 18h;Bruno Fictício;36;sim
+D037;Coordenação de Arquivo 037;D007;Áreas-meio;(61) 3333-0037;1037;d037@exemplo.org;Bloco B, sala 37;8h às 18h;Célia Modelo;37;sim
+D038;Coordenação de Protocolo 038;D008;Áreas-meio;(61) 3333-0038;1038;d038@exemplo.org;Bloco C, sala 38;8h às 18h;Davi Amostra;38;sim
+D039;Coordenação de Manutenção 039;D009;Áreas-meio;(61) 3333-0039;1039;d039@exemplo.org;Bloco D, sala 39;8h às 18h;;39;sim
+D040;Coordenação de Formação 040;D010;Áreas-meio;(61) 3333-0040;1040;d040@exemplo.org;Bloco A, sala 40;8h às 18h;Ana Exemplo;40;sim
+D041;Coordenação de Administração 041;D001;Áreas-meio;(61) 3333-0041;1041;d041@exemplo.org;Bloco B, sala 41;8h às 18h;Bruno Fictício;41;sim
+D042;Coordenação de Orçamento 042;D002;Áreas-meio;(61) 3333-0042;1042;d042@exemplo.org;Bloco C, sala 42;8h às 18h;Célia Modelo;42;sim
+D043;Coordenação de Comunicação 043;D003;Áreas-meio;(61) 3333-0043;1043;d043@exemplo.org;Bloco D, sala 43;8h às 18h;Davi Amostra;43;sim
+D044;Coordenação de Informática 044;D004;Áreas-meio;(61) 3333-0044;1044;d044@exemplo.org;Bloco A, sala 44;8h às 18h;;44;sim
+D045;Coordenação de Pessoas 045;D005;Áreas-meio;(61) 3333-0045;1045;d045@exemplo.org;Bloco B, sala 45;8h às 18h;Ana Exemplo;45;sim
+D046;Coordenação de Compras 046;D006;Áreas-meio;(61) 3333-0046;1046;d046@exemplo.org;Bloco C, sala 46;8h às 18h;Bruno Fictício;46;sim
+D047;Coordenação de Arquivo 047;D007;Áreas-meio;(61) 3333-0047;1047;d047@exemplo.org;Bloco D, sala 47;8h às 18h;Célia Modelo;47;sim
+D048;Coordenação de Protocolo 048;D008;Áreas-meio;(61) 3333-0048;1048;d048@exemplo.org;Bloco A, sala 48;8h às 18h;Davi Amostra;48;sim
+D049;Coordenação de Manutenção 049;D009;Áreas-meio;(61) 3333-0049;1049;d049@exemplo.org;Bloco B, sala 49;8h às 18h;;49;sim
+D050;Coordenação de Formação 050;D010;Áreas-meio;(61) 3333-0050;1050;d050@exemplo.org;Bloco C, sala 50;8h às 18h;Ana Exemplo;50;não
+D051;Coordenação de Administração 051;D001;Áreas-meio;(61) 3333-0051;1051;d051@exemplo.org;Bloco D, sala 51;8h às 18h;Bruno Fictício;51;sim
+D052;Coordenação de Orçamento 052;D002;Áreas-meio;(61) 3333-0052;1052;d052@exemplo.org;Bloco A, sala 52;8h às 18h;Célia Modelo;52;sim
+D053;Coordenação de Comunicação 053;D003;Áreas-meio;(61) 3333-0053;1053;d053@exemplo.org;Bloco B, sala 53;8h às 18h;Davi Amostra;53;sim
+D054;Coordenação de Informática 054;D004;Áreas-meio;(61) 3333-0054;1054;d054@exemplo.org;Bloco C, sala 54;8h às 18h;;54;sim
+D055;Coordenação de Pessoas 055;D005;Áreas-meio;(61) 3333-0055;1055;d055@exemplo.org;Bloco D, sala 55;8h às 18h;Ana Exemplo;55;sim
+D056;Coordenação de Compras 056;D006;Áreas-meio;(61) 3333-0056;1056;d056@exemplo.org;Bloco A, sala 56;8h às 18h;Bruno Fictício;56;sim
+D057;Coordenação de Arquivo 057;D007;Áreas-meio;(61) 3333-0057;1057;d057.exemplo.org;Bloco B, sala 57;8h às 18h;Célia Modelo;57;sim
+D058;Coordenação de Protocolo 058;D008;Áreas-meio;(61) 3333-0058;1058;d058@exemplo.org;Bloco C, sala 58;8h às 18h;Davi Amostra;58;sim
+D059;Coordenação de Manutenção 059;D009;Áreas-meio;(61) 3333-0059;1059;d059@exemplo.org;Bloco D, sala 59;8h às 18h;;59;sim
+D060;Coordenação de Formação 060;D010;Áreas-meio;(61) 3333-0060;1060;d060@exemplo.org;Bloco A, sala 60;8h às 18h;Ana Exemplo;60;sim
+D061;Setor de Administração 061;D011;Áreas-fim;(61) 3333-0061;1061;d061@exemplo.org;Bloco B, sala 61;8h às 18h;Bruno Fictício;61;sim
+D062;Setor de Orçamento 062;D012;Áreas-fim;(61) 3333-0062;1062;d062@exemplo.org;Bloco C, sala 62;8h às 18h;Célia Modelo;62;sim
+D063;Setor de Comunicação 063;D013;Áreas-fim;(61) 3333-0063;1063;d063@exemplo.org;Bloco D, sala 63;8h às 18h;Davi Amostra;63;sim
+D064;Setor de Informática 064;D014;Áreas-fim;(61) 3333-0064;1064;d064@exemplo.org;Bloco A, sala 64;8h às 18h;;64;sim
+D065;Setor de Pessoas 065;D015;Áreas-fim;(61) 3333-0065;1065;d065@exemplo.org;Bloco B, sala 65;8h às 18h;Ana Exemplo;65;sim
+D066;Setor de Compras 066;D016;Áreas-fim;(61) 3333-0066;1066;d066@exemplo.org;Bloco C, sala 66;8h às 18h;Bruno Fictício;66;sim
+D067;Setor de Arquivo 067;D017;Áreas-fim;(61) 3333-0067;1067;d067@exemplo.org;Bloco D, sala 67;8h às 18h;Célia Modelo;67;sim
+D068;Setor de Protocolo 068;D018;Áreas-fim;(61) 3333-0068;1068;d068@exemplo.org;Bloco A, sala 68;8h às 18h;Davi Amostra;68;sim
+D069;Setor de Manutenção 069;D019;Áreas-fim;(61) 3333-0069;1069;d069@exemplo.org;Bloco B, sala 69;8h às 18h;;69;sim
+D070;Setor de Formação 070;D020;Áreas-fim;(61) 3333-0070;1070;d070@exemplo.org;Bloco C, sala 70;8h às 18h;Ana Exemplo;70;sim
+D071;Setor de Administração 071;D021;Áreas-fim;(61) 3333-0071;1071;d071@exemplo.org;Bloco D, sala 71;8h às 18h;Bruno Fictício;71;sim
+D072;Setor de Orçamento 072;D022;Áreas-fim;(61) 3333-0072;1072;d072@exemplo.org;Bloco A, sala 72;8h às 18h;Célia Modelo;72;sim
+D073;Setor de Comunicação 073;D023;Áreas-fim;(61) 3333-0073;1073;d073@exemplo.org;Bloco B, sala 73;8h às 18h;Davi Amostra;73;sim
+D074;Setor de Informática 074;D024;Áreas-fim;(61) 3333-0074;1074;d074@exemplo.org;Bloco C, sala 74;8h às 18h;;74;sim
+D075;Setor de Pessoas 075;D025;Áreas-fim;(61) 3333-0075;1075;d075@exemplo.org;Bloco D, sala 75;8h às 18h;Ana Exemplo;75;sim
+D076;Setor de Compras 076;D026;Áreas-fim;(61) 3333-0076;1076;d076@exemplo.org;Bloco A, sala 76;8h às 18h;Bruno Fictício;76;sim
+D077;Setor de Arquivo 077;D027;Áreas-fim;(61) 3333-0077;1077;d077@exemplo.org;Bloco B, sala 77;8h às 18h;Célia Modelo;77;sim
+D078;Setor de Protocolo 078;D028;Áreas-fim;(61) 3333-0078;1078;d078@exemplo.org;Bloco C, sala 78;8h às 18h;Davi Amostra;78;sim
+D079;Setor de Manutenção 079;D029;Áreas-fim;(61) 3333-0079;1079;d079@exemplo.org;Bloco D, sala 79;8h às 18h;;79;sim
+D080;Setor de Formação 080;D030;Áreas-fim;(61) 3333-0080;1080;d080@exemplo.org;Bloco A, sala 80;8h às 18h;Ana Exemplo;80;sim
+D081;Setor de Administração 081;D031;Áreas-fim;(61) 3333-0081;1081;d081@exemplo.org;Bloco B, sala 81;8h às 18h;Bruno Fictício;81;sim
+D082;Setor de Orçamento 082;D032;Áreas-fim;(61) 3333-0082;1082;d082@exemplo.org;Bloco C, sala 82;8h às 18h;Célia Modelo;82;sim
+D083;Setor de Comunicação 083;D033;Áreas-fim;(61) 3333-0083;1083;d083@exemplo.org;Bloco D, sala 83;8h às 18h;Davi Amostra;83;sim
+D084;Setor de Informática 084;D034;Áreas-fim;(61) 3333-0084;1084;d084@exemplo.org;Bloco A, sala 84;8h às 18h;;84;sim
+D085;Setor de Pessoas 085;D035;Áreas-fim;(61) 3333-0085;1085;d085@exemplo.org;Bloco B, sala 85;8h às 18h;Ana Exemplo;85;sim
+D086;Setor de Compras 086;D036;Áreas-fim;(61) 3333-0086;1086;d086@exemplo.org;Bloco C, sala 86;8h às 18h;Bruno Fictício;86;sim
+D087;Setor de Arquivo 087;D037;Áreas-fim;(61) 3333-0087;1087;d087@exemplo.org;Bloco D, sala 87;8h às 18h;Célia Modelo;87;sim
+D088;Setor de Protocolo 088;D038;Áreas-fim;(61) 3333-0088;1088;d088@exemplo.org;Bloco A, sala 88;8h às 18h;Davi Amostra;88;sim
+D089;Setor de Manutenção 089;D039;Áreas-fim;(61) 3333-0089;1089;d089@exemplo.org;Bloco B, sala 89;8h às 18h;;89;sim
+D090;Setor de Formação 090;D040;Áreas-fim;(61) 3333-0090;1090;d090@exemplo.org;Bloco C, sala 90;8h às 18h;Ana Exemplo;90;sim
+D091;Setor de Administração 091;D041;Áreas-fim;(61) 3333-0091;1091;d091@exemplo.org;Bloco D, sala 91;8h às 18h;Bruno Fictício;91;sim
+D092;Setor de Orçamento 092;D042;Áreas-fim;(61) 3333-0092;1092;d092@exemplo.org;Bloco A, sala 92;8h às 18h;Célia Modelo;92;sim
+D093;Setor de Comunicação 093;D043;Áreas-fim;(61) 3333-0093;1093;d093@exemplo.org;Bloco B, sala 93;8h às 18h;Davi Amostra;93;sim
+D094;Setor de Informática 094;D044;Áreas-fim;(61) 3333-0094;1094;d094@exemplo.org;Bloco C, sala 94;8h às 18h;;94;sim
+D095;Setor de Pessoas 095;D045;Áreas-fim;(61) 3333-0095;1095;d095@exemplo.org;Bloco D, sala 95;8h às 18h;Ana Exemplo;95;sim
+D096;Setor de Compras 096;D046;Áreas-fim;(61) 3333-0096;1096;d096@exemplo.org;Bloco A, sala 96;8h às 18h;Bruno Fictício;96;sim
+D097;Setor de Arquivo 097;D047;Áreas-fim;(61) 3333-0097;1097;d097@exemplo.org;Bloco B, sala 97;8h às 18h;Célia Modelo;97;sim
+D098;Setor de Protocolo 098;D048;Áreas-fim;(61) 3333-0098;1098;d098@exemplo.org;Bloco C, sala 98;8h às 18h;Davi Amostra;98;sim
+D099;Setor de Manutenção 099;D049;Áreas-fim;(61) 3333-0099;1099;d099@exemplo.org;Bloco D, sala 99;8h às 18h;;99;sim
+D100;Setor de Formação 100;D050;Áreas-fim;(61) 3333-0100;1100;d100@exemplo.org;Bloco A, sala 100;8h às 18h;Ana Exemplo;100;não
+D101;Setor de Administração 101;D011;Áreas-fim;(61) 3333-0101;1101;d101@exemplo.org;Bloco B, sala 101;8h às 18h;Bruno Fictício;101;sim
+D102;Setor de Orçamento 102;D012;Áreas-fim;(61) 3333-0102;1102;d102@exemplo.org;Bloco C, sala 102;8h às 18h;Célia Modelo;102;sim
+D103;Setor de Comunicação 103;D013;Áreas-fim;(61) 3333-0103;1103;d103@exemplo.org;Bloco D, sala 103;8h às 18h;Davi Amostra;103;sim
+D104;Setor de Informática 104;D014;Áreas-fim;(61) 3333-0104;1104;d104@exemplo.org;Bloco A, sala 104;8h às 18h;;104;sim
+D105;Setor de Pessoas 105;D015;Áreas-fim;(61) 3333-0105;1105;d105@exemplo.org;Bloco B, sala 105;8h às 18h;Ana Exemplo;105;sim
+D106;Setor de Compras 106;D016;Áreas-fim;(61) 3333-0106;1106;d106@exemplo.org;Bloco C, sala 106;8h às 18h;Bruno Fictício;106;sim
+D107;Setor de Arquivo 107;D017;Áreas-fim;(61) 3333-0107;1107;d107@exemplo.org;Bloco D, sala 107;8h às 18h;Célia Modelo;107;sim
+D108;Setor de Protocolo 108;D018;Áreas-fim;(61) 3333-0108;1108;d108@exemplo.org;Bloco A, sala 108;8h às 18h;Davi Amostra;108;sim
+D109;Setor de Manutenção 109;D019;Áreas-fim;(61) 3333-0109;1109;d109@exemplo.org;Bloco B, sala 109;8h às 18h;;109;sim
+D110;Setor de Formação 110;D020;Áreas-fim;(61) 3333-0110;1110;d110@exemplo.org;Bloco C, sala 110;8h às 18h;Ana Exemplo;110;sim
+D111;Setor de Administração 111;D021;Áreas-fim;(61) 3333-0111;1111;d111@exemplo.org;Bloco D, sala 111;8h às 18h;Bruno Fictício;111;sim
+D112;Setor de Orçamento 112;D022;Áreas-fim;(61) 3333-0112;1112;d112@exemplo.org;Bloco A, sala 112;8h às 18h;Célia Modelo;112;sim
+D113;Setor de Comunicação 113;D023;Áreas-fim;(61) 3333-0113;1113;d113@exemplo.org;Bloco B, sala 113;8h às 18h;Davi Amostra;113;sim
+D114;Setor de Informática 114;D024;Áreas-fim;(61) 3333-0114;1114;d114@exemplo.org;Bloco C, sala 114;8h às 18h;;114;sim
+D115;Setor de Pessoas 115;D025;Áreas-fim;(61) 3333-0115;1115;d115@exemplo.org;Bloco D, sala 115;8h às 18h;Ana Exemplo;115;sim
+D116;Setor de Compras 116;D026;Áreas-fim;(61) 3333-0116;1116;d116@exemplo.org;Bloco A, sala 116;8h às 18h;Bruno Fictício;116;sim
+D117;Setor de Arquivo 117;D027;Áreas-fim;(61) 3333-0117;1117;d117@exemplo.org;Bloco B, sala 117;8h às 18h;Célia Modelo;117;sim
+D118;Setor de Protocolo 118;D028;Áreas-fim;(61) 3333-0118;1118;d118@exemplo.org;Bloco C, sala 118;8h às 18h;Davi Amostra;118;sim
+D119;Setor de Manutenção 119;D029;Áreas-fim;(61) 3333-0119;1119;d119@exemplo.org;Bloco D, sala 119;8h às 18h;;119;sim
+D120;Setor de Formação 120;D030;Áreas-fim;(61) 3333-0120;1120;d120@exemplo.org;Bloco A, sala 120;8h às 18h;Ana Exemplo;120;sim
+D121;Setor de Administração 121;D031;Áreas-fim;(61) 3333-0121;1121;d121@exemplo.org;Bloco B, sala 121;8h às 18h;Bruno Fictício;121;sim
+D122;Setor de Orçamento 122;D032;Áreas-fim;(61) 3333-0122;1122;d122@exemplo.org;Bloco C, sala 122;8h às 18h;Célia Modelo;122;sim
+D123;Setor de Comunicação 123;D033;Áreas-fim;(61) 3333-0123;1123;d123@exemplo.org;Bloco D, sala 123;8h às 18h;Davi Amostra;123;sim
+D124;Setor de Informática 124;D034;Áreas-fim;(61) 3333-0124;1124;d124@exemplo.org;Bloco A, sala 124;8h às 18h;;124;sim
+D125;Setor de Pessoas 125;D035;Áreas-fim;(61) 3333-0125;1125;d125@exemplo.org;Bloco B, sala 125;8h às 18h;Ana Exemplo;125;sim
+D126;Setor de Compras 126;D036;Áreas-fim;(61) 3333-0126;1126;d126@exemplo.org;Bloco C, sala 126;8h às 18h;Bruno Fictício;126;sim
+D127;Setor de Arquivo 127;D037;Áreas-fim;(61) 3333-0127;1127;d127@exemplo.org;Bloco D, sala 127;8h às 18h;Célia Modelo;127;sim
+D128;Setor de Protocolo 128;D038;Áreas-fim;(61) 3333-0128;1128;d128@exemplo.org;Bloco A, sala 128;8h às 18h;Davi Amostra;128;sim
+D129;Setor de Manutenção 129;D039;Áreas-fim;(61) 3333-0129;1129;d129@exemplo.org;Bloco B, sala 129;8h às 18h;;129;sim
+D130;Setor de Formação 130;D040;Áreas-fim;(61) 3333-0130;1130;d130@exemplo.org;Bloco C, sala 130;8h às 18h;Ana Exemplo;130;sim
+D131;Setor de Administração 131;D041;Áreas-fim;(61) 3333-0131;1131;d131@exemplo.org;Bloco D, sala 131;8h às 18h;Bruno Fictício;131;sim
+D132;Setor de Orçamento 132;D042;Áreas-fim;(61) 3333-0132;1132;d132@exemplo.org;Bloco A, sala 132;8h às 18h;Célia Modelo;132;sim
+D133;Setor de Comunicação 133;D043;Áreas-fim;(61) 3333-0133;1133;d133@exemplo.org;Bloco B, sala 133;8h às 18h;Davi Amostra;133;sim
+D134;Setor de Informática 134;D044;Áreas-fim;(61) 3333-0134;1134;d134@exemplo.org;Bloco C, sala 134;8h às 18h;;134;sim
+D135;Setor de Pessoas 135;D045;Áreas-fim;(61) 3333-0135;1135;d135@exemplo.org;Bloco D, sala 135;8h às 18h;Ana Exemplo;135;sim
+D136;Setor de Compras 136;D046;Áreas-fim;(61) 3333-0136;1136;d136@exemplo.org;Bloco A, sala 136;8h às 18h;Bruno Fictício;136;sim
+D137;Setor de Arquivo 137;D047;Áreas-fim;(61) 3333-0137;1137;d137@exemplo.org;Bloco B, sala 137;8h às 18h;Célia Modelo;137;sim
+D138;Setor de Protocolo 138;D048;Áreas-fim;(61) 3333-0138;1138;d138@exemplo.org;Bloco C, sala 138;8h às 18h;Davi Amostra;138;sim
+D139;Setor de Manutenção 139;D049;Áreas-fim;(61) 3333-0139;1139;d139@exemplo.org;Bloco D, sala 139;8h às 18h;;139;sim
+D140;Setor de Formação 140;D050;Áreas-fim;(61) 3333-0140;1140;d140@exemplo.org;Bloco A, sala 140;8h às 18h;Ana Exemplo;140;sim
+D141;Setor de Administração 141;D011;Áreas-fim;(61) 3333-0141;1141;d141@exemplo.org;Bloco B, sala 141;8h às 18h;Bruno Fictício;141;sim
+D142;Setor de Orçamento 142;D012;Áreas-fim;(61) 3333-0142;1142;d142@exemplo.org;Bloco C, sala 142;8h às 18h;Célia Modelo;142;sim
+D143;Setor de Comunicação 143;D013;Áreas-fim;(61) 3333-0143;1143;d143@exemplo.org;Bloco D, sala 143;8h às 18h;Davi Amostra;143;sim
+D144;Setor de Informática 144;D014;Áreas-fim;(61) 3333-0144;1144;d144@exemplo.org;Bloco A, sala 144;8h às 18h;;144;sim
+D145;Setor de Pessoas 145;D015;Áreas-fim;(61) 3333-0145;1145;d145@exemplo.org;Bloco B, sala 145;8h às 18h;Ana Exemplo;145;sim
+D146;Setor de Compras 146;D016;Áreas-fim;(61) 3333-0146;1146;d146@exemplo.org;Bloco C, sala 146;8h às 18h;Bruno Fictício;146;sim
+D147;Setor de Arquivo 147;D017;Áreas-fim;(61) 3333-0147;1147;d147@exemplo.org;Bloco D, sala 147;8h às 18h;Célia Modelo;147;sim
+D148;Setor de Protocolo 148;D018;Áreas-fim;(61) 3333-0148;1148;d148@;Bloco A, sala 148;8h às 18h;Davi Amostra;148;sim
+D149;Setor de Manutenção 149;D019;Áreas-fim;(61) 3333-0149;1149;d149@exemplo.org;Bloco B, sala 149;8h às 18h;;149;sim
+D150;Setor de Formação 150;D020;Áreas-fim;(61) 3333-0150;1150;d150@exemplo.org;Bloco C, sala 150;8h às 18h;Ana Exemplo;150;não
+D151;Setor de Administração 151;D021;Áreas-fim;(61) 3333-0151;1151;d151@exemplo.org;Bloco D, sala 151;8h às 18h;Bruno Fictício;151;sim
+D152;Setor de Orçamento 152;D022;Áreas-fim;(61) 3333-0152;1152;d152@exemplo.org;Bloco A, sala 152;8h às 18h;Célia Modelo;152;sim
+D153;Setor de Comunicação 153;D023;Áreas-fim;(61) 3333-0153;1153;d153@exemplo.org;Bloco B, sala 153;8h às 18h;Davi Amostra;153;sim
+D154;Setor de Informática 154;D024;Áreas-fim;(61) 3333-0154;1154;d154@exemplo.org;Bloco C, sala 154;8h às 18h;;154;sim
+D155;Setor de Pessoas 155;D025;Áreas-fim;(61) 3333-0155;1155;d155@exemplo.org;Bloco D, sala 155;8h às 18h;Ana Exemplo;155;sim
+D156;Setor de Compras 156;D026;Áreas-fim;(61) 3333-0156;1156;d156@exemplo.org;Bloco A, sala 156;8h às 18h;Bruno Fictício;156;sim
+D157;Setor de Arquivo 157;D027;Áreas-fim;(61) 3333-0157;1157;d157@exemplo.org;Bloco B, sala 157;8h às 18h;Célia Modelo;157;sim
+D158;Setor de Protocolo 158;D028;Áreas-fim;(61) 3333-0158;1158;d158@exemplo.org;Bloco C, sala 158;8h às 18h;Davi Amostra;158;sim
+D159;Setor de Manutenção 159;D029;Áreas-fim;(61) 3333-0159;1159;d159@exemplo.org;Bloco D, sala 159;8h às 18h;;159;sim
+D160;Setor de Formação 160;D030;Áreas-fim;(61) 3333-0160;1160;d160@exemplo.org;Bloco A, sala 160;8h às 18h;Ana Exemplo;160;sim
+D161;Setor de Administração 161;D031;Áreas-fim;(61) 3333-0161;1161;d161@exemplo.org;Bloco B, sala 161;8h às 18h;Bruno Fictício;161;sim
+D162;Setor de Orçamento 162;D032;Áreas-fim;(61) 3333-0162;1162;d162@exemplo.org;Bloco C, sala 162;8h às 18h;Célia Modelo;162;sim
+D163;Setor de Comunicação 163;D033;Áreas-fim;(61) 3333-0163;1163;d163@exemplo.org;Bloco D, sala 163;8h às 18h;Davi Amostra;163;sim
+D164;Setor de Informática 164;D034;Áreas-fim;(61) 3333-0164;1164;d164@exemplo.org;Bloco A, sala 164;8h às 18h;;164;sim
+D165;Setor de Pessoas 165;D035;Áreas-fim;(61) 3333-0165;1165;d165@exemplo.org;Bloco B, sala 165;8h às 18h;Ana Exemplo;165;sim
+D166;Setor de Compras 166;D036;Áreas-fim;(61) 3333-0166;1166;d166@exemplo.org;Bloco C, sala 166;8h às 18h;Bruno Fictício;166;sim
+D167;Setor de Arquivo 167;D037;Áreas-fim;(61) 3333-0167;1167;d167@exemplo.org;Bloco D, sala 167;8h às 18h;Célia Modelo;167;sim
+D168;Setor de Protocolo 168;D038;Áreas-fim;(61) 3333-0168;1168;d168@exemplo.org;Bloco A, sala 168;8h às 18h;Davi Amostra;168;sim
+D169;Setor de Manutenção 169;D039;Áreas-fim;(61) 3333-0169;1169;d169@exemplo.org;Bloco B, sala 169;8h às 18h;;169;sim
+D170;Setor de Formação 170;D040;Áreas-fim;(61) 3333-0170;1170;d170@exemplo.org;Bloco C, sala 170;8h às 18h;Ana Exemplo;170;sim
+D171;Setor de Administração 171;D041;Áreas-fim;(61) 3333-0171;1171;d171@exemplo.org;Bloco D, sala 171;8h às 18h;Bruno Fictício;171;sim
+D172;Setor de Orçamento 172;D042;Áreas-fim;(61) 3333-0172;1172;d172@exemplo.org;Bloco A, sala 172;8h às 18h;Célia Modelo;172;sim
+D173;Setor de Comunicação 173;D043;Áreas-fim;(61) 3333-0173;1173;d173@exemplo.org;Bloco B, sala 173;8h às 18h;Davi Amostra;173;sim
+D174;Setor de Informática 174;D044;Áreas-fim;(61) 3333-0174;1174;d174@exemplo.org;Bloco C, sala 174;8h às 18h;;174;sim
+D175;Setor de Pessoas 175;D045;Áreas-fim;(61) 3333-0175;1175;d175@exemplo.org;Bloco D, sala 175;8h às 18h;Ana Exemplo;175;sim
+D176;Setor de Compras 176;D046;Áreas-fim;(61) 3333-0176;1176;d176@exemplo.org;Bloco A, sala 176;8h às 18h;Bruno Fictício;176;sim
+D177;Setor de Arquivo 177;D047;Áreas-fim;(61) 3333-0177;1177;d177@exemplo.org;Bloco B, sala 177;8h às 18h;Célia Modelo;177;sim
+D178;Setor de Protocolo 178;D048;Áreas-fim;(61) 3333-0178;1178;d178@exemplo.org;Bloco C, sala 178;8h às 18h;Davi Amostra;178;sim
+D179;Setor de Manutenção 179;D049;Áreas-fim;(61) 3333-0179;1179;d179@exemplo.org;Bloco D, sala 179;8h às 18h;;179;sim
+D180;Setor de Formação 180;D050;Áreas-fim;(61) 3333-0180;1180;d180@exemplo.org;Bloco A, sala 180;8h às 18h;Ana Exemplo;180;sim
+D181;Setor de Administração 181;D011;Áreas-fim;(61) 3333-0181;1181;d181@exemplo.org;Bloco B, sala 181;8h às 18h;Bruno Fictício;181;sim
+D182;Setor de Orçamento 182;D012;Áreas-fim;(61) 3333-0182;1182;d182@exemplo.org;Bloco C, sala 182;8h às 18h;Célia Modelo;182;sim
+D183;Setor de Comunicação 183;D013;Áreas-fim;(61) 3333-0183;1183;d183@exemplo.org;Bloco D, sala 183;8h às 18h;Davi Amostra;183;sim
+D184;Setor de Informática 184;D014;Áreas-fim;(61) 3333-0184;1184;d184@exemplo.org;Bloco A, sala 184;8h às 18h;;184;sim
+D185;Setor de Pessoas 185;D015;Áreas-fim;(61) 3333-0185;1185;d185@exemplo.org;Bloco B, sala 185;8h às 18h;Ana Exemplo;185;sim
+D186;Setor de Compras 186;D016;Áreas-fim;(61) 3333-0186;1186;d186@exemplo.org;Bloco C, sala 186;8h às 18h;Bruno Fictício;186;sim
+D187;Setor de Arquivo 187;D017;Áreas-fim;(61) 3333-0187;1187;d187@exemplo.org;Bloco D, sala 187;8h às 18h;Célia Modelo;187;sim
+D188;Setor de Protocolo 188;D018;Áreas-fim;(61) 3333-0188;1188;d188@exemplo.org;Bloco A, sala 188;8h às 18h;Davi Amostra;188;sim
+D189;Setor de Manutenção 189;D019;Áreas-fim;(61) 3333-0189;1189;d189@exemplo.org;Bloco B, sala 189;8h às 18h;;189;sim
+D190;Setor de Formação 190;D020;Áreas-fim;(61) 3333-0190;1190;d190@exemplo.org;Bloco C, sala 190;8h às 18h;Ana Exemplo;190;sim
+D191;Setor de Administração 191;D021;Áreas-fim;(61) 3333-0191;1191;d191@exemplo.org;Bloco D, sala 191;8h às 18h;Bruno Fictício;191;sim
+D192;Setor de Orçamento 192;D022;Áreas-fim;(61) 3333-0192;1192;d192@exemplo.org;Bloco A, sala 192;8h às 18h;Célia Modelo;192;sim
+D193;Setor de Comunicação 193;D023;Áreas-fim;(61) 3333-0193;1193;d193@exemplo.org;Bloco B, sala 193;8h às 18h;Davi Amostra;193;sim
+D194;Setor de Informática 194;D024;Áreas-fim;(61) 3333-0194;1194;d194@exemplo.org;Bloco C, sala 194;8h às 18h;;194;sim
+D195;Setor de Pessoas 195;D025;Áreas-fim;(61) 3333-0195;1195;d195@exemplo.org;Bloco D, sala 195;8h às 18h;Ana Exemplo;195;sim
+D196;Setor de Compras 196;D026;Áreas-fim;(61) 3333-0196;1196;d196@exemplo.org;Bloco A, sala 196;8h às 18h;Bruno Fictício;196;sim
+D197;Setor de Arquivo 197;D027;Áreas-fim;(61) 3333-0197;1197;d197@exemplo.org;Bloco B, sala 197;8h às 18h;Célia Modelo;197;sim
+D198;Setor de Protocolo 198;D028;Áreas-fim;(61) 3333-0198;1198;d198@exemplo.org;Bloco C, sala 198;8h às 18h;Davi Amostra;198;sim
+D199;Setor de Manutenção 199;D029;Áreas-fim;(61) 3333-0199;1199;d199@exemplo.org;Bloco D, sala 199;8h às 18h;;199;sim
+D200;Setor de Formação 200;D030;Áreas-fim;(61) 3333-0200;1200;d200@exemplo.org;Bloco A, sala 200;8h às 18h;Ana Exemplo;200;não
+D201;Setor de Administração 201;D031;Áreas-fim;(61) 3333-0201;1201;d201@exemplo.org;Bloco B, sala 201;8h às 18h;Bruno Fictício;201;sim
+D202;Setor de Orçamento 202;D032;Áreas-fim;(61) 3333-0202;1202;d202@exemplo.org;Bloco C, sala 202;8h às 18h;Célia Modelo;202;sim
+D203;Setor de Comunicação 203;D033;Áreas-fim;(61) 3333-0203;1203;d203@exemplo.org;Bloco D, sala 203;8h às 18h;Davi Amostra;203;sim
+D204;Setor de Informática 204;D034;Áreas-fim;(61) 3333-0204;1204;d204@exemplo.org;Bloco A, sala 204;8h às 18h;;204;sim
+D205;Setor de Pessoas 205;D035;Áreas-fim;(61) 3333-0205;1205;d205@exemplo.org;Bloco B, sala 205;8h às 18h;Ana Exemplo;205;sim
+D206;Setor de Compras 206;D036;Áreas-fim;(61) 3333-0206;1206;d206@exemplo.org;Bloco C, sala 206;8h às 18h;Bruno Fictício;206;sim
+D207;Setor de Arquivo 207;D037;Áreas-fim;(61) 3333-0207;1207;d207@exemplo.org;Bloco D, sala 207;8h às 18h;Célia Modelo;207;sim
+D208;Setor de Protocolo 208;D038;Áreas-fim;(61) 3333-0208;1208;d208@exemplo.org;Bloco A, sala 208;8h às 18h;Davi Amostra;208;sim
+D209;Setor de Manutenção 209;D039;Áreas-fim;(61) 3333-0209;1209;d209@exemplo.org;Bloco B, sala 209;8h às 18h;;209;sim
+D210;Setor de Formação 210;D040;Áreas-fim;(61) 3333-0210;1210;d210@exemplo.org;Bloco C, sala 210;8h às 18h;Ana Exemplo;210;sim
+D211;Setor de Administração 211;D041;Áreas-fim;(61) 3333-0211;1211;d211@exemplo.org;Bloco D, sala 211;8h às 18h;Bruno Fictício;211;sim
+D212;Setor de Orçamento 212;D042;Áreas-fim;(61) 3333-0212;1212;d212@exemplo.org;Bloco A, sala 212;8h às 18h;Célia Modelo;212;sim
+D213;Setor de Comunicação 213;D043;Áreas-fim;(61) 3333-0213;1213;d213@exemplo.org;Bloco B, sala 213;8h às 18h;Davi Amostra;213;sim
+D214;Setor de Informática 214;D044;Áreas-fim;(61) 3333-0214;1214;d214@exemplo.org;Bloco C, sala 214;8h às 18h;;214;sim
+D215;Setor de Pessoas 215;D045;Áreas-fim;(61) 3333-0215;1215;d215@exemplo.org;Bloco D, sala 215;8h às 18h;Ana Exemplo;215;sim
+D216;Setor de Compras 216;D046;Áreas-fim;(61) 3333-0216;1216;d216@exemplo.org;Bloco A, sala 216;8h às 18h;Bruno Fictício;216;sim
+D217;Setor de Arquivo 217;D047;Áreas-fim;(61) 3333-0217;1217;d217@exemplo.org;Bloco B, sala 217;8h às 18h;Célia Modelo;217;sim
+D218;Setor de Protocolo 218;D048;Áreas-fim;(61) 3333-0218;1218;d218@exemplo.org;Bloco C, sala 218;8h às 18h;Davi Amostra;218;sim
+D219;Setor de Manutenção 219;D049;Áreas-fim;(61) 3333-0219;1219;d219@exemplo.org;Bloco D, sala 219;8h às 18h;;219;sim
+D220;Setor de Formação 220;D050;Áreas-fim;(61) 3333-0220;1220;d220@exemplo.org;Bloco A, sala 220;8h às 18h;Ana Exemplo;220;sim
+D221;Setor de Administração 221;D011;Áreas-fim;(61) 3333-0221;1221;d221@exemplo.org;Bloco B, sala 221;8h às 18h;Bruno Fictício;221;sim
+D222;Setor de Orçamento 222;D012;Áreas-fim;(61) 3333-0222;1222;d222@exemplo.org;Bloco C, sala 222;8h às 18h;Célia Modelo;222;sim
+D223;Setor de Comunicação 223;D013;Áreas-fim;(61) 3333-0223;1223;d223@exemplo.org;Bloco D, sala 223;8h às 18h;Davi Amostra;223;sim
+D224;Setor de Informática 224;D014;Áreas-fim;(61) 3333-0224;1224;d224@exemplo.org;Bloco A, sala 224;8h às 18h;;224;sim
+D225;Setor de Pessoas 225;D015;Áreas-fim;(61) 3333-0225;1225;d225@exemplo.org;Bloco B, sala 225;8h às 18h;Ana Exemplo;225;sim
+D226;Setor de Compras 226;D016;Áreas-fim;(61) 3333-0226;1226;d226@exemplo.org;Bloco C, sala 226;8h às 18h;Bruno Fictício;226;sim
+D227;Setor de Arquivo 227;D017;Áreas-fim;(61) 3333-0227;1227;d227@exemplo.org;Bloco D, sala 227;8h às 18h;Célia Modelo;227;sim
+D228;Setor de Protocolo 228;D018;Áreas-fim;(61) 3333-0228;1228;d228@exemplo.org;Bloco A, sala 228;8h às 18h;Davi Amostra;228;sim
+D229;Setor de Manutenção 229;D019;Áreas-fim;(61) 3333-0229;1229;d229@exemplo.org;Bloco B, sala 229;8h às 18h;;229;sim
+D230;Setor de Formação 230;D020;Áreas-fim;(61) 3333-0230;1230;d230@exemplo.org;Bloco C, sala 230;8h às 18h;Ana Exemplo;230;sim
+D231;Setor de Administração 231;D021;Áreas-fim;(61) 3333-0231;1231;d231@exemplo.org;Bloco D, sala 231;8h às 18h;Bruno Fictício;231;sim
+D232;Setor de Orçamento 232;D022;Áreas-fim;(61) 3333-0232;1232;d232@exemplo.org;Bloco A, sala 232;8h às 18h;Célia Modelo;232;sim
+D233;Setor de Comunicação 233;D023;Áreas-fim;(61) 3333-0233;1233;d233@exemplo.org;Bloco B, sala 233;8h às 18h;Davi Amostra;233;sim
+D234;Setor de Informática 234;D024;Áreas-fim;(61) 3333-0234;1234;d234@exemplo.org;Bloco C, sala 234;8h às 18h;;234;sim
+D235;Setor de Pessoas 235;D025;Áreas-fim;(61) 3333-0235;1235;d235@exemplo.org;Bloco D, sala 235;8h às 18h;Ana Exemplo;235;sim
+D236;Setor de Compras 236;D026;Áreas-fim;(61) 3333-0236;1236;d236@exemplo.org;Bloco A, sala 236;8h às 18h;Bruno Fictício;236;sim
+D237;Setor de Arquivo 237;D027;Áreas-fim;(61) 3333-0237;1237;d237@exemplo.org;Bloco B, sala 237;8h às 18h;Célia Modelo;237;sim
+D238;Setor de Protocolo 238;D028;Áreas-fim;(61) 3333-0238;1238;d238@exemplo.org;Bloco C, sala 238;8h às 18h;Davi Amostra;238;sim
+D239;Setor de Manutenção 239;D029;Áreas-fim;(61) 3333-0239;1239;d239@exemplo.org;Bloco D, sala 239;8h às 18h;;239;sim
+D240;Setor de Formação 240;D030;Áreas-fim;(61) 3333-0240;1240;d240@exemplo.org;Bloco A, sala 240;8h às 18h;Ana Exemplo;240;sim
+D241;Setor de Administração 241;D031;Áreas-fim;(61) 3333-0241;1241;d241@exemplo.org;Bloco B, sala 241;8h às 18h;Bruno Fictício;241;sim
+D242;Setor de Orçamento 242;D032;Áreas-fim;(61) 3333-0242;1242;d242@exemplo.org;Bloco C, sala 242;8h às 18h;Célia Modelo;242;sim
+D243;Setor de Comunicação 243;D033;Áreas-fim;(61) 3333-0243;1243;d243@exemplo.org;Bloco D, sala 243;8h às 18h;Davi Amostra;243;sim
+D244;Setor de Informática 244;D034;Áreas-fim;(61) 3333-0244;1244;d244@exemplo.org;Bloco A, sala 244;8h às 18h;;244;sim
+D245;Setor de Pessoas 245;D035;Áreas-fim;(61) 3333-0245;1245;d245@exemplo.org;Bloco B, sala 245;8h às 18h;Ana Exemplo;245;sim
+D246;Setor de Compras 246;D036;Áreas-fim;(61) 3333-0246;1246;d246@exemplo.org;Bloco C, sala 246;8h às 18h;Bruno Fictício;246;sim
+D247;Setor de Arquivo 247;D037;Áreas-fim;(61) 3333-0247;1247;d247@exemplo.org;Bloco D, sala 247;8h às 18h;Célia Modelo;247;sim
+D248;Setor de Protocolo 248;D038;Áreas-fim;(61) 3333-0248;1248;d248@exemplo.org;Bloco A, sala 248;8h às 18h;Davi Amostra;248;sim
+D249;Setor de Manutenção 249;D039;Áreas-fim;(61) 3333-0249;1249;d249@exemplo.org;Bloco B, sala 249;8h às 18h;;249;sim
+D250;Setor de Formação 250;D040;Áreas-fim;(61) 3333-0250;1250;d250@exemplo.org;Bloco C, sala 250;8h às 18h;Ana Exemplo;250;não
+D251;Setor de Administração 251;D041;Áreas-fim;(61) 3333-0251;1251;d251@exemplo.org;Bloco D, sala 251;8h às 18h;Bruno Fictício;251;sim
+D252;Setor de Orçamento 252;D042;Áreas-fim;(61) 3333-0252;1252;d252@exemplo.org;Bloco A, sala 252;8h às 18h;Célia Modelo;252;sim
+D253;Setor de Comunicação 253;D043;Áreas-fim;(61) 3333-0253;1253;d253@exemplo.org;Bloco B, sala 253;8h às 18h;Davi Amostra;253;sim
+D254;Setor de Informática 254;D044;Áreas-fim;(61) 3333-0254;1254;d254@exemplo.org;Bloco C, sala 254;8h às 18h;;254;sim
+D255;Setor de Pessoas 255;D045;Áreas-fim;(61) 3333-0255;1255;d255@exemplo.org;Bloco D, sala 255;8h às 18h;Ana Exemplo;255;sim
+D256;Setor de Compras 256;D046;Áreas-fim;(61) 3333-0256;1256;d256@exemplo.org;Bloco A, sala 256;8h às 18h;Bruno Fictício;256;sim
+D257;Setor de Arquivo 257;D047;Áreas-fim;(61) 3333-0257;1257;d257@exemplo.org;Bloco B, sala 257;8h às 18h;Célia Modelo;257;sim
+D258;Setor de Protocolo 258;D048;Áreas-fim;(61) 3333-0258;1258;d258@exemplo.org;Bloco C, sala 258;8h às 18h;Davi Amostra;258;sim
+D259;Setor de Manutenção 259;D049;Áreas-fim;(61) 3333-0259;1259;d259@exemplo.org;Bloco D, sala 259;8h às 18h;;259;sim
+D260;Setor de Formação 260;D050;Áreas-fim;(61) 3333-0260;1260;d260@exemplo.org;Bloco A, sala 260;8h às 18h;Ana Exemplo;260;sim
+D261;Setor de Administração 261;D011;Áreas-fim;(61) 3333-0261;1261;d261@exemplo.org;Bloco B, sala 261;8h às 18h;Bruno Fictício;261;sim
+D262;Setor de Orçamento 262;D012;Áreas-fim;(61) 3333-0262;1262;d262@exemplo.org;Bloco C, sala 262;8h às 18h;Célia Modelo;262;sim
+D263;Setor de Comunicação 263;D013;Áreas-fim;(61) 3333-0263;1263;d263@exemplo.org;Bloco D, sala 263;8h às 18h;Davi Amostra;263;sim
+D264;Setor de Informática 264;D014;Áreas-fim;(61) 3333-0264;1264;d264@exemplo.org;Bloco A, sala 264;8h às 18h;;264;sim
+D265;Setor de Pessoas 265;D015;Áreas-fim;(61) 3333-0265;1265;d265@exemplo.org;Bloco B, sala 265;8h às 18h;Ana Exemplo;265;sim
+D266;Setor de Compras 266;D016;Áreas-fim;(61) 3333-0266;1266;d266@exemplo.org;Bloco C, sala 266;8h às 18h;Bruno Fictício;266;sim
+D267;Setor de Arquivo 267;D017;Áreas-fim;(61) 3333-0267;1267;d267@exemplo.org;Bloco D, sala 267;8h às 18h;Célia Modelo;267;sim
+D268;Setor de Protocolo 268;D018;Áreas-fim;(61) 3333-0268;1268;d268@exemplo.org;Bloco A, sala 268;8h às 18h;Davi Amostra;268;sim
+D269;Setor de Manutenção 269;D019;Áreas-fim;(61) 3333-0269;1269;d269@exemplo.org;Bloco B, sala 269;8h às 18h;;269;sim
+D270;Setor de Formação 270;D020;Áreas-fim;(61) 3333-0270;1270;d270@exemplo.org;Bloco C, sala 270;8h às 18h;Ana Exemplo;270;sim
+D271;Setor de Administração 271;D021;Áreas-fim;(61) 3333-0271;1271;d271@exemplo.org;Bloco D, sala 271;8h às 18h;Bruno Fictício;271;sim
+D272;Setor de Orçamento 272;D022;Áreas-fim;(61) 3333-0272;1272;d272@exemplo.org;Bloco A, sala 272;8h às 18h;Célia Modelo;272;sim
+D273;Setor de Comunicação 273;D023;Áreas-fim;(61) 3333-0273;1273;d273@exemplo.org;Bloco B, sala 273;8h às 18h;Davi Amostra;273;sim
+D274;Setor de Informática 274;D024;Áreas-fim;(61) 3333-0274;1274;d274@exemplo.org;Bloco C, sala 274;8h às 18h;;274;sim
+D275;Setor de Pessoas 275;D025;Áreas-fim;(61) 3333-0275;1275;d275@exemplo.org;Bloco D, sala 275;8h às 18h;Ana Exemplo;275;sim
+D276;Setor de Compras 276;D026;Áreas-fim;(61) 3333-0276;1276;d276@exemplo.org;Bloco A, sala 276;8h às 18h;Bruno Fictício;276;sim
+D277;Setor de Arquivo 277;D027;Áreas-fim;(61) 3333-0277;1277;d277@exemplo.org;Bloco B, sala 277;8h às 18h;Célia Modelo;277;sim
+D278;Setor de Protocolo 278;D028;Áreas-fim;(61) 3333-0278;1278;d278@exemplo.org;Bloco C, sala 278;8h às 18h;Davi Amostra;278;sim
+D279;Setor de Manutenção 279;D029;Áreas-fim;(61) 3333-0279;1279;d279@exemplo.org;Bloco D, sala 279;8h às 18h;;279;sim
+D280;Setor de Formação 280;D030;Áreas-fim;(61) 3333-0280;1280;d280@exemplo.org;Bloco A, sala 280;8h às 18h;Ana Exemplo;280;sim
+D281;Setor de Administração 281;D031;Áreas-fim;(61) 3333-0281;1281;d281@exemplo.org;Bloco B, sala 281;8h às 18h;Bruno Fictício;281;sim
+D282;Setor de Orçamento 282;D032;Áreas-fim;(61) 3333-0282;1282;d282@exemplo.org;Bloco C, sala 282;8h às 18h;Célia Modelo;282;sim
+D283;Setor de Comunicação 283;D033;Áreas-fim;(61) 3333-0283;1283;d283@exemplo.org;Bloco D, sala 283;8h às 18h;Davi Amostra;283;sim
+D284;Setor de Informática 284;D034;Áreas-fim;(61) 3333-0284;1284;d284@exemplo.org;Bloco A, sala 284;8h às 18h;;284;sim
+D285;Setor de Pessoas 285;D035;Áreas-fim;(61) 3333-0285;1285;d285@exemplo.org;Bloco B, sala 285;8h às 18h;Ana Exemplo;285;sim
+D286;Setor de Compras 286;D036;Áreas-fim;(61) 3333-0286;1286;d286@exemplo.org;Bloco C, sala 286;8h às 18h;Bruno Fictício;286;sim
+D287;Setor de Arquivo 287;D037;Áreas-fim;(61) 3333-0287;1287;d287@exemplo.org;Bloco D, sala 287;8h às 18h;Célia Modelo;287;sim
+D288;Setor de Protocolo 288;D038;Áreas-fim;(61) 3333-0288;1288;d288@exemplo.org;Bloco A, sala 288;8h às 18h;Davi Amostra;288;sim
+D289;Setor de Manutenção 289;D039;Áreas-fim;(61) 3333-0289;1289;d289@exemplo.org;Bloco B, sala 289;8h às 18h;;289;sim
+D290;Setor de Formação 290;D040;Áreas-fim;(61) 3333-0290;1290;d290 @exemplo.org;Bloco C, sala 290;8h às 18h;Ana Exemplo;290;sim
+D291;Setor de Administração 291;D041;Áreas-fim;(61) 3333-0291;1291;d291@exemplo.org;Bloco D, sala 291;8h às 18h;Bruno Fictício;291;sim
+D292;Setor de Orçamento 292;D042;Áreas-fim;(61) 3333-0292;1292;d292@exemplo.org;Bloco A, sala 292;8h às 18h;Célia Modelo;292;sim
+D293;Setor de Comunicação 293;D043;Áreas-fim;(61) 3333-0293;1293;d293@exemplo.org;Bloco B, sala 293;8h às 18h;Davi Amostra;293;sim
+D294;Setor de Informática 294;D044;Áreas-fim;(61) 3333-0294;1294;d294@exemplo.org;Bloco C, sala 294;8h às 18h;;294;sim
+D295;Setor de Pessoas 295;D045;Áreas-fim;(61) 3333-0295;1295;d295@exemplo.org;Bloco D, sala 295;8h às 18h;Ana Exemplo;295;sim
+D296;Setor de Compras 296;D046;Áreas-fim;(61) 3333-0296;1296;d296@exemplo.org;Bloco A, sala 296;8h às 18h;Bruno Fictício;296;sim
+D297;Setor de Arquivo 297;D047;Áreas-fim;(61) 3333-0297;1297;d297@exemplo.org;Bloco B, sala 297;8h às 18h;Célia Modelo;297;sim
+D298;Setor de Protocolo 298;D048;Áreas-fim;(61) 3333-0298;1298;d298@exemplo.org;Bloco C, sala 298;8h às 18h;Davi Amostra;298;sim
+D299;Setor de Manutenção 299;D049;Áreas-fim;(61) 3333-0299;1299;d299@exemplo.org;Bloco D, sala 299;8h às 18h;;299;sim
+D300;Setor de Formação 300;D050;Áreas-fim;(61) 3333-0300;1300;d300@exemplo.org;Bloco A, sala 300;8h às 18h;Ana Exemplo;300;não

@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { type Expected, type Json, okJson, type PhaseCase, runPhaseCases } from "./helpers/audit-cases.ts";
+import {
+  type Expected,
+  type Json,
+  okJson,
+  type PhaseCase,
+  type PhaseEnv,
+  runPhaseCases,
+} from "./helpers/audit-cases.ts";
 
 /** Ids dos itens criados pelos casos do diretório (rodam em ordem no mesmo app). */
 const directoryCase: Record<string, number> = {};
@@ -90,10 +97,61 @@ function visibilityDeniedCase(method: "GET" | "PUT", username: string): PhaseCas
   };
 }
 
+const IMPORT_FILES = {
+  create: "sigla;nome;categoria\nIMP;Importado;Importada\nX;;",
+  edit: "sigla;nome\nADM;Outro nome",
+} as const;
+
+async function importPlanHash(env: PhaseEnv, content: string): Promise<string> {
+  const res = await env.t.request("POST", "/directory/import/preview", {
+    session: env.admin,
+    query: { kind: "departments" },
+    rawBody: new TextEncoder().encode(content),
+  });
+  return (await okJson(res, 200)).planHash;
+}
+
+/** Recusa pelo plano: a ação gravada é a que faltou, e não a `view` da rota (regra 10 do contrato do CSV). */
+function importDeniedCase(route: "preview" | "commit", missing: keyof typeof IMPORT_FILES): PhaseCase {
+  const username = `importa-${route}-${missing}`;
+  const granted = (["view", "create", "edit"] as const).filter((action) => action !== missing);
+  return {
+    expected: { action: `directory.entries.${missing}`, outcome: "denied", username },
+    async run(env) {
+      const content = IMPORT_FILES[missing];
+      const session = await env.t.userSession({
+        username,
+        role: granted.map((action) => ({ resource: "directory.entries", action, scope: "all" })),
+      });
+      const planHash = await importPlanHash(env, content);
+      const res = await env.t.request("POST", `/directory/import/${route}`, {
+        session,
+        query: { kind: "departments", planHash },
+        rawBody: new TextEncoder().encode(content),
+      });
+      await okJson(res, 403);
+    },
+  };
+}
+
+const importCase: PhaseCase = {
+  expected: { action: "directory.import", outcome: "success", username: "chefe" },
+  summary: { tipo: "departments", criados: 1, atualizados: 0, recusados: 1, categoriasCriadas: 1 },
+  async run(env) {
+    const planHash = await importPlanHash(env, IMPORT_FILES.create);
+    const res = await env.t.request("POST", "/directory/import/commit", {
+      session: env.admin,
+      query: { kind: "departments", planHash },
+      rawBody: new TextEncoder().encode(IMPORT_FILES.create),
+    });
+    await okJson(res, 200);
+  },
+};
+
 /**
  * Seção `directory.*` (FR-035; T122): categorias, departamentos, sistemas, ordem,
- * visibilidade dos campos, exportação em CSV e as recusas por permissão. A importação (um único
- * evento, com as contagens) entra com as rotas dela.
+ * visibilidade dos campos, exportação e importação em CSV (um único evento, com as contagens) e as
+ * recusas por permissão.
  */
 const DIRECTORY_AUDIT_CASES: PhaseCase[] = [
   categoryAudit.create,
@@ -118,6 +176,11 @@ const DIRECTORY_AUDIT_CASES: PhaseCase[] = [
       expect(res.status).toBe(200);
     },
   },
+  importDeniedCase("preview", "create"),
+  importDeniedCase("commit", "create"),
+  importDeniedCase("preview", "edit"),
+  importDeniedCase("commit", "edit"),
+  importCase,
   {
     expected: { action: "directory.entries.delete", outcome: "denied", username: "leitora" },
     async run(env) {

@@ -1,6 +1,7 @@
 import type { ServerModule } from "../../core/modules/types.ts";
 import type { SessionService, SiteService } from "../service-contracts.ts";
 import { directoryBlockValidator } from "./block-validator.ts";
+import { directoryCsvRoutes } from "./csv.routes.ts";
 import { m001 } from "./migrations/001.ts";
 import { publicDirectoryRoutes } from "./public.routes.ts";
 import { createDirectoryRepo } from "./repo.ts";
@@ -11,7 +12,6 @@ import { createDirectoryService } from "./service.ts";
  * Módulo `directory` (fase 002; data-model.md, "Permissões"): departamentos, sistemas,
  * categorias e visibilidade dos campos. Os `defaultGrants` valem só no primeiro registro do
  * recurso; o Editor recebe `delete: all` no diretório (P12, FR-034).
- * A importação e a planilha de exemplo em CSV entram na tarefa seguinte.
  */
 export function createDirectoryModule(): ServerModule {
   return {
@@ -56,7 +56,9 @@ export function createDirectoryModule(): ServerModule {
       ],
     }),
     routes: (r, ctx) => {
-      directoryRoutes(r, createDirectoryService(ctx));
+      const directory = createDirectoryService(ctx);
+      directoryRoutes(r, directory);
+      directoryCsvRoutes(r, directory);
       publicDirectoryRoutes(
         r,
         createDirectoryRepo(() => ctx.db.get()),
