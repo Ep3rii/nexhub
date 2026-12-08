@@ -77,7 +77,7 @@ function foldSearch(text: string): string {
   return text.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("pt-BR");
 }
 
-const collator = new Intl.Collator("pt-BR", { sensitivity: "base", numeric: true });
+export const collator = new Intl.Collator("pt-BR", { sensitivity: "base", numeric: true });
 
 type Listed = Pick<
   DepartmentRow,
@@ -85,7 +85,7 @@ type Listed = Pick<
 >;
 
 /** Ordem do site: categoria (os sem categoria no fim), `position` e nome. */
-function byDisplayOrder(a: Listed, b: Listed): number {
+export function byDisplayOrder(a: Listed, b: Listed): number {
   if (a.category_id !== b.category_id) {
     if (a.category_id === null) return 1;
     if (b.category_id === null) return -1;

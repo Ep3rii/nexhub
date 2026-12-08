@@ -566,7 +566,12 @@ test.describe("site com páginas e menu publicados", () => {
     for (const path of ["/#/p/servicos", "/#/p/contato", `/#/p/${ALL_BLOCKS_SLUG}`]) {
       await page.goto(path);
       await expect(page.locator("main#conteudo h1")).toBeAttached();
-      await expect(page.getByRole("status")).toHaveCount(0);
+      // o bloco Diretório só carrega ao entrar na tela: rola até ele para medir com o conteúdo
+      await expect(async () => {
+        const loading = page.getByRole("status").filter({ hasText: "Carregando" });
+        if ((await loading.count()) > 0) await loading.first().scrollIntoViewIfNeeded({ timeout: 500 });
+        await expect(loading).toHaveCount(0, { timeout: 500 });
+      }).toPass({ timeout: 10_000 });
       await expectNoHorizontalScroll(page, path);
     }
   });

@@ -132,10 +132,10 @@ describe("BlockPalette", () => {
     expect(model().state.doc.nodes[0]?.children?.[1]?.children?.[0]?.type).toBe("Image");
   });
 
-  it("só os tipos que cabem no lugar ficam ativos (cabeçalho: sem Imagem, Botão, Tabela, Grade)", () => {
+  it("só os tipos que cabem no lugar ficam ativos (cabeçalho: sem Imagem, Botão, Tabela, Grade, Diretório)", () => {
     const { insertButton, model } = mount(docOf([section("sec00001", [column("col00001")])], "header"));
     act(() => void model().run({ type: "select", id: "col00001" }));
-    for (const t of ["Image", "Button", "Table", "Grid", "FooterContacts"] as NodeType[])
+    for (const t of ["Image", "Button", "Table", "Grid", "FooterContacts", "Directory"] as NodeType[])
       expect(insertButton(t)?.disabled, t).toBe(true);
     for (const t of ["Text", "LinkBar", "SiteLogo", "Section"] as NodeType[])
       expect(insertButton(t)?.disabled, t).toBe(false);

@@ -1,6 +1,7 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { SESSION_CHANNEL } from "../../public/session.ts";
 import { ErrorBoundary } from "../../ui/ErrorBoundary.tsx";
 import {
   err,
@@ -162,6 +163,21 @@ describe("casca do painel", () => {
     const el = await render("/admin/nao-existe");
     expect(text(el)).toContain("Página não encontrada");
     expect(document.title).toBe("Página não encontrada · Painel");
+  });
+
+  it("sair do painel avisa as abas do site, que usam a mesma sessão (FR-037c)", async () => {
+    const tab = new BroadcastChannel(SESSION_CHANNEL);
+    onTestFinished(() => tab.close());
+    const got: unknown[] = [];
+    tab.addEventListener("message", (e) => got.push(e.data));
+    fakeFetch({
+      "GET /auth/me": () => json(200, me()),
+      "POST /auth/logout": () => new Response(null, { status: 204 }),
+    });
+    const el = await render("/admin");
+    act(() => [...el.querySelectorAll("button")].find((b) => b.textContent?.includes("Sair"))?.click());
+    await until(() => got.length > 0);
+    expect(got).toEqual([{ type: "signed-out" }]);
   });
 
   it("sair chama o logout com o token CSRF e volta ao login", async () => {

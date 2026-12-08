@@ -33,6 +33,62 @@ const ACTIONS: Record<string, string> = {
   "backup.restore": "Restauração de backup",
   "audit.export": "Auditoria exportada",
   "audit.retention": "Limpeza da auditoria (365 dias)",
+  "site.page.create": "Página criada",
+  "site.page.update": "Página alterada",
+  "site.page.submit": "Página enviada para revisão",
+  "site.page.return": "Página devolvida ao autor",
+  "site.page.publish": "Página publicada",
+  "site.page.unpublish": "Página despublicada",
+  "site.page.restore": "Versão da página restaurada",
+  "site.page.sethome": "Página inicial definida",
+  "site.page.delete": "Página excluída",
+  "site.nav.update": "Menu do site alterado",
+  "site.nav.publish": "Menu do site publicado",
+  "site.nav.restore": "Versão do menu do site restaurada",
+  "site.header.update": "Cabeçalho alterado",
+  "site.header.publish": "Cabeçalho publicado",
+  "site.header.restore": "Versão do cabeçalho restaurada",
+  "site.footer.update": "Rodapé alterado",
+  "site.footer.publish": "Rodapé publicado",
+  "site.footer.restore": "Versão do rodapé restaurada",
+  "site.theme.update": "Tema alterado",
+  "site.theme.publish": "Tema publicado",
+  "site.theme.restore": "Versão do tema restaurada",
+  "site.section.create": "Seção salva criada",
+  "site.section.update": "Seção salva alterada",
+  "site.section.delete": "Seção salva excluída",
+  "site.template.create": "Modelo de página criado",
+  "site.template.update": "Modelo de página alterado",
+  "site.template.delete": "Modelo de página excluído",
+  "site.image.upload": "Imagem enviada",
+  "site.image.update": "Imagem alterada",
+  "site.image.delete": "Imagem excluída",
+  "directory.department.create": "Departamento criado",
+  "directory.department.update": "Departamento alterado",
+  "directory.department.delete": "Departamento excluído",
+  "directory.system.create": "Sistema criado",
+  "directory.system.update": "Sistema alterado",
+  "directory.system.delete": "Sistema excluído",
+  "directory.category.create": "Categoria do diretório criada",
+  "directory.category.update": "Categoria do diretório alterada",
+  "directory.category.delete": "Categoria do diretório excluída",
+  "directory.reorder": "Ordem do diretório alterada",
+  "directory.visibility.update": "Visibilidade do diretório alterada",
+  "directory.import": "Diretório importado (CSV)",
+  "directory.export": "Diretório exportado (CSV)",
+};
+
+/** As mesmas ações feitas pelo login do site público (`summary.canal = "site"`). */
+const SITE_CHANNEL_ACTIONS: Record<string, string> = {
+  "auth.login": "Entrada no site",
+  "auth.logout": "Saída do site",
+  "auth.password": "Troca da própria senha no site",
+};
+
+/** No filtro, uma ação só reúne os eventos do painel e do site. */
+const FILTER_ACTIONS: Record<string, string> = {
+  "auth.login": "Entrada no painel ou no site",
+  "auth.logout": "Saída do painel ou do site",
 };
 
 const RESOURCES: Record<string, string> = {
@@ -42,6 +98,11 @@ const RESOURCES: Record<string, string> = {
   "system.settings": "Configurações",
   "backup.runs": "Backups",
   "audit.events": "Auditoria",
+  "site.pages": "Páginas do site",
+  "site.navigation": "Menu do site",
+  "site.layout": "Cabeçalho, rodapé, tema, modelos e seções compartilhadas",
+  "directory.entries": "Diretório",
+  "directory.settings": "Visibilidade do diretório",
 };
 
 const VERBS: Record<string, string> = {
@@ -65,4 +126,15 @@ export function actionLabel(action: string): string {
   const resource = RESOURCES[action.slice(0, dot)];
   if (verb && resource) return `Sem permissão: ${resource} (${verb})`;
   return action;
+}
+
+/** Nome da ação de um evento: o login do site público usa as mesmas ações do painel. */
+export function eventLabel(event: { action: string; summary: Record<string, unknown> }): string {
+  const site = event.summary.canal === "site" ? SITE_CHANNEL_ACTIONS[event.action] : undefined;
+  return site ?? actionLabel(event.action);
+}
+
+/** Nome da ação na lista do filtro. */
+export function filterLabel(action: string): string {
+  return FILTER_ACTIONS[action] ?? actionLabel(action);
 }

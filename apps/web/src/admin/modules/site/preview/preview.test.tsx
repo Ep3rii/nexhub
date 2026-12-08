@@ -103,6 +103,43 @@ afterEach(() => {
   initCspNonce();
 });
 
+describe("bloco Diretório na pré-visualização", () => {
+  it("busca os dados como visitante ou com o login do painel, conforme Ver como", async () => {
+    const page = {
+      format: 1,
+      scope: "page",
+      types: { Directory: 1 },
+      nodes: [{ id: "dir00001", type: "Directory", props: { kinds: ["department"], categoryIds: [] } }],
+    };
+    const sent: (RequestCredentials | undefined)[] = [];
+    fakeFetch({
+      "GET /auth/me": () => json(200, me()),
+      "GET /site/pages/review-count": () => json(200, { pending: 0 }),
+      "GET /site/pages/5": () => json(200, pageDetail()),
+      "GET /public/site": () => json(200, { name: "Portal" }),
+      "POST /site/preview": () => json(200, previewResponse({ doc: page })),
+      "GET /public/directory": (init) => {
+        sent.push(init?.credentials);
+        return json(200, {
+          visibility: {},
+          categories: [],
+          departments: [{ id: 1, name: "Saúde" }],
+          systems: [],
+        });
+      },
+    });
+    const el = await render("/admin/site/paginas/5/previa");
+    await until(() => frame(el)?.textContent?.includes("Saúde") === true);
+    expect(sent.length).toBeGreaterThan(0);
+    expect(new Set(sent)).toEqual(new Set(["omit"]));
+    expect(frame(el)?.querySelector('input[type="search"]')?.closest("[inert]")).toBeNull();
+
+    choose(el, "Visitante com login");
+    await until(() => sent.at(-1) === "same-origin");
+    expect(sent.at(-1)).toBe("same-origin");
+  });
+});
+
 describe("previewCss", () => {
   it("junta tema, cabeçalho, rodapé e corpo, cada um no seu escopo", () => {
     const res = previewResponse();

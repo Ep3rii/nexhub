@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { AuditEventDto, AuditFacets, MeResponse } from "@nexhub/shared";
 import { act } from "react";
 import { describe, expect, it } from "vitest";
@@ -14,7 +16,7 @@ import {
   type,
   until,
 } from "../test-utils.tsx";
-import { actionLabel } from "./audit/labels.ts";
+import { actionLabel, eventLabel, filterLabel, resourceLabel } from "./audit/labels.ts";
 
 /** Tela de auditoria (T102) contra a API simulada. */
 
@@ -202,4 +204,62 @@ describe("nomes das ações", () => {
     ["access.roles.edit", "Sem permissão: Perfis e permissões (editar)"],
     ["algo.desconhecido", "algo.desconhecido"],
   ])("%s", (action, label) => expect(actionLabel(action)).toBe(label));
+});
+
+describe('nomes das ações e recursos da fase 002 (data-model.md, "Auditoria")', () => {
+  const md = readFileSync(
+    join(import.meta.dirname, "../../../../../specs/002-site-builder/data-model.md"),
+    "utf8",
+  );
+  const section = (title: string) => md.split(/^## /m).find((s) => s.startsWith(title)) ?? "";
+  // `|` dentro de uma célula vem como `\|`
+  const rows = section("Auditoria")
+    .split("\n")
+    .filter((l) => l.startsWith("| `"))
+    .map((l) => l.split(/(?<!\\)\|/).map((c) => c.trim()));
+  /** Códigos com ponto entre crases; `a.b.create\|delete` vale por `a.b.create` e `a.b.delete`. */
+  const codes = (cell = "") =>
+    [...cell.matchAll(/`([a-z_]+\.[^`]+)`/g)].flatMap(([, code = ""]) => {
+      const [first = "", ...rest] = code.split("\\|");
+      return [first, ...rest.map((verb) => first.slice(0, first.lastIndexOf(".") + 1) + verb)];
+    });
+  const actions = [...new Set(rows.flatMap((r) => codes(r[1])))];
+  const resources = [
+    ...new Set([
+      ...rows.flatMap((r) => codes(r[2])),
+      ...[...section("Permissões").matchAll(/\{ id: "([^"]+)"/g)].map((m) => m[1] as string),
+    ]),
+  ];
+
+  it("a leitura da seção encontra as ações e os recursos", () => {
+    expect(actions).toEqual(
+      expect.arrayContaining([
+        "site.page.create",
+        "site.theme.restore",
+        "directory.category.delete",
+        "auth.password",
+      ]),
+    );
+    expect(actions.length).toBeGreaterThanOrEqual(46);
+    expect([...resources].sort()).toEqual([
+      "directory.entries",
+      "directory.settings",
+      "site.layout",
+      "site.navigation",
+      "site.pages",
+    ]);
+  });
+
+  it("toda ação e todo recurso têm nome em português", () => {
+    expect(actions.filter((a) => actionLabel(a) === a)).toEqual([]);
+    expect(resources.filter((r) => resourceLabel(r) === r)).toEqual([]);
+    expect(actionLabel("directory.entries.view")).toBe("Sem permissão: Diretório (ver)");
+  });
+
+  it("o login do site público não aparece como entrada no painel", () => {
+    expect(eventLabel(event({ action: "auth.login", summary: { canal: "site" } }))).toBe("Entrada no site");
+    expect(eventLabel(event({ action: "auth.logout", summary: { canal: "site" } }))).toBe("Saída do site");
+    expect(eventLabel(event({ action: "auth.login", summary: {} }))).toBe("Entrada no painel");
+    expect(filterLabel("auth.login")).toBe("Entrada no painel ou no site");
+  });
 });

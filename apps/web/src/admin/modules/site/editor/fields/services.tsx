@@ -1,3 +1,4 @@
+import type { DirectoryCategoryDto } from "@nexhub/shared/schemas/directory";
 import { createContext, type ReactNode, use } from "react";
 import type { ImageDetail, ImageList, ImageUploaded, PageOption, SiteApi } from "../../api.ts";
 
@@ -13,7 +14,11 @@ export interface FieldServices {
   uploadImage: (file: Blob) => Promise<ImageUploaded>;
   /** Perfil sem `site.pages: view`: os campos explicam em vez de oferecer páginas e imagens. */
   pagesDenied?: boolean;
+  /** Categorias do diretório; ausente para perfis sem `directory.entries: view`. */
+  directoryCategories?: (signal?: AbortSignal) => Promise<DirectoryCategoryOption[]>;
 }
+
+export type DirectoryCategoryOption = Pick<DirectoryCategoryDto, "id" | "kind" | "name">;
 
 export function fieldServicesFrom(site: SiteApi): FieldServices {
   return {

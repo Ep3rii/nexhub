@@ -2,6 +2,7 @@ import { type Doc, type DocNode, type DocScope, validateDoc, walkDoc } from "@ne
 import type { Link } from "@nexhub/shared/site/link";
 import type { NavDoc, NavItem } from "@nexhub/shared/site/nav";
 import { navDocSchema } from "@nexhub/shared/site/nav";
+import type { DirectoryProps } from "@nexhub/shared/site/nodes/directory";
 import { type NodeType, nodeRegistry } from "@nexhub/shared/site/nodes/index";
 import type { TextDoc } from "@nexhub/shared/site/richtext";
 import { layoutColumns, type SectionLayout } from "@nexhub/shared/site/style/tokens";
@@ -109,6 +110,10 @@ export function footerContactsNode(title = "Fale conosco", extra?: NodeExtra): D
     },
     extra,
   );
+}
+
+export function directoryNode(props: Partial<DirectoryProps> = {}, extra?: NodeExtra): DocNode {
+  return node("Directory", { kinds: ["department", "system"], categoryIds: [], ...props }, extra);
 }
 
 /** Coluna de seção com os nós dados. */

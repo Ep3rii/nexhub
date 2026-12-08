@@ -8,7 +8,7 @@ import type { Doc, DocNode } from "@nexhub/shared/site/doc";
 import type { MigrationRegistry } from "@nexhub/shared/site/migrations";
 import { THEME_SEED } from "@nexhub/shared/site/theme";
 import { act } from "react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   buttonByText,
   err,
@@ -19,6 +19,7 @@ import {
   render,
   text,
   type,
+  unmount,
   until,
 } from "../../../test-utils.tsx";
 import { EDITOR_TEXT } from "./i18n.ts";
@@ -289,6 +290,160 @@ describe("EditorScreen (T090)", () => {
       link: { kind: "page", pageId: 13 },
     });
     expect(text(el)).not.toContain(EDITOR_TEXT.brokenLinks);
+  });
+
+  const directoryPage = (categoryIds: number[]) =>
+    detail(
+      pageDoc(
+        [
+          textNode("txt00001", "Olá"),
+          { id: "dir00001", type: "Directory", props: { kinds: ["department"], categoryIds } },
+        ],
+        { Text: 1, Directory: 1 },
+      ),
+    );
+  const canSeeDirectory = () =>
+    json(200, {
+      ...EDITOR,
+      permissions: [
+        ...EDITOR.permissions,
+        { resource: "directory.entries", action: "view", scope: "all", allAreas: true, areaIds: [] },
+      ],
+    });
+  const category = { id: 1, kind: "department", name: "Secretarias", position: 0, itemCount: 2, version: 1 };
+  const emptyDirectory = () =>
+    json(200, {
+      visibility: { department: {}, system: {} },
+      categories: [],
+      departments: [],
+      systems: [],
+    });
+
+  it.each(["manual", "automático"])(
+    "categoria do Diretório excluída: a recusa do salvamento %s leva ao bloco, e retirá-la salva sem perder o resto",
+    async (mode) => {
+      type Put = { title: string; autosave: boolean; doc: Doc };
+      const puts: Put[] = [];
+      // a categoria 9 é excluída enquanto o editor está aberto com o bloco já selecionado
+      const deleted = { ...category, id: 9, name: "Antiga" };
+      const { el } = await open({
+        "GET /auth/me": canSeeDirectory,
+        "GET /public/directory": emptyDirectory,
+        "GET /directory/categories": [
+          () => json(200, { items: [category, deleted] }),
+          () => json(200, { items: [category] }),
+        ],
+        "GET /site/pages/5": () => json(200, directoryPage([1, 9])),
+        "PUT /site/pages/5/draft": (init) => {
+          const put = JSON.parse(String(init?.body)) as Put;
+          puts.push(put);
+          const ids = put.doc.nodes[1]?.props.categoryIds as number[];
+          return ids.includes(9)
+            ? json(
+                400,
+                err("validation", {
+                  reason: "content_invalid",
+                  message: "Conteúdo inválido.",
+                  fields: [
+                    {
+                      path: "nodes[1]",
+                      field: "props.categoryIds",
+                      message: "Uma categoria escolhida não existe mais. Escolha de novo.",
+                    },
+                  ],
+                }),
+              )
+            : saved();
+        },
+      });
+      await until(() => el.querySelector('[data-frame-select="dir00001"]') !== null);
+      click(el.querySelector<HTMLElement>('[data-frame-select="dir00001"]'));
+      await until(() => text(el).includes("Antiga"));
+      type(el.querySelector('input[maxlength="120"]') as HTMLInputElement, "Serviços e contatos");
+      if (mode === "manual") click(buttonByText(EDITOR_TEXT.save, el));
+      else {
+        // aba oculta: salva automaticamente na hora
+        const state = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+        act(() => void document.dispatchEvent(new Event("visibilitychange")));
+        state.mockRestore();
+      }
+      await until(() => text(el).includes("Uma categoria escolhida não existe mais."));
+      expect(puts[0]?.autosave).toBe(mode !== "manual");
+
+      click(buttonByText("Ir para o bloco", el));
+      // a lista é lida de novo: o campo já sabe que a categoria saiu
+      await until(() => text(el).includes("Categoria nº 9 (excluída)"));
+      click(el.querySelector<HTMLElement>('button[aria-label="Retirar Categoria nº 9 (excluída)"]'));
+      click(buttonByText(EDITOR_TEXT.save, el));
+      await until(() => puts.length === 2 && text(el).includes("Salvo às"));
+      expect(puts[1]?.title).toBe("Serviços e contatos");
+      expect(puts[1]?.doc.nodes[1]?.props.categoryIds).toEqual([1]);
+      expect(text(el)).not.toContain("Uma categoria escolhida não existe mais.");
+    },
+  );
+
+  it("perfil sem o diretório: o campo explica e não busca as categorias", async () => {
+    const { el, calls } = await open({
+      "GET /public/directory": emptyDirectory,
+      "GET /site/pages/5": () => json(200, directoryPage([1])),
+    });
+    await until(() => el.querySelector('[data-frame-select="dir00001"]') !== null);
+    click(el.querySelector<HTMLElement>('[data-frame-select="dir00001"]'));
+    await until(() => text(el).includes("Seu perfil não pode ver o diretório"));
+    await flush();
+    expect(calls.filter((c) => c.includes("/directory/categories"))).toEqual([]);
+  });
+
+  it("Diretório no canvas: pedido sem login, controles inertes e nenhum pedido novo ao editar", async () => {
+    const { el, fetch } = await open({
+      "GET /public/directory": () =>
+        json(200, { visibility: {}, categories: [], departments: [{ id: 1, name: "Saúde" }], systems: [] }),
+      "GET /site/pages/5": () => json(200, directoryPage([])),
+    });
+    const canvas = () => el.querySelector<HTMLElement>("[data-canvas]");
+    await until(() => canvas()?.textContent?.includes("Saúde") === true);
+    expect(canvas()?.querySelector('input[type="search"]')?.closest("[inert]")).not.toBeNull();
+    const sent = () => fetch.mock.calls.filter(([u]) => String(u).includes("/public/directory"));
+    const before = sent().length;
+    expect(sent().map(([, init]) => init?.credentials)).toEqual(Array(before).fill("omit"));
+    click(el.querySelector<HTMLElement>('[data-frame-select="dir00001"]'));
+    const field = () =>
+      [...el.querySelectorAll("label")].find((l) => l.textContent?.startsWith("Título (opcional)"));
+    await until(() => field() !== undefined);
+    type(document.getElementById(field()?.htmlFor ?? "") as HTMLInputElement, "Contatos");
+    await until(() => canvas()?.querySelector("h2")?.textContent === "Contatos");
+    expect(canvas()?.querySelector("h2")?.textContent).toBe("Contatos");
+    expect(sent()).toHaveLength(before);
+    // a saída com alterações grava a cópia local, que não pode passar para o próximo teste
+    unmount();
+  });
+
+  it("a recusa do Salvar some quando o salvamento automático seguinte é aceito", async () => {
+    let refuse = true;
+    const { el } = await open({
+      "GET /site/pages/5": () => json(200, detail(pageDoc([textNode("txt00001", "Olá")]))),
+      "PUT /site/pages/5/draft": () =>
+        refuse
+          ? json(
+              400,
+              err("validation", {
+                reason: "content_invalid",
+                fields: [{ path: "nodes[0]", field: "props", message: "Recusado." }],
+              }),
+            )
+          : saved(),
+    });
+    await until(() => text(el).includes("Editar: Serviços"));
+    type(el.querySelector('input[maxlength="120"]') as HTMLInputElement, "Outro título");
+    click(buttonByText(EDITOR_TEXT.save, el));
+    await until(() => buttonByText("Ir para o bloco", el) !== undefined);
+    expect(buttonByText("Ir para o bloco", el)).toBeDefined();
+    refuse = false;
+    const state = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    act(() => void document.dispatchEvent(new Event("visibilitychange")));
+    state.mockRestore();
+    await until(() => buttonByText("Ir para o bloco", el) === undefined);
+    expect(buttonByText("Ir para o bloco", el)).toBeUndefined();
   });
 
   it("título vazio não é salvo e mostra o motivo", async () => {

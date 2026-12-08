@@ -22,6 +22,7 @@
 import type { ComponentType, ReactNode } from "react";
 import { Button } from "../blocks/Button.tsx";
 import { Column } from "../blocks/Column.tsx";
+import { Directory } from "../blocks/Directory.tsx";
 import { FooterContacts } from "../blocks/FooterContacts.tsx";
 import { Grid } from "../blocks/Grid.tsx";
 import { Image } from "../blocks/Image.tsx";
@@ -54,6 +55,11 @@ export interface RenderContext {
    * o editor põe as zonas de soltura. Padrão: a própria lista.
    */
   renderSlot?: (parentId: string | null, rendered: ReactNode[]) => ReactNode;
+  /**
+   * Só no painel (canvas e pré-visualização), para blocos que buscam dados ou têm controles:
+   * `editing` desliga os controles do bloco; `anonymous` busca os dados como visitante sem login.
+   */
+  panel?: { editing: boolean; anonymous: boolean };
 }
 
 /** Props recebidas por todo componente de bloco (ver o contrato no topo do arquivo). */
@@ -80,7 +86,7 @@ function closedRegistry(entries: Record<string, SiteBlockEntry>): Readonly<Recor
   return Object.freeze(registry);
 }
 
-/** Registro fechado dos blocos do site (v1). O `Directory` entra na US4 (T132, com `lazy()`). */
+/** Registro fechado dos blocos do site (v1). O `Directory` baixa a lista dele sob demanda. */
 export const siteBlocks: Readonly<Record<string, SiteBlockEntry>> = closedRegistry({
   Section: { component: Section, container: "section" },
   Column: { component: Column, container: "column" },
@@ -92,6 +98,7 @@ export const siteBlocks: Readonly<Record<string, SiteBlockEntry>> = closedRegist
   LinkBar: { component: LinkBar, container: false },
   SiteLogo: { component: SiteLogo, container: false },
   FooterContacts: { component: FooterContacts, container: false },
+  Directory: { component: Directory, container: false },
 });
 
 /** Entrada do registro para um tipo vindo dos dados, ou `null` se o tipo não é conhecido. */

@@ -97,6 +97,8 @@ export interface TestAppOptions {
   /** Opções dos módulos do produto (o hash falso do access é sempre aplicado). */
   moduleOptions?: Omit<ModuleOptions, "access">;
   modules?: ServerModule[];
+  /** Módulos do produto desligados no teste, pelo nome (ex.: `["directory"]`). */
+  without?: string[];
   now?: Date;
   remoteAddress?: string;
   /** Banco em arquivo dentro de `dataDir/db` (a restauração fecha e reabre o banco). */
@@ -121,7 +123,7 @@ export async function createTestApp(opts: TestAppOptions = {}) {
         auth: { passwords: fakePasswords },
         ...opts.moduleOptions,
         access: { hash: fakeHash },
-      }),
+      }).filter((m) => !opts.without?.includes(m.name)),
       ...(opts.modules ?? [testDocumentsModule]),
     ],
     db,

@@ -1,5 +1,6 @@
 import { type Action, loginResponseSchema, type MeResponse, meResponseSchema } from "@nexhub/shared";
 import { createContext, type ReactNode, use, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { SESSION_CHANNEL } from "../public/session.ts";
 import { type ApiClient, ApiError, createApiClient, describeError } from "./api/client.ts";
 import { clearAllDrafts, clearOtherUsersDrafts } from "./local-drafts.ts";
 
@@ -30,6 +31,14 @@ export interface SessionValue {
   refresh(): Promise<void>;
   /** O usuário tem a ação no recurso, em qualquer alcance? Administrador tem tudo. */
   can(resource: string, action: Action): boolean;
+}
+
+/** A sessão do painel também vale no site: as abas dele tiram o conteúdo restrito já (FR-037c). */
+function notifySiteTabs() {
+  if (typeof BroadcastChannel !== "function") return;
+  const channel = new BroadcastChannel(SESSION_CHANNEL);
+  channel.postMessage({ type: "signed-out" });
+  channel.close();
 }
 
 const SessionContext = createContext<SessionValue | null>(null);
@@ -133,6 +142,7 @@ export function SessionProvider({
       if (!(err instanceof ApiError && err.code === "unauthenticated")) throw err;
     }
     api.setCsrfToken(null);
+    notifySiteTabs();
     // sair da conta apaga as cópias locais de rascunho (`nexhub.draft.*`; FR-017a, research R25)
     clearAllDrafts();
     setState({ status: "anonymous", expired: false });

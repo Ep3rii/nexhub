@@ -1,7 +1,9 @@
+import type { DirectoryKind } from "@nexhub/shared/schemas/directory";
 import type { Link } from "@nexhub/shared/site/link";
 import type { TableData } from "@nexhub/shared/site/nodes/table";
 import type { TextDoc } from "@nexhub/shared/site/richtext";
 import type { Space } from "@nexhub/shared/site/style/tokens";
+import { CategoriesInput } from "./Categories.tsx";
 import { ImageInput } from "./Image.tsx";
 import { LinkInput } from "./Link.tsx";
 import { ListInput } from "./List.tsx";
@@ -124,6 +126,22 @@ export function FieldRenderer({ def, props, onPatch }: { def: FieldDef; props: P
       return <RichTextInput {...common} value={raw as TextDoc} onChange={set} />;
     case "table":
       return <TableInput {...common} value={raw as TableData} onChange={set} />;
+    case "categories": {
+      const kinds = props[def.kindsKey];
+      return (
+        <CategoriesInput
+          {...common}
+          kinds={Array.isArray(kinds) ? (kinds as DirectoryKind[]) : []}
+          value={Array.isArray(raw) ? (raw as number[]) : []}
+          onChange={(next) =>
+            onPatch({
+              ...(next.kinds ? { [def.kindsKey]: next.kinds } : {}),
+              ...(next.categoryIds ? { [def.key]: next.categoryIds } : {}),
+            })
+          }
+        />
+      );
+    }
     case "object": {
       const obj = isObject(raw) ? raw : {};
       return (

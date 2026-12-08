@@ -1,6 +1,7 @@
 import { buttonNode } from "./button.ts";
 import { columnNode } from "./column.ts";
 import { type AnyNodeDef, type DocScope, displayScope, type NodeDef } from "./define.ts";
+import { directoryNode } from "./directory.ts";
 import { footerContactsNode } from "./footer-contacts.ts";
 import { gridNode } from "./grid.ts";
 import { imageNode } from "./image.ts";
@@ -33,6 +34,7 @@ export const nodeRegistry = Object.freeze({
   LinkBar: erase(linkBarNode),
   SiteLogo: erase(siteLogoNode),
   FooterContacts: erase(footerContactsNode),
+  Directory: erase(directoryNode),
 });
 
 export type NodeType = keyof typeof nodeRegistry;

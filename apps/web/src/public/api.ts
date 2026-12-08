@@ -92,6 +92,8 @@ interface SendOptions {
   body?: unknown;
   csrfToken?: string | undefined;
   signal?: AbortSignal | undefined;
+  /** Sem o cookie da sessão: a resposta é a de um visitante sem login. */
+  anonymous?: boolean | undefined;
 }
 
 async function send(method: "GET" | "POST", path: string, o: SendOptions = {}): Promise<Response> {
@@ -103,7 +105,7 @@ async function send(method: "GET" | "POST", path: string, o: SendOptions = {}): 
     res = await fetch(`${API_BASE}${path}`, {
       method,
       headers,
-      credentials: "same-origin",
+      credentials: o.anonymous ? "omit" : "same-origin",
       cache: "no-store",
       ...(o.body !== undefined ? { body: JSON.stringify(o.body) } : {}),
       ...(o.signal ? { signal: o.signal } : {}),
@@ -125,6 +127,14 @@ async function json(res: Response): Promise<Record<string, unknown>> {
   }
   if (!isObject(body)) throw new PublicApiError({ status: res.status, code: "bad_response" });
   return body;
+}
+
+/** `GET` de dados públicos conferidos por quem exibe (bloco Diretório). */
+export async function fetchPublicJson(
+  path: string,
+  options: Pick<SendOptions, "signal" | "anonymous">,
+): Promise<Record<string, unknown>> {
+  return json(await send("GET", path, options));
 }
 
 const bad = (status: number) => new PublicApiError({ status, code: "bad_response" });

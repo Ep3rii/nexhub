@@ -6,7 +6,7 @@ import { describeError } from "../../api/client.ts";
 import { saveFile } from "../../api/save-file.ts";
 import { useSession } from "../../session.tsx";
 import { formatDateTime, PageHeader, type Problem, ProblemAlert, useLoad } from "../common.tsx";
-import { actionLabel, resourceLabel } from "./labels.ts";
+import { eventLabel, filterLabel, resourceLabel } from "./labels.ts";
 
 /**
  * Auditoria (T102, FR-031/032): somente leitura. Filtros por período, usuário, ação, recurso e
@@ -118,7 +118,7 @@ export default function AuditPage() {
   const columns: Column<AuditEventDto>[] = [
     { key: "at", header: "Data e hora", rowHeader: true, render: (e) => formatDateTime(e.at) },
     { key: "user", header: "Usuário", render: (e) => e.username },
-    { key: "action", header: "Ação", render: (e) => actionLabel(e.action) },
+    { key: "action", header: "Ação", render: (e) => eventLabel(e) },
     { key: "resource", header: "Recurso", render: (e) => (e.resource ? resourceLabel(e.resource) : "—") },
     {
       key: "outcome",
@@ -188,7 +188,7 @@ export default function AuditPage() {
             label="Ação"
             value={draft.action}
             onValueChange={set("action")}
-            options={[option(ALL, "Todas"), ...(f?.actions ?? []).map((a) => option(a, actionLabel(a)))]}
+            options={[option(ALL, "Todas"), ...(f?.actions ?? []).map((a) => option(a, filterLabel(a)))]}
             className="w-64"
           />
           <Select
@@ -262,7 +262,7 @@ export default function AuditPage() {
         <Dialog
           open
           onClose={() => setDetail(null)}
-          title={actionLabel(detail.action)}
+          title={eventLabel(detail)}
           footer={<Button onClick={() => setDetail(null)}>Fechar</Button>}
         >
           <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm text-ink-800">
@@ -274,7 +274,7 @@ export default function AuditPage() {
             <dd>{detail.ip || "—"}</dd>
             <dt className="font-medium">Ação</dt>
             <dd>
-              {actionLabel(detail.action)} <code className="text-xs text-ink-600">({detail.action})</code>
+              {eventLabel(detail)} <code className="text-xs text-ink-600">({detail.action})</code>
             </dd>
             <dt className="font-medium">Recurso</dt>
             <dd>{detail.resource ? resourceLabel(detail.resource) : "—"}</dd>
