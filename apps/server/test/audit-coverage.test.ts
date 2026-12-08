@@ -678,11 +678,111 @@ const SITE_AUDIT_CASES: PhaseCase[] = [
   ...globalAuditCases("footer"),
 ];
 
+/** Ids dos itens criados pelos casos do diretório (rodam em ordem no mesmo app). */
+const directoryCase: Record<string, number> = {};
+
+/** Criar, alterar e excluir um tipo de item do diretório: um evento por operação. */
+function directoryAuditCases(
+  item: "category" | "department" | "system",
+  path: string,
+  body: Json,
+  patch: Json,
+  created: Json,
+  updated: Json,
+  removed: Json = created,
+): { create: PhaseCase; update: PhaseCase; remove: PhaseCase } {
+  const expected = (op: string): Expected => ({
+    action: `directory.${item}.${op}`,
+    outcome: "success",
+    username: "chefe",
+  });
+  return {
+    create: {
+      expected: expected("create"),
+      summary: created,
+      async run(env) {
+        directoryCase[item] = (await okJson(await env.asAdmin("POST", path, body), 201)).id;
+      },
+    },
+    update: {
+      expected: expected("update"),
+      summary: updated,
+      async run(env) {
+        const url = `${path}/${directoryCase[item]}`;
+        await okJson(await env.asAdmin("PATCH", url, { ...patch, version: 1 }), 200);
+      },
+    },
+    remove: {
+      expected: expected("delete"),
+      summary: removed,
+      async run(env) {
+        await okJson(await env.asAdmin("DELETE", `${path}/${directoryCase[item]}?version=2`), 204);
+      },
+    },
+  };
+}
+
+const categoryAudit = directoryAuditCases(
+  "category",
+  "/directory/categories",
+  { kind: "department", name: "Unidades" },
+  { name: "Setores" },
+  { tipo: "department", nome: "Unidades" },
+  { tipo: "department", alteracoes: { nome: { de: "Unidades", para: "Setores" } } },
+  { tipo: "department", nome: "Setores" },
+);
+const departmentAudit = directoryAuditCases(
+  "department",
+  "/directory/departments",
+  { name: "Administração", acronym: "ADM", phone: "4000-1234" },
+  { phone: "4000-9999" },
+  { sigla: "ADM" },
+  { sigla: "ADM", alteracoes: { phone: { de: "4000-1234", para: "4000-9999" } } },
+);
+const systemAudit = directoryAuditCases(
+  "system",
+  "/directory/systems",
+  { name: "Protocolo", url: "https://protocolo.exemplo.gov.br" },
+  { active: false },
+  { nome: "Protocolo" },
+  { nome: "Protocolo", alteracoes: { active: { de: true, para: false } } },
+);
+
 /**
- * Seção `directory.*` (FR-035): departamentos, sistemas, categorias, visibilidade e a importação
- * CSV com um único evento e as contagens (T122).
+ * Seção `directory.*` (FR-035; T122): categorias, departamentos, sistemas, ordem e a recusa por
+ * permissão. A visibilidade e o CSV (a importação com um único evento e as contagens) entram com
+ * as rotas deles.
  */
-const DIRECTORY_AUDIT_CASES: PhaseCase[] = [];
+const DIRECTORY_AUDIT_CASES: PhaseCase[] = [
+  categoryAudit.create,
+  categoryAudit.update,
+  departmentAudit.create,
+  departmentAudit.update,
+  systemAudit.create,
+  systemAudit.update,
+  {
+    expected: { action: "directory.reorder", outcome: "success", username: "chefe" },
+    summary: { colecao: "categories", quantidade: 1 },
+    async run(env) {
+      const body = { scope: { kind: "department" }, ids: [directoryCase.category] };
+      await okJson(await env.asAdmin("PUT", "/directory/categories/order", body), 204);
+    },
+  },
+  {
+    expected: { action: "directory.entries.delete", outcome: "denied", username: "leitora" },
+    async run(env) {
+      const session = await env.t.userSession({
+        username: "leitora",
+        role: [{ resource: "directory.entries", action: "view", scope: "all" }],
+      });
+      const path = `/directory/departments/${directoryCase.department}`;
+      await okJson(await env.t.request("DELETE", path, { session, query: { version: "2" } }), 403);
+    },
+  },
+  systemAudit.remove,
+  departmentAudit.remove,
+  categoryAudit.remove,
+];
 
 /** Estado compartilhado pelos casos do login do site (rodam em ordem no mesmo app). */
 const siteAuthCase = { cookie: "", csrfToken: "" };

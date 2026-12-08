@@ -142,6 +142,8 @@ export function TreeView<T extends TreeItem>({
     if (el) {
       pendingFocus.current = null;
       if (document.activeElement !== el) el.focus();
+      // já com o foco, mas movido para fora da tela: `focus()` não rolaria até ele (WCAG 2.4.11)
+      else el.scrollIntoView?.({ block: "nearest" });
     }
   }, []);
 

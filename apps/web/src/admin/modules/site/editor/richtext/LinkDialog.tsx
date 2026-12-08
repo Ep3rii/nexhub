@@ -1,5 +1,5 @@
 import { type Link, linkSchema } from "@nexhub/shared/site/link";
-import { type FormEvent, useEffect, useId, useState } from "react";
+import { type FormEvent, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Alert } from "../../../../../ui/Alert.tsx";
 import { Button } from "../../../../../ui/Button.tsx";
 import { Dialog } from "../../../../../ui/Dialog.tsx";
@@ -39,6 +39,8 @@ export interface LinkDialogProps {
   text: string;
   /** Busca de páginas (`GET /site/page-options`); sem ela, "Página do site" não aparece. */
   loadPages?: LoadPages | undefined;
+  /** Perfil sem `site.pages: view`: nenhuma busca; "Página do site" explica e mantém a página atual. */
+  pagesDenied?: boolean | undefined;
   onApply: (link: Link) => void;
   onRemove?: (() => void) | undefined;
   onClose: () => void;
@@ -73,21 +75,33 @@ function candidate(kind: Kind, value: string, pageId: number | null): unknown {
   }
 }
 
-export function LinkDialog({ open, initial, text, loadPages, onApply, onRemove, onClose }: LinkDialogProps) {
+export function LinkDialog({
+  open,
+  initial,
+  text,
+  loadPages,
+  pagesDenied = false,
+  onApply,
+  onRemove,
+  onClose,
+}: LinkDialogProps) {
   const formId = useId();
-  const kinds = (Object.keys(KIND_LABELS) as Kind[]).filter((k) => k !== "page" || loadPages);
+  const kinds = (Object.keys(KIND_LABELS) as Kind[]).filter((k) => k !== "page" || loadPages || pagesDenied);
   const startKind: Kind = initial && kinds.includes(initial.kind) ? initial.kind : "url";
   const [kind, setKind] = useState<Kind>(startKind);
+  // o foco vai ao campo só ao abrir: trocar o tipo pelas setas não pode tirar o foco da lista (WCAG 3.2.2)
+  const [focusField, setFocusField] = useState(true);
   const [value, setValue] = useState(() => initialValue(initial, startKind));
   const [pageId, setPageId] = useState<number | null>(initial?.kind === "page" ? initial.pageId : null);
   const [query, setQuery] = useState("");
   const [pages, setPages] = useState<PageOption[] | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const pageList = useRef<HTMLSelectElement>(null);
 
   // busca de páginas com espera curta entre teclas; a resposta antiga é cancelada
   useEffect(() => {
-    if (!open || kind !== "page" || !loadPages) return;
+    if (!open || kind !== "page" || !loadPages || pagesDenied) return;
     const ctrl = new AbortController();
     const timer = setTimeout(() => {
       loadPages(query.trim(), ctrl.signal).then(
@@ -104,16 +118,27 @@ export function LinkDialog({ open, initial, text, loadPages, onApply, onRemove, 
       clearTimeout(timer);
       ctrl.abort();
     };
-  }, [open, kind, query, loadPages]);
+  }, [open, kind, query, loadPages, pagesDenied]);
+
+  // sem página escolhida, o React marcaria a primeira da lista, e clicar nela não dispararia a escolha
+  useLayoutEffect(() => {
+    if (pageId === null && pageList.current) pageList.current.selectedIndex = -1;
+  });
 
   const changeKind = (next: Kind) => {
     setKind(next);
+    setFocusField(false);
     setValue(initialValue(initial, next));
     setError(null);
   };
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
+    // mesma página (inclusive uma indisponível, fora da busca): o link fica exatamente como estava
+    if (kind === "page" && initial?.kind === "page" && initial.pageId === pageId) {
+      onApply(initial);
+      return;
+    }
     const parsed = linkSchema.safeParse(candidate(kind, value, pageId));
     if (!parsed.success) {
       const issue = parsed.error.issues[0];
@@ -146,7 +171,7 @@ export function LinkDialog({ open, initial, text, loadPages, onApply, onRemove, 
           <Button type="button" variant="secondary" onClick={onClose}>
             Cancelar
           </Button>
-          <Button type="submit" form={formId}>
+          <Button type="submit" form={formId} disabled={kind === "page" && pagesDenied && pageId === null}>
             Aplicar
           </Button>
         </>
@@ -181,7 +206,7 @@ export function LinkDialog({ open, initial, text, loadPages, onApply, onRemove, 
             onChange={(e) => setValue(e.target.value)}
             error={error ?? undefined}
             required
-            autoFocus
+            autoFocus={focusField}
           />
         )}
         {kind === "email" && (
@@ -193,7 +218,7 @@ export function LinkDialog({ open, initial, text, loadPages, onApply, onRemove, 
             onChange={(e) => setValue(e.target.value)}
             error={error ?? undefined}
             required
-            autoFocus
+            autoFocus={focusField}
           />
         )}
         {kind === "tel" && (
@@ -206,17 +231,30 @@ export function LinkDialog({ open, initial, text, loadPages, onApply, onRemove, 
             onChange={(e) => setValue(e.target.value)}
             error={error ?? undefined}
             required
-            autoFocus
+            autoFocus={focusField}
           />
         )}
-        {kind === "page" && (
+        {kind === "page" && pagesDenied && (
+          <div className="flex flex-col gap-1 text-sm">
+            {pageId !== null && <p className="text-ink-900">Página nº {pageId}</p>}
+            <p className="text-ink-700">
+              Seu perfil não pode ver as páginas do site, por isso não dá para escolher páginas aqui.
+            </p>
+          </div>
+        )}
+        {kind === "page" && !pagesDenied && (
           <>
             <TextField
               label="Buscar página"
               type="search"
               value={query}
+              maxLength={100}
               onChange={(e) => setQuery(e.target.value)}
-              autoFocus
+              // Enter na busca não aplica o link
+              onKeyDown={(e) => {
+                if (e.key === "Enter") e.preventDefault();
+              }}
+              autoFocus={focusField}
             />
             {loadError ? (
               <Alert variant="error">Não foi possível carregar as páginas. Tente de novo.</Alert>
@@ -225,6 +263,7 @@ export function LinkDialog({ open, initial, text, loadPages, onApply, onRemove, 
               {({ inputId, describedBy }) => (
                 <select
                   id={inputId}
+                  ref={pageList}
                   size={6}
                   value={pageId === null ? "" : String(pageId)}
                   onChange={(e) => {
@@ -247,9 +286,9 @@ export function LinkDialog({ open, initial, text, loadPages, onApply, onRemove, 
                 </select>
               )}
             </Field>
-            {pages !== null && pageChoices.length === 0 ? (
-              <p className="text-sm text-ink-700">Nenhuma página encontrada.</p>
-            ) : null}
+            <p role="status" className="text-sm text-ink-700 empty:hidden">
+              {pages !== null && pageChoices.length === 0 ? "Nenhuma página encontrada." : ""}
+            </p>
           </>
         )}
       </form>
