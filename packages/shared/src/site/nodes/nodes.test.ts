@@ -22,7 +22,7 @@ describe("registro", () => {
   it("textBearing com os exemplos preenchidos (contraste, D2)", () => {
     const bearing = NODE_TYPES.filter((t) => nodeRegistry[t].textBearing(nodeRegistry[t].exampleProps()));
     expect(bearing.sort()).toEqual(
-      ["Button", "FooterContacts", "Image", "LinkBar", "SiteLogo", "Table", "Text"].sort(),
+      ["Button", "Directory", "FooterContacts", "Image", "LinkBar", "SiteLogo", "Table", "Text"].sort(),
     );
   });
 
@@ -44,6 +44,7 @@ describe("registro", () => {
       LinkBar: [true, true, true, true, true],
       SiteLogo: [true, true, true, true, true],
       FooterContacts: [true, false, true, true, true],
+      Directory: [true, false, false, true, true],
     });
   });
 });
@@ -219,5 +220,22 @@ describe("textos e links seguros nos blocos", () => {
     expect(
       ok("FooterContacts", { ...base, emails: Array(11).fill({ label: "x", address: "a@b.gov.br" }) }),
     ).toBe(false);
+  });
+});
+
+describe("Directory (FR-028)", () => {
+  const base = { kinds: ["department"], categoryIds: [] };
+  it("tipos da lista fechada, até 100 categorias e textos até 80", () => {
+    expect(ok("Directory", base)).toBe(true);
+    expect(ok("Directory", { ...base, kinds: ["system"] })).toBe(true);
+    expect(ok("Directory", { ...base, kinds: ["department", "system"] })).toBe(true);
+    for (const kinds of [[], ["system", "department"], ["department", "department"], ["area"], "system"])
+      expect(ok("Directory", { ...base, kinds }), JSON.stringify(kinds)).toBe(false);
+    expect(ok("Directory", { ...base, categoryIds: Array(100).fill(1) })).toBe(true);
+    expect(ok("Directory", { ...base, categoryIds: Array(101).fill(1) })).toBe(false);
+    for (const id of [0, -1, 1.5, "1"]) expect(ok("Directory", { ...base, categoryIds: [id] })).toBe(false);
+    expect(ok("Directory", { ...base, title: "x".repeat(81) })).toBe(false);
+    expect(ok("Directory", { ...base, searchPlaceholder: "x".repeat(81) })).toBe(false);
+    expect(ok("Directory", { ...base, items: [] })).toBe(false);
   });
 });

@@ -28,7 +28,7 @@ export interface AutosaveNoticesProps {
   autosave: Autosave<unknown>;
   /** "Recarregar" depois de um conflito (padrão: recarrega a aba; a cópia local fica guardada). */
   onReload?: () => void;
-  /** "Ir para o primeiro" bloco com contraste insuficiente (caminho do nó). */
+  /** Leva ao bloco com contraste insuficiente ou recusado pelo servidor (caminho do nó). */
   onGoTo?: (path: string) => void;
   /** Texto do conflito (padrão: o da página). */
   conflictText?: string;
@@ -36,6 +36,7 @@ export interface AutosaveNoticesProps {
 
 export function AutosaveNotices({ autosave, onReload, onGoTo, conflictText }: AutosaveNoticesProps) {
   const { problem, localCopyFailed } = autosave;
+  const refused = problem?.kind === "error" ? problem.block : undefined;
   const first = problem?.kind === "contrast" ? problem.paths[0] : undefined;
   return (
     <>
@@ -62,6 +63,12 @@ export function AutosaveNotices({ autosave, onReload, onGoTo, conflictText }: Au
         <Alert variant="error" reference={problem.reference}>
           <p>{T.error(problem.message)}</p>
           {problem.retry && <p>{T.errorRetry}</p>}
+          {refused?.message && <p>{refused.message}</p>}
+          {onGoTo && refused && (
+            <Button variant="secondary" className="mt-2" onClick={() => onGoTo(refused.path)}>
+              {T.goToBlock}
+            </Button>
+          )}
         </Alert>
       )}
       {localCopyFailed && <Alert variant="warning">{T.quota}</Alert>}

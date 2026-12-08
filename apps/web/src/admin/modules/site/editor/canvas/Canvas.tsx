@@ -37,6 +37,9 @@ const renderSlot = (parentId: string | null, rendered: ReactNode[]) => (
   <SlotZone parentId={parentId}>{rendered}</SlotZone>
 );
 
+/** Blocos com dados aparecem como para um visitante sem login, com os controles desligados. */
+const PANEL = { editing: true, anonymous: true };
+
 /** Põe o foco num elemento depois da próxima pintura (o nó pode ter sido recriado). */
 function afterPaint(fn: () => void) {
   if (typeof requestAnimationFrame === "function") requestAnimationFrame(fn);
@@ -53,7 +56,10 @@ export function Canvas({ width, theme, siteName, className }: CanvasProps) {
   }, []);
 
   const canvasCtx = useMemo<CanvasContextValue>(() => ({ width, focusNode }), [width, focusNode]);
-  const renderCtx = useMemo<RenderContext>(() => ({ siteName, wrapNode, renderSlot }), [siteName]);
+  const renderCtx = useMemo<RenderContext>(
+    () => ({ siteName, wrapNode, renderSlot, panel: PANEL }),
+    [siteName],
+  );
   const content = useMemo(() => renderDoc(doc, renderCtx), [doc, renderCtx]);
 
   // O clique num link do conteúdo seleciona o bloco, mas não sai do editor.

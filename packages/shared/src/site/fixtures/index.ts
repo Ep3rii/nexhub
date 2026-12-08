@@ -1,6 +1,7 @@
 import type { NodeType } from "../nodes/index.ts";
 import button from "./button.v1.json" with { type: "json" };
 import column from "./column.v1.json" with { type: "json" };
+import directory from "./directory.v1.json" with { type: "json" };
 import footerContacts from "./footer-contacts.v1.json" with { type: "json" };
 import grid from "./grid.v1.json" with { type: "json" };
 import image from "./image.v1.json" with { type: "json" };
@@ -28,4 +29,5 @@ export const V1_FIXTURES: Readonly<Record<NodeType, unknown>> = Object.freeze({
   LinkBar: linkBar,
   SiteLogo: siteLogo,
   FooterContacts: footerContacts,
+  Directory: directory,
 });

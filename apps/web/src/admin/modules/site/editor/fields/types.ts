@@ -46,6 +46,8 @@ export type FieldDef = FieldCommon &
     | { kind: "image"; altKey?: string }
     | { kind: "richtext" }
     | { kind: "table" }
+    /** Tipos e categorias do diretório; `kindsKey` é a prop dos tipos, alterada no mesmo comando. */
+    | { kind: "categories"; kindsKey: string }
     | {
         kind: "list";
         max: number;

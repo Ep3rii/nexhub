@@ -1,11 +1,22 @@
 import { expect, type Page, test } from "@playwright/test";
-import { pageDoc, sectionNode, textNode } from "../helpers/site-docs.ts";
+import { directoryNode, pageDoc, sectionNode, textNode } from "../helpers/site-docs.ts";
 import { restoreAdminPassword, saveDraftPage } from "./editor-helpers.ts";
-import { api, E2E_ACCOUNTS, login, publishPage, seedAccounts, withAdminApi, withApi } from "./helpers.ts";
+import {
+  api,
+  E2E_ACCOUNTS,
+  login,
+  publishPage,
+  seedAccounts,
+  seedDirectory,
+  withAdminApi,
+  withApi,
+  withDb,
+} from "./helpers.ts";
 
-// T123, parte do cadastro (quickstart 24; US4, FR-027): o Editor cadastra categorias, departamentos e
-// sistemas pela tela. A busca no site, a visibilidade e o CSV entram com as próximas fatias. No fim,
-// o link para uma página do site dentro de um texto, que faltava no editor.
+// T123 (quickstart 24 e parte do 25; US4, FR-027, FR-028, FR-030): o Editor cadastra categorias,
+// departamentos e sistemas pela tela, põe o bloco Diretório numa página e o visitante busca. A tela de
+// visibilidade e o CSV entram com as próximas fatias. Também cobre o link para uma página do site
+// dentro de um texto.
 
 test.describe.configure({ mode: "serial" });
 
@@ -169,4 +180,130 @@ test("link para uma página do site dentro de um bloco de texto", async ({ page 
   await expect(page.getByText(/^Salvo às/).first()).toBeVisible();
   const saved = await asEditor((s) => api(s, "GET", `/site/pages/${draft.id}`));
   expect(JSON.stringify(saved)).toContain('"slug":"destino-do-texto"');
+});
+
+test("o bloco Diretório entra pelo editor, e o visitante busca no site (cenário 24, busca)", async ({
+  page,
+  browser,
+}) => {
+  await clearDirectory();
+  await withAdminApi("e2e", (s) => seedDirectory(s));
+  const draft = await asEditor((s) =>
+    saveDraftPage(s, {
+      title: "Contatos",
+      slug: "contatos-diretorio",
+      doc: pageDoc([directoryNode({ title: "Quem é quem" })]),
+    }),
+  );
+  await login(page, editor.username, editor.password);
+  await page.goto(`/#/admin/site/paginas/${draft.id}/editar`);
+  await page
+    .getByRole("tree", { name: "Estrutura da página" })
+    .getByRole("treeitem", { name: /^Diretório/ })
+    .click();
+  await expect(page.getByLabel("O que mostrar")).toBeVisible();
+  await page.getByRole("checkbox", { name: "Secretarias" }).check();
+  await expect(page.getByText(/^Nenhum sistema vai aparecer/)).toBeVisible();
+  await page.getByRole("button", { name: "Mostrar todas as categorias" }).click();
+  await page
+    .getByRole("toolbar", { name: "Ações do editor" })
+    .getByRole("button", { name: "Salvar", exact: true })
+    .click();
+  await expect(page.getByText(/^Salvo às/).first()).toBeVisible();
+  await asEditor(async (s) => {
+    const p = await api<{ version: number; draft: { rev: number } }>(s, "GET", `/site/pages/${draft.id}`);
+    await api(s, "POST", `/site/pages/${draft.id}/publish`, { version: p.version, draftRev: p.draft.rev });
+  });
+
+  const visitor = await browser.newContext({ locale: "pt-BR", viewport: { width: 390, height: 844 } });
+  try {
+    const site = await visitor.newPage();
+    await site.goto("/#/p/contatos-diretorio");
+    const main = site.getByRole("main");
+    const search = main.getByRole("searchbox");
+    await expect(search).toBeVisible();
+    await expect(main).not.toContainText("Maria Gestora"); // responsável: oculto por padrão
+    for (const [term, found] of [
+      ["administracao", "Secretaria de Administração"],
+      ["sead/rh", "Recursos Humanos"],
+      ["1010", "Recursos Humanos"],
+      ["33331000", "Secretaria de Administração"],
+    ] as const) {
+      await search.fill(term);
+      await expect(main.getByRole("status")).toHaveText(/^\d+ resultados?$/);
+      await expect(main.getByText(found).first()).toBeVisible();
+    }
+    await search.fill("zzz-nada");
+    await expect(main.getByRole("status")).toContainText('Nada encontrado para "zzz-nada"');
+    const overflow = await site.evaluate("document.documentElement.scrollWidth - innerWidth");
+    expect(overflow, "rolagem horizontal a 390 px").toBeLessThanOrEqual(0);
+  } finally {
+    await visitor.close();
+  }
+});
+
+test("campo só com login e campo oculto não saem para o anônimo (cenário 25, leitura)", async ({
+  request,
+}) => {
+  const setVisibility = (field: string, visibility: string) =>
+    withDb("e2e", (db) =>
+      db
+        .prepare(
+          "UPDATE directory_field_visibility SET visibility = ? WHERE entity = 'department' AND field = ?",
+        )
+        .run(visibility, field),
+    );
+  try {
+    setVisibility("extension", "login");
+    setVisibility("email", "hidden");
+    const anonymous = await (await request.get("/api/v1/public/directory")).text();
+    expect(anonymous).toContain("Secretaria de Administração");
+    expect(anonymous).not.toContain('"extension"');
+    expect(anonymous).not.toContain("sead@exemplo.gov.br");
+    const logged = JSON.stringify(await asEditor((s) => api(s, "GET", "/public/directory")));
+    expect(logged).toContain('"extension":"1010"');
+    expect(logged).not.toContain("sead@exemplo.gov.br");
+  } finally {
+    setVisibility("extension", "public");
+    setVisibility("email", "public");
+  }
+});
+
+test("categoria excluída: o editor mostra o bloco e deixa retirar sem perder a edição", async ({ page }) => {
+  const draft = await asEditor(async (s) => {
+    const { id } = await api<{ id: number }>(s, "POST", "/directory/categories", {
+      kind: "department",
+      name: "Temporária E2E",
+    });
+    const saved = await saveDraftPage(s, {
+      title: "Categoria excluída",
+      slug: "categoria-excluida",
+      doc: pageDoc([directoryNode({ kinds: ["department"], categoryIds: [id] })]),
+    });
+    const { items } = await api<{ items: Array<{ id: number; version: number }> }>(
+      s,
+      "GET",
+      "/directory/categories",
+    );
+    await api(s, "DELETE", `/directory/categories/${id}?version=${items.find((c) => c.id === id)?.version}`);
+    return saved;
+  });
+  await login(page, editor.username, editor.password);
+  await page.goto(`/#/admin/site/paginas/${draft.id}/editar`);
+  await page
+    .getByRole("tree", { name: "Estrutura da página" })
+    .getByRole("treeitem", { name: /^Diretório/ })
+    .click();
+  await page.getByLabel("Título (opcional)").fill("Título que fica");
+  const save = page
+    .getByRole("toolbar", { name: "Ações do editor" })
+    .getByRole("button", { name: "Salvar", exact: true });
+  await save.click();
+  await page.getByRole("button", { name: "Ir para o bloco" }).click();
+  await page.getByRole("button", { name: /^Retirar Categoria nº .+excluída/ }).click();
+  await save.click();
+  await expect(page.getByText(/^Salvo às/).first()).toBeVisible();
+  const saved = JSON.stringify(await asEditor((s) => api(s, "GET", `/site/pages/${draft.id}`)));
+  expect(saved).toContain("Título que fica");
+  expect(saved).toContain('"categoryIds":[]');
 });

@@ -1,5 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
-import type { DirectoryCollection, DirectoryKind } from "@nexhub/shared";
+import type { DirectoryCollection, DirectoryKind, DirectoryVisibility } from "@nexhub/shared";
 
 // Repositório do diretório (T128; data-model.md, módulo `directory`). Só consultas parametrizadas;
 // os nomes de tabela e de coluna vêm das listas fechadas abaixo. As regras ficam no serviço.
@@ -20,6 +20,7 @@ export interface DepartmentRow {
   parent_id: number | null;
   parent_name: string | null;
   parent_acronym: string | null;
+  parent_active: 0 | 1 | null;
   category_id: number | null;
   category_name: string | null;
   category_position: number | null;
@@ -50,12 +51,20 @@ export interface SystemRow {
   department_id: number | null;
   department_name: string | null;
   department_acronym: string | null;
+  department_active: 0 | 1 | null;
   internal: 0 | 1;
   position: number;
   active: 0 | 1;
   version: number;
   created_at: string;
   updated_at: string;
+}
+
+/** Visibilidade gravada de um campo. */
+export interface VisibilityRow {
+  entity: DirectoryKind;
+  field: string;
+  visibility: DirectoryVisibility;
 }
 
 /** Valor da chave única de um item (sigla ou nome). */
@@ -112,6 +121,7 @@ const CATEGORY_SELECT = `SELECT c.id, c.kind, c.name, c.position, c.version,
   FROM directory_categories c`;
 
 const DEPARTMENT_SELECT = `SELECT d.*, p.name AS parent_name, p.acronym AS parent_acronym,
+  p.active AS parent_active,
   c.name AS category_name, c.position AS category_position,
   (SELECT COUNT(*) FROM directory_departments x WHERE x.parent_id = d.id) AS child_count,
   (SELECT COUNT(*) FROM directory_systems s WHERE s.department_id = d.id) AS system_count
@@ -120,6 +130,7 @@ const DEPARTMENT_SELECT = `SELECT d.*, p.name AS parent_name, p.acronym AS paren
   LEFT JOIN directory_categories c ON c.id = d.category_id`;
 
 const SYSTEM_SELECT = `SELECT s.*, d.name AS department_name, d.acronym AS department_acronym,
+  d.active AS department_active,
   c.name AS category_name, c.position AS category_position
   FROM directory_systems s
   LEFT JOIN directory_departments d ON d.id = s.department_id
@@ -159,6 +170,12 @@ export function createDirectoryRepo(db: () => DatabaseSync) {
     },
     system(id: number): SystemRow | undefined {
       return prepare(`${SYSTEM_SELECT} WHERE s.id = ?`).get(id) as SystemRow | undefined;
+    },
+
+    visibility(): VisibilityRow[] {
+      return prepare(
+        "SELECT entity, field, visibility FROM directory_field_visibility",
+      ).all() as unknown as VisibilityRow[];
     },
 
     /** Siglas de todos os departamentos (a comparação sem maiúsculas é do serviço). */
@@ -236,3 +253,5 @@ export function createDirectoryRepo(db: () => DatabaseSync) {
     },
   };
 }
+
+export type DirectoryRepo = ReturnType<typeof createDirectoryRepo>;

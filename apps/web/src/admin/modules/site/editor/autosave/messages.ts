@@ -18,6 +18,7 @@ export const AUTOSAVE_TEXT = {
       : `O tema do site mudou e ${n} blocos ficaram com contraste insuficiente. Ajuste-os para voltar a salvar.`,
   contrastNode: "Contraste insuficiente com o tema atual",
   goToFirst: "Ir para o primeiro",
+  goToBlock: "Ir para o bloco",
   confirmRecovered:
     "As alterações recuperadas vão substituir o que outra pessoa salvou depois. O salvamento automático fica parado até você clicar em Salvar para confirmar.",
   error: (message: string) => `Não foi possível salvar automaticamente. ${message}`,

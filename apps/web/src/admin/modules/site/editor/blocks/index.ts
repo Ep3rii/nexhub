@@ -2,6 +2,7 @@ import type { NodeType } from "@nexhub/shared/site/nodes/index";
 import { buttonBlock } from "./button.tsx";
 import { columnBlock } from "./column.tsx";
 import type { EditorBlockDef } from "./define.ts";
+import { directoryBlock } from "./directory.tsx";
 import { footerContactsBlock } from "./footer-contacts.tsx";
 import { gridBlock } from "./grid.tsx";
 import { imageBlock } from "./image.tsx";
@@ -18,7 +19,7 @@ export { SECTION_LAYOUT_LABELS } from "./section.tsx";
  * Registro fechado `type → definição do editor` (`editorBlocks`; T088; contracts/blocks.md,
  * "Registrar blocos de fases futuras"; FR-014). O conjunto de tipos é o mesmo do `nodeRegistry`
  * (shared) e do `siteBlocks` (site público), conferido por `apps/web/test/blocks-registry.test.ts`.
- * A ordem é a da paleta. O `Directory` entra na US4 (T133).
+ * A ordem é a da paleta.
  */
 export const editorBlocks: Readonly<Record<NodeType, EditorBlockDef>> = Object.freeze({
   Section: sectionBlock,
@@ -31,6 +32,7 @@ export const editorBlocks: Readonly<Record<NodeType, EditorBlockDef>> = Object.f
   LinkBar: linkBarBlock,
   SiteLogo: siteLogoBlock,
   FooterContacts: footerContactsBlock,
+  Directory: directoryBlock,
 });
 
 /** Definição do editor para um tipo, ou `undefined` se o tipo não é conhecido. */

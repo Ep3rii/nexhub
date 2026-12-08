@@ -57,7 +57,19 @@ export type AutosaveProblem =
   /** Cópia recuperada sobre uma versão mais nova: espera o Salvar manual. */
   | { kind: "confirm" }
   /** Outra falha; `retry` = tenta de novo no próximo ciclo, senão só depois de uma edição. */
-  | { kind: "error"; message: string; reference: string | undefined; retry: boolean };
+  | {
+      kind: "error";
+      message: string;
+      reference: string | undefined;
+      retry: boolean;
+      /** Bloco recusado (`content_invalid`) e o motivo, quando o servidor os informa. */
+      block?: RefusedBlock;
+    };
+
+export interface RefusedBlock {
+  path: string;
+  message: string;
+}
 
 export interface Recovery<C> {
   /** Quando a cópia foi guardada (ms). */
@@ -150,6 +162,19 @@ function issuePaths(err: ApiError): string[] {
     if (typeof path === "string") out.push(path);
   }
   return out;
+}
+
+const NODE_PATH = /^nodes\[\d+\](\.children\[\d+\])*$/;
+
+/** Primeiro bloco recusado por `content_invalid` (ex.: Diretório com uma categoria excluída). */
+export function refusedBlock(err: unknown): RefusedBlock | undefined {
+  if (!(err instanceof ApiError) || err.reason !== "content_invalid") return undefined;
+  for (const issue of err.issues ?? []) {
+    const { path, message } = (issue ?? {}) as { path?: unknown; message?: unknown };
+    if (typeof path === "string" && NODE_PATH.test(path))
+      return { path, message: typeof message === "string" ? message : "" };
+  }
+  return undefined;
 }
 
 /** Erros transitórios: tenta de novo no próximo ciclo de 30 s. */
@@ -291,7 +316,8 @@ export function useAutosave<C, B>(options: AutosaveOptions<C, B>): Autosave<C> {
       if (manual) return;
       const { message, reference } = describeError(err);
       const retry = err instanceof ApiError ? transient(err) : true;
-      setError({ kind: "error", message, reference, retry });
+      const block = refusedBlock(err);
+      setError({ kind: "error", message, reference, retry, ...(block ? { block } : {}) });
       // recusa que não muda sozinha (ex.: conteúdo inválido): espera uma edição
       if (!retry) setPause({ kind: "error", at: content });
     },
@@ -364,15 +390,15 @@ export function useAutosave<C, B>(options: AutosaveOptions<C, B>): Autosave<C> {
   // pausas que acabam com uma edição: contraste local de novo aprovado, ou outra recusa
   const { content, contrastProblems } = options;
   useEffect(() => {
-    const p = pauseRef.current;
-    if (!p) return;
-    if (p.kind === "error" && content !== p.at) {
+    // `pause` nas dependências: a edição pode ter sido feita antes de a recusa chegar
+    if (!pause) return;
+    if (pause.kind === "error" && content !== pause.at) {
       setError(null);
       setPause(null);
-    } else if (p.kind === "contrast" && content !== p.at && (contrastProblems?.length ?? 0) === 0) {
+    } else if (pause.kind === "contrast" && content !== pause.at && (contrastProblems?.length ?? 0) === 0) {
       setPause(null);
     }
-  }, [content, contrastProblems, setPause]);
+  }, [content, contrastProblems, pause, setPause]);
 
   // ---------------------------------------------------------------- saída do editor
 

@@ -164,6 +164,7 @@ describe("lugares permitidos", () => {
       LinkBar: [true, true, true, true, true, true],
       SiteLogo: [true, true, true, true, true, true],
       FooterContacts: [true, false, true, true, false, true],
+      Directory: [true, false, false, true, false, false],
     };
     for (const t of NODE_TYPES) {
       const got = [
@@ -355,6 +356,7 @@ describe("estrutura e percursos", () => {
       "LinkBar",
       "SiteLogo",
       "FooterContacts",
+      "Directory",
     ]);
     for (const t of NODE_TYPES) expect(nodeRegistry[t].version).toBe(1);
   });

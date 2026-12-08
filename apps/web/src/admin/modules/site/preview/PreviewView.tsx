@@ -214,7 +214,7 @@ export function PreviewView({
     setLinkNotice(true);
   };
 
-  const ctx = { siteName };
+  const ctx = { siteName, panel: { editing: false, anonymous: as === "anonymous" } };
   const currentHref = isHome ? "#/" : slug ? `#/p/${slug}` : undefined;
 
   return (

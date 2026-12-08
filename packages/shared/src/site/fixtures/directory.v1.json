@@ -1,0 +1,17 @@
+{
+  "format": 1,
+  "scope": "page",
+  "types": { "Directory": 1 },
+  "nodes": [
+    {
+      "id": "dir1a2b3c4d",
+      "type": "Directory",
+      "props": {
+        "title": "Departamentos e sistemas",
+        "kinds": ["department", "system"],
+        "categoryIds": [],
+        "searchPlaceholder": "Nome, sigla ou ramal"
+      }
+    }
+  ]
+}

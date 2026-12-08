@@ -262,6 +262,38 @@ describe("useAutosave", () => {
     expect(text()).not.toContain("Não foi possível salvar automaticamente");
   });
 
+  it("recusa que chega depois de uma edição: não aponta o bloco antigo e tenta de novo com a edição", async () => {
+    let refuse: (e: ApiError) => void = () => {};
+    let first = true;
+    const { send, ctl } = mount({
+      send: (body) => {
+        if (!first) return ok()(body, { keepalive: false });
+        first = false;
+        return new Promise((_, reject) => {
+          refuse = reject;
+        });
+      },
+    });
+    ctl.setContent({ text: "a" });
+    await advance(30_000);
+    ctl.setContent({ text: "corrigido" });
+    await act(async () =>
+      refuse(
+        new ApiError({
+          status: 400,
+          code: "validation",
+          reason: "content_invalid",
+          message: "x",
+          issues: [{ path: "nodes[0]", message: "Recusado." }],
+        }),
+      ),
+    );
+    expect(button(AUTOSAVE_TEXT.goToBlock)).toBeUndefined();
+    await advance(30_000);
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(send.mock.calls[1]?.[0]).toMatchObject({ text: "corrigido" });
+  });
+
   it("pagehide: cópia síncrona e envio com keepalive até 60 KiB", async () => {
     const { send, ctl } = mount();
     ctl.setContent({ text: "pequeno" });

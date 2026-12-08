@@ -1,4 +1,5 @@
 import { formatTime } from "@nexhub/shared/i18n/format";
+import { directoryCategoryListSchema } from "@nexhub/shared/schemas/directory";
 import { type GlobalDraft, type PageDraft, pageTitleSchema } from "@nexhub/shared/schemas/site";
 import { type Doc, validateDoc, walkDoc } from "@nexhub/shared/site/doc";
 import { contrastReport } from "@nexhub/shared/site/style/contrast";
@@ -40,7 +41,8 @@ import {
   RecoveryPrompt,
   useAutosave,
 } from "./autosave/index.ts";
-import type { AutosaveRequest } from "./autosave/useAutosave.ts";
+import { AUTOSAVE_TEXT } from "./autosave/messages.ts";
+import { type AutosaveRequest, refusedBlock } from "./autosave/useAutosave.ts";
 import { Canvas, type CanvasWidth, CanvasWidthPicker } from "./canvas/index.ts";
 import { frameSelector } from "./canvas/NodeFrame.tsx";
 import { useEditorDnd } from "./canvas/useEditorDnd.ts";
@@ -384,22 +386,46 @@ interface DocEditorProps {
   onReload: () => void;
 }
 
-type SaveProblem = { variant?: "warning"; message: string; lines: string[]; reference: string | undefined };
+type SaveProblem = {
+  variant?: "warning";
+  message: string;
+  lines: string[];
+  reference: string | undefined;
+  /** Bloco recusado pelo servidor, para "Ir para o bloco". */
+  nodeId?: string | undefined;
+};
+
+/** Id do nó num caminho (`nodes[0].children[1]`). */
+function nodeIdAt(doc: Doc, path: string): string | undefined {
+  let id: string | undefined;
+  walkDoc(doc, (node, p) => {
+    if (p === path) id = node.id;
+  });
+  return id;
+}
 
 function DocEditor({ source, initialDoc, migrated, backHref, onReload }: DocEditorProps) {
   const { target, text: T, meta } = source;
   const site = useSiteApi();
-  const { can, state: session } = useSession();
+  const { api, can, state: session } = useSession();
   const userId = session.status === "ready" ? session.me.user.id : null;
   const canEdit = can(source.resource, "edit");
   // quem só pode ver o layout também abre o editor: sem controles de edição nem cópia local
   const readOnly = meta === null && !canEdit;
   const seesPages = can("site.pages", "view");
   const uploads = can("site.pages", "edit");
+  const seesDirectory = can("directory.entries", "view");
+  /** Cresce a cada "Ir para o bloco": os campos buscam de novo o que pode ter mudado no servidor. */
+  const [fieldReload, setFieldReload] = useState(0);
   const services = useMemo(() => {
+    void fieldReload;
     const base = fieldServicesFrom(site);
+    if (seesDirectory)
+      base.directoryCategories = async (signal) =>
+        (await api.get("/directory/categories", directoryCategoryListSchema, signal ? { signal } : undefined))
+          .items;
     return target === "page" ? base : withoutPages(base, seesPages, uploads);
-  }, [site, target, seesPages, uploads]);
+  }, [api, site, target, seesPages, uploads, seesDirectory, fieldReload]);
 
   const [theme, setTheme] = useState<ThemeRef>(source.theme);
   const palette = useMemo(() => themePalette(theme.doc), [theme]);
@@ -438,8 +464,19 @@ function DocEditor({ source, initialDoc, migrated, backHref, onReload }: DocEdit
     model.state.dirty || recovered || title !== savedMeta.title || loginOnly !== savedMeta.loginOnly;
   const contrastProblems = useMemo(() => contrastReport(doc, palette).filter((e) => !e.ok), [doc, palette]);
 
+  /** Último documento enviado: os caminhos de uma recusa são dele, e não do que se editou depois. */
+  const sentDoc = useRef<Doc>(doc);
+  const send = useCallback<typeof source.send>(
+    (body, opts) => {
+      sentDoc.current = body.doc as unknown as Doc;
+      return source.send(body, opts);
+    },
+    [source],
+  );
+
   const onSaved = useCallback(
     (saved: EditorContent, result: DraftSaved) => {
+      setSaveProblem(null);
       setBrokenLinks(brokenLinkIds(saved.doc, result.warnings));
       run({ type: "markSaved", doc: saved.doc });
       setSavedMeta({ title: saved.title ?? "", loginOnly: saved.loginOnly ?? false });
@@ -456,7 +493,7 @@ function DocEditor({ source, initialDoc, migrated, backHref, onReload }: DocEdit
     serverSavedAt: source.savedAt,
     themeVersionId: theme.versionId,
     toBody: source.toBody,
-    send: source.send,
+    send,
     onSaved,
     onTheme: setTheme,
     contrastProblems,
@@ -514,7 +551,10 @@ function DocEditor({ source, initialDoc, migrated, backHref, onReload }: DocEdit
       if (!handled) {
         const { message, reference } = describeError(err);
         const lines = err instanceof ApiError ? issueLines(err.issues) : [];
-        setSaveProblem({ message: `${T.saveFailed} ${message}`, lines, reference });
+        // o id, e não o caminho: o aviso fica na tela enquanto se edita
+        const block = refusedBlock(err);
+        const nodeId = block && nodeIdAt(sentDoc.current, block.path);
+        setSaveProblem({ message: `${T.saveFailed} ${message}`, lines, reference, nodeId });
       }
       return false;
     } finally {
@@ -541,19 +581,17 @@ function DocEditor({ source, initialDoc, migrated, backHref, onReload }: DocEdit
   const goToNode = useCallback(
     (id: string) => {
       run({ type: "select", id });
+      setFieldReload((n) => n + 1);
       requestAnimationFrame(() => document.querySelector<HTMLElement>(frameSelector(id))?.focus());
     },
     [run],
   );
 
-  /** "Ir para o primeiro" bloco com contraste insuficiente: seleciona e põe o foco na moldura. */
+  /** Bloco com contraste insuficiente ou recusado: seleciona e põe o foco na moldura. */
   const goTo = useCallback(
     (path: string) => {
-      let id: string | null = null;
-      walkDoc(doc, (node, p) => {
-        if (p === path) id = node.id;
-      });
-      if (id !== null) goToNode(id);
+      const id = nodeIdAt(doc, path);
+      if (id !== undefined) goToNode(id);
     },
     [doc, goToNode],
   );
@@ -634,6 +672,7 @@ function DocEditor({ source, initialDoc, migrated, backHref, onReload }: DocEdit
                     ))}
                   </ul>
                 ) : null}
+                <GoToBlock id={saveProblem.nodeId} onGoTo={goToNode} />
               </Alert>
             ) : null}
 
@@ -661,6 +700,17 @@ function DocEditor({ source, initialDoc, migrated, backHref, onReload }: DocEdit
         </FieldServicesProvider>
       </EditorAnnouncer>
     </EditorModelProvider>
+  );
+}
+
+/** "Ir para o bloco" recusado ao salvar; some se o bloco foi excluído. */
+function GoToBlock({ id, onGoTo }: { id: string | undefined; onGoTo: (id: string) => void }) {
+  const { state } = useEditor();
+  if (id === undefined || !find(state.doc, id)) return null;
+  return (
+    <Button variant="secondary" className="mt-2" onClick={() => onGoTo(id)}>
+      {AUTOSAVE_TEXT.goToBlock}
+    </Button>
   );
 }
 
