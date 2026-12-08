@@ -7,7 +7,7 @@ import type {
   PreviewBody,
   ReviewState,
 } from "@nexhub/shared/schemas/site";
-import { type Doc, type DocNode, docLinks, validateDoc } from "@nexhub/shared/site/doc";
+import { type Doc, type DocNode, validateDoc } from "@nexhub/shared/site/doc";
 import {
   type NavDoc,
   type NavItemPublic,
@@ -22,7 +22,7 @@ import { transaction } from "../../core/db/connection.ts";
 import { AppError } from "../../core/http/errors.ts";
 import type { AuthUser, Authz, CoreContext } from "../../core/modules/types.ts";
 import type { AccessService } from "../service-contracts.ts";
-import type { ContentFailure, ImageInfo, ResolveDeps } from "./content.ts";
+import { createDocSupport, type PageWarning, pageIdsOf } from "./doc-support.ts";
 import { SiteContentError, type ThemeRef } from "./errors.ts";
 import { siteInternals } from "./index.ts";
 import { type PageRow, type PageScope, pageStatus } from "./repo.ts";
@@ -76,15 +76,6 @@ export interface PageSaveInfo {
 export interface PageEditSessionHooks {
   onSave(info: PageSaveInfo): { audit: boolean; sessao?: string | undefined; campos?: boolean | undefined };
   closeAll(pageId: number, reason: PageSessionCloseReason, now: string): void;
-}
-
-export type PageWarningKind = "broken_link" | "restricted_link" | "image_missing" | "incomplete";
-
-export interface PageWarning {
-  path: string;
-  field?: string | undefined;
-  kind: PageWarningKind;
-  message: string;
 }
 
 export interface UserRef {
@@ -244,6 +235,8 @@ export interface PagesServiceOptions {
 
 export function createPagesService(ctx: CoreContext, opts: PagesServiceOptions = {}) {
   const { repo, content } = siteInternals(ctx);
+  const { currentTheme, staleTheme, contentError, imageExists, resolver, linkWarnings } =
+    createDocSupport(ctx);
   const sessions = opts.sessions ?? defaultSessionHooks(ctx);
   const access = () => ctx.service<AccessService>("access");
   const now = () => ctx.clock().toISOString();
@@ -348,35 +341,6 @@ export function createPagesService(ctx: CoreContext, opts: PagesServiceOptions =
     }
   }
 
-  /** Tema publicado atual (`versionId` 0 = semente, se não houver versão legível). */
-  function currentTheme(): ThemeRef {
-    const row = repo.liveGlobal("theme");
-    if (row) {
-      const parsed = themeDocSchema.safeParse(parseJson(row.doc));
-      if (parsed.success) return { versionId: row.id, doc: parsed.data };
-    }
-    return { versionId: 0, doc: THEME_SEED };
-  }
-
-  function contentError(failure: ContentFailure, themeVersionId?: number): SiteContentError {
-    const theme = currentTheme();
-    return new SiteContentError(
-      failure,
-      themeVersionId !== undefined && themeVersionId !== theme.versionId ? theme : undefined,
-    );
-  }
-
-  function imageInfo(id: number): ImageInfo | null {
-    if (!Number.isSafeInteger(id) || id < 1) return null;
-    return (
-      (ctx.db.prepare("SELECT sha256, ext, width, height FROM site_images WHERE id = ?").get(id) as
-        | ImageInfo
-        | undefined) ?? null
-    );
-  }
-
-  const imageExists = (id: number) => imageInfo(id) !== null;
-
   function names(ids: Array<number | null | undefined>): (id: number | null | undefined) => UserRef | null {
     const list = [...new Set(ids.filter((x): x is number => typeof x === "number"))];
     const map = list.length > 0 ? access().displayNames(list) : new Map<number, string>();
@@ -385,54 +349,6 @@ export function createPagesService(ctx: CoreContext, opts: PagesServiceOptions =
       const displayName = map.get(id);
       return displayName === undefined ? null : { id, displayName };
     };
-  }
-
-  /**
-   * Resolução para quem vê (contracts/blocks.md, "Documento resolvido"): links `page` só para
-   * páginas publicadas; "somente com login" só para `login`; a página inicial ganha `home`.
-   */
-  function resolver(pageIds: readonly number[], viewer: "anonymous" | "login"): ResolveDeps {
-    const live = new Map(repo.livePageLinks(pageIds).map((p) => [p.id, p]));
-    const homeId = repo.homePage()?.id;
-    return {
-      image: imageInfo,
-      page(pageId) {
-        const p = live.get(pageId);
-        if (!p || (p.login_only === 1 && viewer !== "login")) return null;
-        return pageId === homeId ? { slug: p.slug, home: true } : { slug: p.slug };
-      },
-    };
-  }
-
-  function pageIdsOf(doc: Pick<Doc, "nodes">): number[] {
-    const ids: number[] = [];
-    for (const { link } of docLinks(doc)) if (link.kind === "page") ids.push(link.pageId);
-    return ids;
-  }
-
-  /** Avisos dos links internos: destino não publicado (`broken_link`) ou restrito (`restricted_link`). */
-  function linkWarnings(doc: Pick<Doc, "nodes">, selfLoginOnly: boolean): PageWarning[] {
-    const links = docLinks(doc);
-    const live = new Map(repo.livePageLinks(pageIdsOf(doc)).map((p) => [p.id, p]));
-    const out: PageWarning[] = [];
-    for (const { path, link } of links) {
-      if (link.kind !== "page") continue;
-      const target = live.get(link.pageId);
-      if (!target) {
-        out.push({
-          path,
-          kind: "broken_link",
-          message: "O link aponta para uma página que não está publicada.",
-        });
-      } else if (target.login_only === 1 && !selfLoginOnly) {
-        out.push({
-          path,
-          kind: "restricted_link",
-          message: "O link aponta para uma página somente com login: visitantes sem login não vão vê-la.",
-        });
-      }
-    }
-    return out;
   }
 
   function toListItem(
@@ -532,7 +448,8 @@ export function createPagesService(ctx: CoreContext, opts: PagesServiceOptions =
       draft: {
         title: row.draft_title,
         loginOnly: row.draft_login_only === 1,
-        doc: content.resolveDoc(doc, resolver(pageIdsOf(doc), "login")),
+        // o link para página indisponível fica como gravado: senão o rascunho não salvaria de novo
+        doc: content.resolveDoc(doc, { ...resolver(pageIdsOf(doc), "login"), keepUnavailable: true }),
         rev: row.draft_rev,
         savedAt: row.updated_at,
         savedBy: user(row.updated_by),
@@ -741,13 +658,13 @@ export function createPagesService(ctx: CoreContext, opts: PagesServiceOptions =
     });
 
     const warnings: PageWarning[] = [...checked.warnings, ...linkWarnings(checked.doc, input.loginOnly)];
-    const theme = currentTheme();
+    const theme = staleTheme(input.themeVersionId);
     return {
       version: row.version + 1,
       rev,
       savedAt: at,
       warnings,
-      ...(input.themeVersionId !== undefined && input.themeVersionId !== theme.versionId ? { theme } : {}),
+      ...(theme ? { theme } : {}),
     };
   }
 
@@ -937,20 +854,22 @@ export function createPagesService(ctx: CoreContext, opts: PagesServiceOptions =
   // ---------------------------------------------------------------- pré-visualização
 
   /**
-   * `POST /site/preview` com `target: "page"` (FR-018): valida e resolve o documento como a rota
-   * pública resolveria para "visitante sem login" (`as` padrão) ou "visitante com login". Os
-   * globais em rascunho só entram com `view` no recurso deles; sem isso, vão os publicados e o
-   * aviso `globals_live_only`. Não grava nada.
+   * `POST /site/preview` com `target` `page`, `header` ou `footer` (FR-018): valida e resolve o
+   * documento como a rota pública resolveria para "visitante sem login" (`as` padrão) ou
+   * "visitante com login". Os globais em rascunho só entram com `view` no recurso deles; sem isso,
+   * vão os publicados e o aviso `globals_live_only`. Com `header` ou `footer`, o documento enviado sai em `doc` e
+   * também no lugar dele no casco. Não grava nada.
    */
-  async function previewPage(
+  async function preview(
     actor: Actor & { session: Parameters<Authz["check"]>[0] },
+    target: Exclude<PreviewBody["target"], "theme">,
     body: Pick<PreviewBody, "doc" | "globals"> & { as?: PreviewBody["as"] | undefined },
   ): Promise<PreviewResult> {
-    await ctx.authz.check(actor.session, RESOURCE, "view", actor.ip);
+    await ctx.authz.check(actor.session, target === "page" ? RESOURCE : "site.layout", "view", actor.ip);
     const viewer = body.as ?? "anonymous";
-    const checked = await content.validateDraft(body.doc);
+    const checked = await content.validateDraft(body.doc, target === "page" ? {} : { scope: target });
     if (!checked.ok) throw contentError(checked);
-    if (checked.doc.scope !== "page" && checked.doc.scope !== "section") {
+    if (target === "page" && checked.doc.scope !== "page" && checked.doc.scope !== "section") {
       throw new SiteContentError({
         ok: false,
         reason: "content_invalid",
@@ -990,18 +909,13 @@ export function createPagesService(ctx: CoreContext, opts: PagesServiceOptions =
     const navRaw = globalDoc("nav");
     const navParsed = navRaw ? navDocSchema.safeParse(parseJson(navRaw.doc)) : null;
     const navDoc: NavDoc = navParsed?.success ? navParsed.data : { v: 1, items: [] };
-    const headerRaw = globalDoc("header");
-    const footerRaw = globalDoc("footer");
-    const header = content.readForDisplay(headerRaw?.doc ?? null, {
-      kind: "header",
-      id: headerRaw?.id ?? 0,
-      scope: "header",
-    });
-    const footer = content.readForDisplay(footerRaw?.doc ?? null, {
-      kind: "footer",
-      id: footerRaw?.id ?? 0,
-      scope: "footer",
-    });
+    const layoutDoc = (key: "header" | "footer"): Doc => {
+      if (target === key) return checked.doc;
+      const raw = globalDoc(key);
+      return content.readForDisplay(raw?.doc ?? null, { kind: key, id: raw?.id ?? 0, scope: key });
+    };
+    const header = layoutDoc("header");
+    const footer = layoutDoc("footer");
     const themeRaw = globalDoc("theme");
     const themeParsed = themeRaw ? themeDocSchema.safeParse(parseJson(themeRaw.doc)) : null;
     const theme = themeParsed?.success ? themeParsed.data : THEME_SEED;
@@ -1019,6 +933,9 @@ export function createPagesService(ctx: CoreContext, opts: PagesServiceOptions =
       warnings,
     };
   }
+
+  const previewPage = (actor: Parameters<typeof preview>[0], body: Parameters<typeof preview>[2]) =>
+    preview(actor, "page", body);
 
   return {
     list,
@@ -1038,6 +955,7 @@ export function createPagesService(ctx: CoreContext, opts: PagesServiceOptions =
     delete: remove,
     versions,
     restore,
+    preview,
     previewPage,
   };
 }

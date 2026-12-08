@@ -321,7 +321,9 @@ type Link =
 Nas respostas de `/public/pages/*`, `/public/chrome` e `POST /site/preview` (e na leitura do
 editor), as referências a imagens são **resolvidas**: `Image.imageId`, `SiteLogo.imageId` e
 `style.bg.image.imageId` ganham, ao lado do id, `image: { id, src, width, height }` com
-`src = "/media/site/<sha256>.<ext>"`. Os links `page` ganham `slug` ou viram `unavailable`. O
+`src = "/media/site/<sha256>.<ext>"`. Os links `page` ganham `slug` ou viram `unavailable`; na
+leitura do editor (páginas, cabeçalho e rodapé), o link sem destino disponível fica como gravado
+(`{ kind: "page", pageId }`, sem `slug`), para o rascunho poder ser salvo de novo. O
 renderizador e o gerador de CSS só aceitam `src` que casa `^/media/site/[0-9a-f]{64}\.(png|jpg|webp)$`.
 
 ## Menu (`nav`)

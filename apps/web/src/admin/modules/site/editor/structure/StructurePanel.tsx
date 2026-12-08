@@ -24,6 +24,13 @@ const ROOT_LABEL: Record<Doc["scope"], string> = {
   section: "Estrutura da seção salva",
 };
 
+const EMPTY_TEXT: Record<Doc["scope"], string> = {
+  page: "A página ainda não tem blocos.",
+  header: "O cabeçalho ainda não tem blocos.",
+  footer: "O rodapé ainda não tem blocos.",
+  section: "A seção ainda não tem blocos.",
+};
+
 /** Rótulo de cada nó na árvore: tipo, número da coluna e resumo ("Texto “Bem-vindo”"). */
 function toItems(nodes: readonly DocNode[]): StructureItem[] {
   return nodes.map((node, i) => {
@@ -40,7 +47,7 @@ function toItems(nodes: readonly DocNode[]): StructureItem[] {
 }
 
 export function StructurePanel({ className }: { className?: string }) {
-  const { state, run } = useEditor();
+  const { state, run, readOnly } = useEditor();
   const move = useMoveCommand();
   const tree = useRef<TreeViewHandle>(null);
   // O menu "Ações" aberto fica aqui, fora do item da árvore (NodeActionsMenu, `menuHost`).
@@ -53,21 +60,21 @@ export function StructurePanel({ className }: { className?: string }) {
 
   const onItemKeyDown = useCallback(
     (event: KeyboardEvent<HTMLElement>, item: StructureItem) => {
-      const command = matchStructureKey(event);
+      const command = readOnly ? null : matchStructureKey(event);
       if (!command) return false;
       move(command, item.id);
       // Sucesso ou recusa: o foco continua no nó (recriado se mudou de pai).
       focusNode(item.id);
       return true;
     },
-    [move, focusNode],
+    [move, focusNode, readOnly],
   );
 
   return (
     <section ref={panel} aria-label="Estrutura" className={cn("relative", className)}>
       <h2 className="mb-2 px-1 text-sm font-semibold text-ink-900">Estrutura</h2>
       {items.length === 0 ? (
-        <p className="px-1 text-sm text-ink-700">A página ainda não tem blocos.</p>
+        <p className="px-1 text-sm text-ink-700">{EMPTY_TEXT[state.doc.scope]}</p>
       ) : (
         <TreeView
           ref={tree}
@@ -76,15 +83,17 @@ export function StructurePanel({ className }: { className?: string }) {
           selectedId={state.selection}
           onSelect={select}
           onItemKeyDown={onItemKeyDown}
-          renderActions={(item) => (
-            <NodeActionsMenu
-              nodeId={item.id}
-              nodeLabel={item.label}
-              focusNode={focusNode}
-              triggerTabIndex={-1}
-              menuHost={menuHost}
-            />
-          )}
+          renderActions={(item) =>
+            readOnly ? null : (
+              <NodeActionsMenu
+                nodeId={item.id}
+                nodeLabel={item.label}
+                focusNode={focusNode}
+                triggerTabIndex={-1}
+                menuHost={menuHost}
+              />
+            )
+          }
         />
       )}
     </section>

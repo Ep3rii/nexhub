@@ -162,15 +162,25 @@ function TypedDestination({
  * Seletor de página: busca pelo título ou endereço e lista as opções devolvidas pelo servidor
  * (só as páginas que quem edita pode ver). A página escolhida continua listada mesmo fora da busca.
  */
-export function PagePicker({
-  value,
-  disabled,
-  onChange,
-}: {
+export function PagePicker(props: PagePickerProps) {
+  if (!useFieldServices().pagesDenied) return <PageSearch {...props} />;
+  return (
+    <div className="flex flex-col gap-1 text-sm">
+      {props.value !== null && <p className="text-ink-900">Página nº {props.value}</p>}
+      <p className="text-ink-700">
+        Seu perfil não pode ver as páginas do site, por isso não dá para escolher páginas aqui.
+      </p>
+    </div>
+  );
+}
+
+interface PagePickerProps {
   value: number | null;
   disabled?: boolean | undefined;
   onChange: (pageId: number) => FieldResult;
-}) {
+}
+
+function PageSearch({ value, disabled, onChange }: PagePickerProps) {
   const services = useFieldServices();
   const searchId = useId();
   const [q, setQ] = useState("");

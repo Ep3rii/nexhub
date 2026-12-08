@@ -35,10 +35,10 @@ import { type Actor, createPagesService, type PagesService } from "./pages.servi
  *
  * - T075: páginas (lista, contador da revisão, criar, ler, salvar, enviar, devolver, publicar,
  *   despublicar, trocar a inicial, excluir, referências), endereço livre, opções de área e de
- *   página e a pré-visualização (`POST /site/preview`, alvo `page`).
+ *   página e a pré-visualização (`POST /site/preview`).
  * - T076 (mínimo da US5): a lista de versões e a restauração de uma versão como rascunho. A
  *   leitura da versão n entra na T139 (US5).
- * - T115: ler, salvar e publicar os globais; por enquanto só o menu (`nav`).
+ * - T115: ler, salvar e publicar os globais; menu, cabeçalho e rodapé (o tema entra na US7).
  */
 
 type C = Context<AppEnv>;
@@ -198,9 +198,8 @@ export function globalRoutes(r: Router, globals: GlobalsService): void {
  * `POST /site/preview` (FR-018): `{ authenticated: true }` na rota e a permissão no serviço
  * (`ctx.authz.check`, que audita a recusa com a ação certa). Não grava nada.
  *
- * Nesta etapa só o alvo `page` (documento `page` ou `section`); `header` e `footer` entram na
- * T115 (US3) e `theme` na US7. Até lá, esses alvos conferem a permissão do recurso deles
- * (`site.layout: view`) e respondem `400 validation` no campo `target`.
+ * Alvos `page` (documento `page` ou `section`), `header` e `footer`. O `theme` entra na US7: até
+ * lá, confere a permissão dele (`site.layout: view`) e responde `400 validation` no campo `target`.
  */
 export function previewRoutes(r: Router, ctx: CoreContext, pages: PagesService): void {
   r.post(
@@ -210,17 +209,18 @@ export function previewRoutes(r: Router, ctx: CoreContext, pages: PagesService):
       const session = requireSession(c);
       const ip = c.get("ip");
       const body = await readJson(c, previewSchema);
-      if (body.target !== "page") {
+      if (body.target === "theme") {
         await ctx.authz.check(session, "site.layout", "view", ip);
         throw new AppError("validation", {
           fields: { target: "A pré-visualização deste alvo ainda não está disponível." },
         });
       }
       return c.json(
-        await pages.previewPage(
-          { user: session.user, ip, session },
-          { doc: body.doc, globals: body.globals, as: body.as },
-        ),
+        await pages.preview({ user: session.user, ip, session }, body.target, {
+          doc: body.doc,
+          globals: body.globals,
+          as: body.as,
+        }),
       );
     },
   );

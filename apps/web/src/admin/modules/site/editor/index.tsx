@@ -1,17 +1,36 @@
 import { formatTime } from "@nexhub/shared/i18n/format";
-import { type PageDraft, pageTitleSchema } from "@nexhub/shared/schemas/site";
+import { type GlobalDraft, type PageDraft, pageTitleSchema } from "@nexhub/shared/schemas/site";
 import { type Doc, validateDoc, walkDoc } from "@nexhub/shared/site/doc";
 import { contrastReport } from "@nexhub/shared/site/style/contrast";
 import { themePalette } from "@nexhub/shared/site/theme";
+import { find } from "@nexhub/shared/site/tree";
 import { Eye, Redo2, Save, Undo2 } from "lucide-react";
-import { type KeyboardEvent, type ReactNode, useCallback, useEffect, useId, useMemo, useState } from "react";
+import {
+  type KeyboardEvent,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { navigate, type Params } from "../../../../router/index.ts";
 import { Alert } from "../../../../ui/Alert.tsx";
 import { Button } from "../../../../ui/Button.tsx";
 import { TextField } from "../../../../ui/TextField.tsx";
 import { ApiError, describeError } from "../../../api/client.ts";
 import { useSession } from "../../../session.tsx";
-import { type PageDetail, type ThemeRef, useSiteApi } from "../api.ts";
+import {
+  type DocWarningDto,
+  type DraftSaved,
+  type GlobalDetail,
+  type PageDetail,
+  type SiteApi,
+  type ThemeRef,
+  useSiteApi,
+} from "../api.ts";
+import { LAYOUT_PATH, type LayoutTarget } from "../layout/parts.ts";
 import { issueLines } from "../pages/labels.ts";
 import { unresolve } from "../unresolve.ts";
 import {
@@ -21,17 +40,19 @@ import {
   RecoveryPrompt,
   useAutosave,
 } from "./autosave/index.ts";
+import type { AutosaveRequest } from "./autosave/useAutosave.ts";
 import { Canvas, type CanvasWidth, CanvasWidthPicker } from "./canvas/index.ts";
 import { frameSelector } from "./canvas/NodeFrame.tsx";
 import { useEditorDnd } from "./canvas/useEditorDnd.ts";
 import { DndRoot } from "./dnd/index.ts";
-import { SiteFieldServices } from "./fields/services.tsx";
-import { EDITOR_TEXT as T } from "./i18n.ts";
+import { type FieldServices, FieldServicesProvider, fieldServicesFrom } from "./fields/services.tsx";
+import { EDITOR_TEXT, type EditorText, editorText } from "./i18n.ts";
 import { EditorModelProvider, useEditor, useEditorModel } from "./model/index.ts";
 import { type OpenedDoc, openDoc } from "./open.ts";
 import { BlockPalette } from "./palette/index.ts";
 import { PropertiesPanel } from "./properties/index.ts";
 import { EditorAnnouncer, useAnnounce } from "./structure/Announcer.tsx";
+import { nodeLabel, nodeSummary } from "./structure/announce.ts";
 import { StructurePanel } from "./structure/StructurePanel.tsx";
 import "./editor.css";
 
@@ -42,8 +63,10 @@ import "./editor.css";
  * pré-visualização. Carregada sob demanda (`lazy()` em `site/index.ts`): o dnd-kit e o ProseMirror
  * só são baixados quando alguém abre o editor.
  *
- * - **Alvo** (`target`): nesta etapa só `page` (`#/admin/site/paginas/:id/editar`). Cabeçalho e
- *   rodapé (US3, T117) e seções salvas e modelos (US7, T165) entram como novos alvos.
+ * - **Alvo** (`target`): `page` (`#/admin/site/paginas/:id/editar`), `header` e `footer` (T117,
+ *   `layout/`). O que muda por alvo fica num `EditorSource`; cabeçalho e rodapé não têm título nem
+ *   "somente com login", e quem só pode vê-los abre o editor em modo de leitura. Seções salvas e
+ *   modelos (US7, T165) entram como novos alvos.
  * - **Ao abrir** (FR-013): o rascunho chega migrado do servidor e passa de novo por `openDoc`
  *   (também a cópia local recuperada). Tipo numa versão mais nova que a conhecida recusa a edição
  *   com mensagem; a conversão só é gravada no próximo salvamento.
@@ -52,11 +75,14 @@ import "./editor.css";
  * - **Desfazer/Refazer**: botões e Ctrl+Z, Ctrl+Shift+Z e Ctrl+Y fora dos campos de texto (que
  *   têm o próprio desfazer).
  * - **Pré-visualizar** salva antes o que estiver pendente e abre a pré-visualização da página
- *   (T091), que guarda o `draftRev` para publicar.
+ *   (T091), que guarda o `draftRev` para publicar. Alterações recuperadas sobre a versão de outra
+ *   pessoa só são gravadas pelo "Salvar": até lá, "Pré-visualizar" pede para salvar antes.
  */
 
-/** Alvos do editor. Só `page` nesta etapa (US1). */
-export type EditorTarget = "page";
+const T = EDITOR_TEXT;
+
+/** Alvos do editor. */
+export type EditorTarget = "page" | LayoutTarget;
 
 /** Conteúdo do rascunho de uma página: o que o salvamento envia e a cópia local guarda. */
 export interface PageContent {
@@ -98,6 +124,118 @@ export function pageDraftBody(req: {
   return body;
 }
 
+/** Conteúdo em edição: o de uma página, ou só o documento (cabeçalho e rodapé). */
+type EditorContent = { doc: Doc } & Partial<PageContent>;
+type SaveRequest = AutosaveRequest<EditorContent>;
+
+/** JSON com as chaves em ordem, para comparar documentos montados em lugares diferentes. */
+function canonical(value: unknown): string {
+  return JSON.stringify(value, (_key, v: unknown) =>
+    isObject(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v,
+  );
+}
+
+/**
+ * Ids dos blocos com link para página indisponível. O aviso traz o caminho, que deixa de valer
+ * quando algo é movido; o id acompanha o bloco.
+ */
+function brokenLinkIds(doc: Doc, warnings: readonly DocWarningDto[]): string[] {
+  const paths = new Set(warnings.filter((w) => w.kind === "broken_link").map((w) => w.path));
+  const ids: string[] = [];
+  walkDoc(doc, (node, path) => {
+    if (paths.has(path)) ids.push(node.id);
+  });
+  return ids;
+}
+
+/** O que muda conforme o alvo do editor. */
+interface EditorSource {
+  target: EditorTarget;
+  storageId: number | string;
+  resource: "site.pages" | "site.layout";
+  text: EditorText;
+  /** Título e "somente com login"; `null` no cabeçalho e no rodapé. */
+  meta: { title: string; loginOnly: boolean } | null;
+  rawDoc: Doc;
+  warnings: DocWarningDto[];
+  version: number;
+  savedAt: string | undefined;
+  theme: ThemeRef;
+  previewPath: string;
+  isContent: (value: unknown) => value is EditorContent;
+  toBody: (req: SaveRequest) => PageDraft | GlobalDraft;
+  send: (body: PageDraft | GlobalDraft, opts: { keepalive: boolean }) => Promise<DraftSaved>;
+}
+
+function pageSource(site: SiteApi, page: PageDetail): EditorSource {
+  return {
+    target: "page",
+    storageId: page.id,
+    resource: "site.pages",
+    text: T,
+    meta: { title: page.draft.title, loginOnly: page.draft.loginOnly },
+    rawDoc: page.draft.doc,
+    warnings: page.warnings,
+    version: page.version,
+    savedAt: page.draft.savedAt,
+    theme: page.theme,
+    previewPath: `/admin/site/paginas/${page.id}/previa`,
+    isContent: isPageContent,
+    toBody: (req) => pageDraftBody({ ...req, content: req.content as PageContent }),
+    send: (body, opts) => site.pages.saveDraft(page.id, body as PageDraft, opts),
+  };
+}
+
+function layoutSource(site: SiteApi, target: LayoutTarget, detail: GlobalDetail): EditorSource {
+  if (!detail.theme)
+    throw new ApiError({ status: 200, code: "bad_response", message: "Resposta inesperada do servidor." });
+  const rawDoc = detail.draft.doc as Doc;
+  const saved = canonical(unresolve(rawDoc.nodes));
+  return {
+    target,
+    storageId: target,
+    resource: "site.layout",
+    text: editorText(target),
+    meta: null,
+    rawDoc,
+    warnings: detail.warnings,
+    version: detail.version,
+    // a leitura dos globais não traz a hora do rascunho
+    savedAt: undefined,
+    theme: detail.theme,
+    previewPath: `${LAYOUT_PATH[target]}/previa`,
+    // sem a hora, a cópia que já chegou ao servidor (ao fechar a aba) é reconhecida pelo conteúdo
+    isContent: (v): v is EditorContent =>
+      isObject(v) &&
+      isObject(v.doc) &&
+      Array.isArray(v.doc.nodes) &&
+      canonical(unresolve(v.doc.nodes)) !== saved,
+    toBody: (req) => ({
+      doc: unresolve(req.content.doc) as unknown as GlobalDraft["doc"],
+      version: req.version,
+      autosave: req.autosave,
+      ...(req.themeVersionId !== undefined ? { themeVersionId: req.themeVersionId } : {}),
+    }),
+    send: (body, opts) => site.globals.saveDraft(target, body as GlobalDraft, opts),
+  };
+}
+
+/**
+ * Páginas e imagens são de `site.pages`: sem a permissão, o servidor recusaria (e auditaria) cada
+ * busca dos campos, então a recusa já sai daqui.
+ */
+function withoutPages(services: FieldServices, canView: boolean, canUpload: boolean): FieldServices {
+  const refuse = () =>
+    Promise.reject(
+      new ApiError({ status: 403, code: "forbidden", message: "Seu perfil não pode enviar imagens." }),
+    );
+  return {
+    ...services,
+    ...(canView ? {} : { pagesDenied: true, pageOptions: refuse, listImages: refuse, getImage: refuse }),
+    ...(canView && canUpload ? {} : { uploadImage: refuse }),
+  };
+}
+
 /** Atalho de desfazer/refazer, fora de campos que têm o próprio desfazer. */
 export function historyKey(
   event: Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "shiftKey" | "altKey" | "target">,
@@ -116,11 +254,11 @@ export function historyKey(
 
 type Load =
   | { kind: "loading" }
-  | { kind: "ready"; page: PageDetail; opened: OpenedDoc }
+  | { kind: "ready"; source: EditorSource; opened: OpenedDoc }
   | { kind: "error"; title?: string; message: string; lines: string[]; reference: string | undefined };
 
 /** Falha ao abrir: o servidor recusa a edição de um tipo mais novo com `content_invalid`. */
-function loadError(err: unknown): Extract<Load, { kind: "error" }> {
+function loadError(err: unknown, T: EditorText): Extract<Load, { kind: "error" }> {
   const { message, reference } = describeError(err);
   if (err instanceof ApiError && err.reason === "content_invalid") {
     const newer = (err.issues ?? []).some(
@@ -137,7 +275,8 @@ function loadError(err: unknown): Extract<Load, { kind: "error" }> {
 export function EditorScreen({ target, params }: { target: EditorTarget; params: Params }): ReactNode {
   const site = useSiteApi();
   const pageId = Number(params.id);
-  const valid = target === "page" && Number.isInteger(pageId) && pageId > 0;
+  const valid = target !== "page" || (Number.isInteger(pageId) && pageId > 0);
+  const text = editorText(target);
   const [load, setLoad] = useState<Load>({ kind: "loading" });
   /** Recarregar (depois de um conflito): busca de novo e remonta o editor. */
   const [round, setRound] = useState(0);
@@ -147,33 +286,47 @@ export function EditorScreen({ target, params }: { target: EditorTarget; params:
     if (!valid) return;
     const ctrl = new AbortController();
     setLoad({ kind: "loading" });
-    site.pages
-      .get(pageId, { signal: ctrl.signal })
-      .then((page) => {
-        if (!ctrl.signal.aborted) setLoad({ kind: "ready", page, opened: openDoc(page.draft.doc, "page") });
+    const opts = { signal: ctrl.signal };
+    const read =
+      target === "page"
+        ? site.pages.get(pageId, opts).then((page) => pageSource(site, page))
+        : site.globals.get(target, opts).then((detail) => layoutSource(site, target, detail));
+    read
+      .then((source) => {
+        if (!ctrl.signal.aborted) setLoad({ kind: "ready", source, opened: openDoc(source.rawDoc, target) });
       })
       .catch((err: unknown) => {
         if (ctrl.signal.aborted || (err as Error)?.name === "AbortError") return;
-        setLoad(loadError(err));
+        setLoad(loadError(err, editorText(target)));
       });
     return () => ctrl.abort();
-  }, [site, pageId, valid, round]);
+  }, [site, target, pageId, valid, round]);
 
   const reload = useCallback(() => setRound((n) => n + 1), []);
+  const screen = useRef<HTMLElement>(null);
+  // o botão "Recarregar" some com o editor: o foco vai para o título da tela recarregada
+  useEffect(() => {
+    if (round > 0 && load.kind !== "loading") screen.current?.querySelector("h1")?.focus();
+  }, [round, load.kind]);
   const ready = load.kind === "ready" ? load : null;
-  const page = ready?.page ?? null;
+  const source = ready?.source ?? null;
   const opened = ready?.opened ?? null;
-  const backHref = valid ? `#/admin/site/paginas/${pageId}` : "#/admin/site/paginas";
+  const backHref =
+    target !== "page"
+      ? "#/admin/site/layout"
+      : valid
+        ? `#/admin/site/paginas/${pageId}`
+        : "#/admin/site/paginas";
 
   return (
-    <section className="nx-editor flex flex-col gap-3">
+    <section ref={screen} className="nx-editor flex flex-col gap-3">
       {!opened?.ok ? (
         <header className="flex flex-wrap items-center justify-between gap-3">
           <h1 tabIndex={-1} className="text-2xl font-semibold text-ink-900 outline-none">
-            {page ? T.heading(page.draft.title) : T.fallbackHeading}
+            {source?.meta ? text.heading(source.meta.title) : text.fallbackHeading}
           </h1>
           <a className="text-brand-800 underline underline-offset-2 hover:text-brand-950" href={backHref}>
-            {T.back}
+            {text.back}
           </a>
         </header>
       ) : null}
@@ -202,10 +355,10 @@ export function EditorScreen({ target, params }: { target: EditorTarget; params:
           ))}
         </Alert>
       ) : null}
-      {page && opened?.ok ? (
-        <PageEditor
-          key={`${page.id}:${round}`}
-          page={page}
+      {source && opened?.ok ? (
+        <DocEditor
+          key={`${source.target}:${source.storageId}:${round}`}
+          source={source}
           initialDoc={opened.doc}
           migrated={opened.migrated}
           backHref={backHref}
@@ -221,98 +374,130 @@ export default function PageEditorScreen({ params }: { params: Params }): ReactN
   return <EditorScreen target="page" params={params} />;
 }
 
-// ------------------------------------------------------------------ editor de uma página
+// ------------------------------------------------------------------ editor de um documento
 
-interface PageEditorProps {
-  page: PageDetail;
+interface DocEditorProps {
+  source: EditorSource;
   initialDoc: Doc;
   migrated: boolean;
   backHref: string;
   onReload: () => void;
 }
 
-type SaveProblem = { message: string; lines: string[]; reference: string | undefined };
+type SaveProblem = { variant?: "warning"; message: string; lines: string[]; reference: string | undefined };
 
-function PageEditor({ page, initialDoc, migrated, backHref, onReload }: PageEditorProps) {
+function DocEditor({ source, initialDoc, migrated, backHref, onReload }: DocEditorProps) {
+  const { target, text: T, meta } = source;
   const site = useSiteApi();
   const { can, state: session } = useSession();
   const userId = session.status === "ready" ? session.me.user.id : null;
-  const canEdit = can("site.pages", "edit");
+  const canEdit = can(source.resource, "edit");
+  // quem só pode ver o layout também abre o editor: sem controles de edição nem cópia local
+  const readOnly = meta === null && !canEdit;
+  const seesPages = can("site.pages", "view");
+  const uploads = can("site.pages", "edit");
+  const services = useMemo(() => {
+    const base = fieldServicesFrom(site);
+    return target === "page" ? base : withoutPages(base, seesPages, uploads);
+  }, [site, target, seesPages, uploads]);
 
-  const [theme, setTheme] = useState<ThemeRef>(page.theme);
+  const [theme, setTheme] = useState<ThemeRef>(source.theme);
   const palette = useMemo(() => themePalette(theme.doc), [theme]);
-  const model = useEditorModel(initialDoc, { palette });
+  /**
+   * Com uma recuperação por decidir, a edição nova não teria cópia local, e salvá-la apagaria a
+   * cópia oferecida: primeiro a pessoa recupera ou descarta (como no menu).
+   */
+  const [deciding, setDeciding] = useState(false);
+  const model = useEditorModel(initialDoc, { palette, readOnly: readOnly || deciding });
   const { run } = model;
   const doc = model.state.doc;
 
-  const [title, setTitle] = useState(page.draft.title);
-  const [loginOnly, setLoginOnly] = useState(page.draft.loginOnly);
-  const [savedMeta, setSavedMeta] = useState({ title: page.draft.title, loginOnly: page.draft.loginOnly });
+  const [title, setTitle] = useState(meta?.title ?? "");
+  const [loginOnly, setLoginOnly] = useState(meta?.loginOnly ?? false);
+  const [savedMeta, setSavedMeta] = useState({ title, loginOnly });
   /** Conteúdo recuperado da cópia local: o servidor ainda não o tem, mesmo sem edição nova. */
   const [recovered, setRecovered] = useState(false);
+  const [brokenLinks, setBrokenLinks] = useState(() => brokenLinkIds(initialDoc, source.warnings));
   const [notice, setNotice] = useState<string | null>(null);
   const [saveProblem, setSaveProblem] = useState<SaveProblem | null>(null);
   const [saving, setSaving] = useState(false);
   const [width, setWidth] = useState<CanvasWidth>("desktop");
 
   const titleCheck = pageTitleSchema.safeParse(title);
+  const titleOk = meta === null || titleCheck.success;
   const titleError = titleCheck.success
     ? undefined
     : (titleCheck.error.issues[0]?.message ?? T.titleRequired);
 
-  const content = useMemo<PageContent>(() => ({ title, loginOnly, doc }), [title, loginOnly, doc]);
+  const isPage = meta !== null;
+  const content = useMemo<EditorContent>(
+    () => (isPage ? { title, loginOnly, doc } : { doc }),
+    [isPage, title, loginOnly, doc],
+  );
   const dirty =
     model.state.dirty || recovered || title !== savedMeta.title || loginOnly !== savedMeta.loginOnly;
   const contrastProblems = useMemo(() => contrastReport(doc, palette).filter((e) => !e.ok), [doc, palette]);
 
   const onSaved = useCallback(
-    (saved: PageContent) => {
+    (saved: EditorContent, result: DraftSaved) => {
+      setBrokenLinks(brokenLinkIds(saved.doc, result.warnings));
       run({ type: "markSaved", doc: saved.doc });
-      setSavedMeta({ title: saved.title, loginOnly: saved.loginOnly });
+      setSavedMeta({ title: saved.title ?? "", loginOnly: saved.loginOnly ?? false });
       setRecovered(false);
     },
     [run],
   );
 
-  const autosave = useAutosave<PageContent, PageDraft>({
-    storageKey: userId === null ? null : draftKey(userId, "page", page.id),
+  const autosave = useAutosave<EditorContent, PageDraft | GlobalDraft>({
+    storageKey: userId === null || readOnly ? null : draftKey(userId, target, source.storageId),
     content,
     dirty,
-    initialVersion: page.version,
-    serverSavedAt: page.draft.savedAt,
+    initialVersion: source.version,
+    serverSavedAt: source.savedAt,
     themeVersionId: theme.versionId,
-    toBody: pageDraftBody,
-    send: (body, { keepalive }) => site.pages.saveDraft(page.id, body, { keepalive }),
+    toBody: source.toBody,
+    send: source.send,
     onSaved,
     onTheme: setTheme,
     contrastProblems,
-    isContent: isPageContent,
+    isContent: source.isContent,
     // título inválido: o servidor recusaria; o Salvar manual mostra o motivo
-    enabled: canEdit && titleCheck.success,
+    enabled: canEdit && titleOk,
   });
+  const { discardRecovery } = autosave;
+  if (deciding !== (autosave.recovery !== null)) setDeciding(!deciding);
+
+  // os botões da oferta somem com a decisão: o foco vai para o título
+  const heading = useRef<HTMLHeadingElement>(null);
+  const wasDeciding = useRef(false);
+  useEffect(() => {
+    if (wasDeciding.current && !deciding) heading.current?.focus();
+    wasDeciding.current = deciding;
+  }, [deciding]);
 
   const onRecover = useCallback(
-    (copy: PageContent) => {
+    (copy: EditorContent) => {
       // a cópia vem do `localStorage` (dado do navegador, não do servidor): além de migrar, passa
       // pela validação do esquema atual antes de chegar ao modelo e ao canvas
-      const opened = openDoc(copy.doc, "page");
-      const checked = opened.ok ? validateDoc(unresolve(opened.doc), { scope: "page" }) : null;
+      const opened = openDoc(copy.doc, target);
+      const checked = opened.ok ? validateDoc(unresolve(opened.doc), { scope: target }) : null;
       if (!checked?.ok) {
+        discardRecovery();
         setNotice(T.recoveredInvalid);
         return;
       }
       run({ type: "load", doc: checked.doc });
-      setTitle(copy.title);
-      setLoginOnly(copy.loginOnly);
+      setTitle(copy.title ?? "");
+      setLoginOnly(copy.loginOnly ?? false);
       setRecovered(true);
     },
-    [run],
+    [run, target, T, discardRecovery],
   );
 
   /** "Salvar": grava agora; conflito e contraste aparecem nos avisos do salvamento automático. */
   const save = useCallback(async (): Promise<boolean> => {
     setSaveProblem(null);
-    if (!titleCheck.success) {
+    if (!titleOk) {
       setSaveProblem({ message: titleError ?? T.titleRequired, lines: [], reference: undefined });
       return false;
     }
@@ -335,12 +520,31 @@ function PageEditor({ page, initialDoc, migrated, backHref, onReload }: PageEdit
     } finally {
       setSaving(false);
     }
-  }, [autosave, titleCheck.success, titleError]);
+  }, [autosave, titleOk, titleError, T]);
 
+  const awaitingConfirm = autosave.problem?.kind === "confirm";
   const preview = useCallback(async () => {
+    // substituir o que outra pessoa salvou só com o clique em Salvar, como diz o aviso
+    if (canEdit && dirty && awaitingConfirm) {
+      setSaveProblem({
+        variant: "warning",
+        message: T.confirmBeforePreview,
+        lines: [],
+        reference: undefined,
+      });
+      return;
+    }
     if (canEdit && dirty && !(await save())) return;
-    navigate(`/admin/site/paginas/${page.id}/previa`);
-  }, [canEdit, dirty, save, page.id]);
+    navigate(source.previewPath);
+  }, [canEdit, dirty, awaitingConfirm, save, source.previewPath, T]);
+
+  const goToNode = useCallback(
+    (id: string) => {
+      run({ type: "select", id });
+      requestAnimationFrame(() => document.querySelector<HTMLElement>(frameSelector(id))?.focus());
+    },
+    [run],
+  );
 
   /** "Ir para o primeiro" bloco com contraste insuficiente: seleciona e põe o foco na moldura. */
   const goTo = useCallback(
@@ -349,12 +553,9 @@ function PageEditor({ page, initialDoc, migrated, backHref, onReload }: PageEdit
       walkDoc(doc, (node, p) => {
         if (p === path) id = node.id;
       });
-      if (id === null) return;
-      run({ type: "select", id });
-      const target = id;
-      requestAnimationFrame(() => document.querySelector<HTMLElement>(frameSelector(target))?.focus());
+      if (id !== null) goToNode(id);
     },
-    [doc, run],
+    [doc, goToNode],
   );
 
   const headingId = useId();
@@ -363,11 +564,12 @@ function PageEditor({ page, initialDoc, migrated, backHref, onReload }: PageEdit
   return (
     <EditorModelProvider model={model}>
       <EditorAnnouncer>
-        <SiteFieldServices site={site}>
+        <FieldServicesProvider services={services}>
           <HistoryKeys>
             <header className="nx-editor-bar flex flex-wrap items-center justify-between gap-3">
               <div className="flex min-w-0 flex-col">
                 <h1
+                  ref={heading}
                   id={headingId}
                   tabIndex={-1}
                   className="truncate text-2xl font-semibold text-ink-900 outline-none"
@@ -382,15 +584,28 @@ function PageEditor({ page, initialDoc, migrated, backHref, onReload }: PageEdit
                 </a>
               </div>
               <div role="toolbar" aria-label={T.toolbar} className="flex flex-wrap items-center gap-2">
-                <AutosaveIndicator autosave={autosave} />
-                <HistoryButtons />
+                {readOnly ? null : (
+                  <>
+                    <AutosaveIndicator autosave={autosave} />
+                    <HistoryButtons />
+                  </>
+                )}
                 {canEdit ? (
-                  <Button onClick={() => void save()} loading={saving} title={savedLabel ?? undefined}>
+                  <Button
+                    onClick={() => void save()}
+                    loading={saving}
+                    disabled={deciding}
+                    title={savedLabel ?? undefined}
+                  >
                     <Save aria-hidden="true" className="size-4" />
                     {T.save}
                   </Button>
                 ) : null}
-                <Button variant="secondary" onClick={() => void preview()} title={T.previewHint}>
+                <Button
+                  variant="secondary"
+                  onClick={() => void preview()}
+                  title={readOnly ? undefined : T.previewHint}
+                >
                   <Eye aria-hidden="true" className="size-4" />
                   {T.preview}
                 </Button>
@@ -398,12 +613,19 @@ function PageEditor({ page, initialDoc, migrated, backHref, onReload }: PageEdit
             </header>
 
             {!canEdit ? <Alert variant="info">{T.readOnly}</Alert> : null}
+            {!isPage && canEdit && !seesPages ? <Alert variant="info">{T.noPages}</Alert> : null}
             {migrated ? <Alert variant="info">{T.migrated}</Alert> : null}
             {notice ? <Alert variant="warning">{notice}</Alert> : null}
             <RecoveryPrompt autosave={autosave} onRecover={onRecover} />
-            <AutosaveNotices autosave={autosave} onReload={onReload} onGoTo={goTo} />
+            {deciding ? <p className="text-sm text-ink-900">{T.decideRecovery}</p> : null}
+            <AutosaveNotices
+              autosave={autosave}
+              onReload={onReload}
+              onGoTo={goTo}
+              {...(T.conflict ? { conflictText: T.conflict } : {})}
+            />
             {saveProblem ? (
-              <Alert variant="error" reference={saveProblem.reference}>
+              <Alert variant={saveProblem.variant ?? "error"} reference={saveProblem.reference}>
                 <p>{saveProblem.message}</p>
                 {saveProblem.lines.length > 0 ? (
                   <ul className="mt-1 list-disc pl-5">
@@ -415,26 +637,58 @@ function PageEditor({ page, initialDoc, migrated, backHref, onReload }: PageEdit
               </Alert>
             ) : null}
 
-            <fieldset className="nx-editor-settings flex flex-wrap items-end gap-4 rounded-md border border-ink-300 bg-white p-3">
-              <legend className="px-1 text-sm font-semibold text-ink-900">{T.pageSettings}</legend>
-              <TextField
-                label={T.title}
-                value={title}
-                required
-                maxLength={120}
-                error={titleError}
-                disabled={!canEdit}
-                onChange={(e) => setTitle(e.currentTarget.value)}
-                className="min-w-64 flex-1"
-              />
-              <LoginOnlyField value={loginOnly} onChange={setLoginOnly} disabled={!canEdit} />
-            </fieldset>
+            <BrokenLinks ids={brokenLinks} onGoTo={goToNode} />
+            {isPage ? (
+              <fieldset className="nx-editor-settings flex flex-wrap items-end gap-4 rounded-md border border-ink-300 bg-white p-3">
+                <legend className="px-1 text-sm font-semibold text-ink-900">{T.pageSettings}</legend>
+                <TextField
+                  label={T.title}
+                  value={title}
+                  required
+                  maxLength={120}
+                  error={titleError}
+                  disabled={!canEdit}
+                  readOnly={deciding}
+                  onChange={(e) => setTitle(e.currentTarget.value)}
+                  className="min-w-64 flex-1"
+                />
+                <LoginOnlyField value={loginOnly} onChange={setLoginOnly} disabled={!canEdit || deciding} />
+              </fieldset>
+            ) : null}
 
             <Workspace width={width} onWidth={setWidth} theme={theme} palette={palette} />
           </HistoryKeys>
-        </SiteFieldServices>
+        </FieldServicesProvider>
       </EditorAnnouncer>
     </EditorModelProvider>
+  );
+}
+
+/** Blocos com link para página indisponível (FR-024a), segundo a última resposta do servidor. */
+function BrokenLinks({ ids, onGoTo }: { ids: string[]; onGoTo: (id: string) => void }) {
+  const { state } = useEditor();
+  const nodes = ids.flatMap((id) => find(state.doc, id)?.node ?? []);
+  if (nodes.length === 0) return null;
+  return (
+    <Alert variant="warning" title={T.brokenLinks}>
+      <p>{T.brokenLinksBody}</p>
+      <ul className="mt-1 list-disc pl-5">
+        {nodes.map((node) => {
+          const summary = nodeSummary(node);
+          return (
+            <li key={node.id}>
+              <button
+                type="button"
+                className="min-h-6 min-w-6 font-medium underline underline-offset-2"
+                onClick={() => onGoTo(node.id)}
+              >
+                {summary ? `${nodeLabel(node.type)} “${summary}”` : nodeLabel(node.type)}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </Alert>
   );
 }
 
@@ -483,22 +737,28 @@ function Workspace({
   theme: ThemeRef;
   palette: ReturnType<typeof themePalette>;
 }) {
+  const { state, readOnly } = useEditor();
   const dnd = useEditorDnd();
   const siteName = useSiteName();
   return (
     <DndRoot {...dnd}>
       <div className="nx-editor-panels grid items-start gap-3 lg:grid-cols-[16rem_minmax(0,1fr)_20rem]">
-        <aside aria-label={T.panelsLeft} className="nx-editor-panel flex flex-col gap-4">
-          <BlockPalette />
+        <aside
+          aria-label={readOnly ? T.panelsLeftReadOnly : T.panelsLeft}
+          className="nx-editor-panel flex flex-col gap-4"
+        >
+          {readOnly ? null : <BlockPalette onlyPermitted={state.doc.scope !== "page"} />}
           <StructurePanel />
         </aside>
         <div className="flex min-w-0 flex-col gap-2">
           <CanvasWidthPicker value={width} onChange={onWidth} />
           <Canvas width={width} theme={theme.doc} siteName={siteName} className="nx-editor-canvas" />
         </div>
-        <aside aria-label={T.panelsRight} className="nx-editor-panel">
-          <PropertiesPanel palette={palette} />
-        </aside>
+        {readOnly ? null : (
+          <aside aria-label={T.panelsRight} className="nx-editor-panel">
+            <PropertiesPanel palette={palette} />
+          </aside>
+        )}
       </div>
     </DndRoot>
   );

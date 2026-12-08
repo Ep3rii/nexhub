@@ -278,7 +278,7 @@ test("cenário 1: a semente mostra cabeçalho com o nome, a página inicial neut
   await expect(main(page).locator(".nx-site-logo")).toContainText(SITE);
   await expect(main(page)).toContainText("Bem-vindo ao Nexhub. Em breve, mais conteúdo por aqui.");
   await expect(page.getByRole("heading", { level: 1, name: HOME_TITLE })).toBeAttached();
-  await expect(page.getByRole("contentinfo")).toContainText("Intranet institucional.");
+  await expect(page.getByRole("contentinfo")).toContainText("Portal interno institucional.");
   // menu vazio na semente: nada de navegação
   await expect(nav(page)).toHaveCount(0);
   // cores do tema padrão (THEME_SEED: superfície #ffffff, texto #141634)
@@ -581,7 +581,7 @@ test.describe("site com páginas e menu publicados", () => {
         await expect(page).toHaveTitle(title("Página não encontrada"));
         await expect(nav(page), `menu na 404 (${who})`).toBeVisible();
         await expect(page.getByRole("contentinfo"), `rodapé na 404 (${who})`).toContainText(
-          "Intranet institucional.",
+          "Portal interno institucional.",
         );
         await expect(page.getByText(DRAFT_TITLE)).toHaveCount(0);
       }
@@ -660,7 +660,9 @@ test.describe("site com páginas e menu publicados", () => {
     await page.goto("/#/p/servicos", { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("banner").locator(".nx-site-logo")).toContainText(SITE, { timeout: 2_500 });
     await expect(nav(page)).toBeVisible({ timeout: 2_500 });
-    await expect(page.getByRole("contentinfo")).toContainText("Intranet institucional.", { timeout: 2_500 });
+    await expect(page.getByRole("contentinfo")).toContainText("Portal interno institucional.", {
+      timeout: 2_500,
+    });
     await expect(main(page).getByRole("status")).toHaveText("Carregando…", { timeout: 2_500 });
     expect(Date.now() - started, "casco antes da resposta da página").toBeLessThan(3_000);
     await expect(main(page).getByText("Conteúdo da página de serviços")).toHaveCount(0);

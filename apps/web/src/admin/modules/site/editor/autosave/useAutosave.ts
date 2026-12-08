@@ -116,7 +116,7 @@ export interface Autosave<C> {
   save: () => Promise<DraftSaved>;
   /** Aceita a recuperação: devolve o conteúdo da cópia para o editor aplicar. */
   recover: () => C | null;
-  /** Descarta a recuperação e apaga a cópia. */
+  /** Descarta a recuperação e apaga a cópia (também a já aceita que o editor não conseguiu ler). */
   discardRecovery: () => void;
 }
 
@@ -452,7 +452,10 @@ export function useAutosave<C, B>(options: AutosaveOptions<C, B>): Autosave<C> {
     if (key) removeDraft(storage(), key);
     recoveryRef.current = null;
     setRecovery(null);
-  }, [storage]);
+    // aceita e depois recusada pelo editor: nada foi recuperado, então não há o que confirmar
+    recoveredBase.current = null;
+    if (pauseRef.current?.kind === "confirm") setPause(null);
+  }, [setPause, storage]);
 
   // ---------------------------------------------------------------- resultado
 

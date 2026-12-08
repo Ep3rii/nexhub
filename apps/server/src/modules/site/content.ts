@@ -141,6 +141,11 @@ export interface ResolveDeps {
    * ou `null` → `unavailable`. `home` quando o destino é a página inicial.
    */
   page(pageId: number): { slug: string; home?: boolean } | null;
+  /**
+   * Leitura para edição: o link sem destino disponível continua `{ kind: "page", pageId }`, para o
+   * documento poder ser gravado de novo (`unavailable` perderia o destino e seria recusado).
+   */
+  keepUnavailable?: boolean;
 }
 
 export interface SiteContentDeps {
@@ -572,6 +577,7 @@ export function createSiteContent(deps: SiteContentDeps) {
       Object.hasOwn(o, "pageId")
     ) {
       const target = r.page(o.pageId);
+      if (!target && r.keepUnavailable === true) return { kind: "page", pageId: o.pageId };
       const out: ResolvedLink = target
         ? {
             kind: "page",
@@ -590,8 +596,8 @@ export function createSiteContent(deps: SiteContentDeps) {
   /**
    * Documento resolvido (contracts/blocks.md, "Documento resolvido"): `props.imageId` e
    * `style.bg.image.imageId` ganham `image: { id, src, width, height }` (imagem inexistente fica
-   * sem `image`) e os links `page` ganham `slug` ou viram `{ kind: "unavailable" }`. Não altera o
-   * documento recebido.
+   * sem `image`) e os links `page` ganham `slug` ou viram `{ kind: "unavailable" }` (com
+   * `keepUnavailable`, ficam como gravados). Não altera o documento recebido.
    */
   function resolveDoc<D extends Pick<Doc, "nodes">>(doc: D, r: ResolveDeps): D {
     const node = (n: DocNode): DocNode => {

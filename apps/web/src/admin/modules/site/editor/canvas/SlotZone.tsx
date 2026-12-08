@@ -16,6 +16,7 @@ import type { TreeIndex } from "../model/tree-index.ts";
  */
 
 export const EMPTY_SLOT_TEXT = "Solte um bloco aqui";
+const EMPTY_READ_ONLY_TEXT = "Sem blocos";
 
 /** Profundidade da zona: 0 na raiz; cada contêiner acima (inclusive o dono) soma 1. */
 export function zoneDepth(index: TreeIndex, parentId: string | null): number {
@@ -30,7 +31,7 @@ export function zoneDepth(index: TreeIndex, parentId: string | null): number {
 }
 
 export function SlotZone({ parentId, children }: { parentId: string | null; children: ReactNode[] }) {
-  const { index } = useEditor();
+  const { index, readOnly } = useEditor();
   const ownerType = parentId === null ? null : index.get(parentId)?.type;
   const isGrid = ownerType === "Grid";
   const count = children.length;
@@ -61,7 +62,7 @@ export function SlotZone({ parentId, children }: { parentId: string | null; chil
             isGrid && "col-span-full",
           )}
         >
-          {EMPTY_SLOT_TEXT}
+          {readOnly ? EMPTY_READ_ONLY_TEXT : EMPTY_SLOT_TEXT}
         </p>
       ) : (
         children
