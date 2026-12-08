@@ -104,3 +104,18 @@ test("menu do site sem violações", async ({ page }) => {
   await expect(page.getByText("O menu não é salvo enquanto houver itens incompletos")).toBeVisible();
   await expectNoViolations(page, "menu com item selecionado e incompleto");
 });
+
+test("layout, editor do cabeçalho e prévia do rodapé sem violações", async ({ page }) => {
+  await page.goto("/#/admin/site/layout");
+  await expect(page.getByRole("heading", { level: 1, name: "Layout do site" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Editar cabeçalho" })).toBeVisible();
+  await expectNoViolations(page, "layout");
+  await page.goto("/#/admin/site/layout/cabecalho/editar");
+  await expect(page.getByRole("heading", { level: 1, name: "Editar cabeçalho" })).toBeVisible();
+  await expect(page.getByRole("tree", { name: "Estrutura do cabeçalho" })).toBeVisible();
+  await expectNoViolations(page, "editor do cabeçalho");
+  await page.goto("/#/admin/site/layout/rodape/previa");
+  await expect(page.getByRole("heading", { level: 1, name: "Pré-visualizar rodapé" })).toBeVisible();
+  await expect(page.getByText("Portal interno institucional.").first()).toBeVisible();
+  await expectNoViolations(page, "prévia do rodapé");
+});

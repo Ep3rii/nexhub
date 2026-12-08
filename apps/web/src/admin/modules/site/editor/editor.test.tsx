@@ -9,7 +9,18 @@ import type { MigrationRegistry } from "@nexhub/shared/site/migrations";
 import { THEME_SEED } from "@nexhub/shared/site/theme";
 import { act } from "react";
 import { afterEach, describe, expect, it } from "vitest";
-import { buttonByText, err, fakeFetch, json, me, render, text, until } from "../../../test-utils.tsx";
+import {
+  buttonByText,
+  err,
+  fakeFetch,
+  flush,
+  json,
+  me,
+  render,
+  text,
+  type,
+  until,
+} from "../../../test-utils.tsx";
 import { EDITOR_TEXT } from "./i18n.ts";
 import { historyKey, isPageContent, pageDraftBody } from "./index.tsx";
 import { openDoc } from "./open.ts";
@@ -246,6 +257,40 @@ describe("EditorScreen (T090)", () => {
     expect(puts[0]).toMatchObject({ autosave: false });
   });
 
+  it("link para página indisponível chega sem slug: abre, avisa e é mantido ao editar e salvar", async () => {
+    const button: DocNode = {
+      id: "botao001",
+      type: "Button",
+      props: { label: "Obras", link: { kind: "page", pageId: 13 }, variant: "primary" },
+    };
+    const puts: { doc: Doc }[] = [];
+    const { el } = await open({
+      "GET /site/pages/5": () =>
+        json(200, {
+          ...detail(pageDoc([button], { Button: 1 })),
+          warnings: [{ path: "nodes[0]", kind: "broken_link" }],
+        }),
+      "GET /site/page-options": () => json(200, { items: [] }),
+      "PUT /site/pages/5/draft": (init) => {
+        puts.push(JSON.parse(String(init?.body)));
+        return saved();
+      },
+    });
+    await until(() => text(el).includes(EDITOR_TEXT.brokenLinks));
+    click(buttonByText("Botão “Obras”", el));
+    const label = [...el.querySelectorAll("label")].find(
+      (l) => (l.control as HTMLInputElement)?.value === "Obras",
+    )?.control as HTMLInputElement;
+    type(label, "Obras públicas");
+    click(buttonByText(EDITOR_TEXT.save, el));
+    await until(() => puts.length === 1 && !text(el).includes(EDITOR_TEXT.brokenLinks));
+    expect(puts[0]?.doc.nodes[0]?.props).toMatchObject({
+      label: "Obras públicas",
+      link: { kind: "page", pageId: 13 },
+    });
+    expect(text(el)).not.toContain(EDITOR_TEXT.brokenLinks);
+  });
+
   it("título vazio não é salvo e mostra o motivo", async () => {
     const { el, calls } = await open({ "GET /site/pages/5": () => json(200, detail(pageDoc([]))) });
     await until(() => text(el).includes("Editar: Serviços"));
@@ -314,10 +359,72 @@ describe("EditorScreen (T090)", () => {
     expect(text(el)).toContain("Alterações não salvas");
   });
 
+  it("cópia recuperada sobre a versão de outra pessoa: Pré-visualizar pede o Salvar antes de gravar", async () => {
+    const copy = {
+      version: 8, // outra pessoa salvou a versão 9 depois
+      savedAt: Date.now() - 60_000,
+      doc: { title: "Serviços (cópia)", loginOnly: false, doc: pageDoc([textNode("txt00009", "Da cópia")]) },
+    };
+    localStorage.setItem("nexhub.draft.7.page.5", JSON.stringify(copy));
+    const server = detail(pageDoc([textNode("txt00001", "De outra pessoa")]));
+    server.draft.savedAt = new Date(Date.now() - 3_600_000).toISOString();
+    const { el, calls } = await open({
+      "GET /site/pages/5": () => json(200, server),
+      "PUT /site/pages/5/draft": () => saved(),
+    });
+    const puts = () => calls.filter((c) => c.startsWith("PUT ")).length;
+    await until(() => text(el).includes("Recuperar alterações não salvas"));
+    click(buttonByText("Recuperar alterações não salvas", el));
+    await until(() => text(el).includes("até você clicar em Salvar"));
+
+    window.location.hash = "#/admin/site/paginas/5/editar";
+    click(buttonByText(EDITOR_TEXT.preview, el));
+    await flush();
+    expect(puts()).toBe(0);
+    expect(window.location.hash).toBe("#/admin/site/paginas/5/editar");
+    expect(text(el)).toContain(EDITOR_TEXT.confirmBeforePreview);
+
+    click(buttonByText(EDITOR_TEXT.save, el));
+    await until(() => text(el).includes("Salvo às"));
+    expect(puts()).toBe(1);
+    expect(text(el)).not.toContain(EDITOR_TEXT.confirmBeforePreview);
+    click(buttonByText(EDITOR_TEXT.preview, el));
+    await until(() => window.location.hash === "#/admin/site/paginas/5/previa");
+    expect(window.location.hash).toBe("#/admin/site/paginas/5/previa");
+    expect(puts()).toBe(1);
+  });
+
+  it("com uma recuperação por decidir não edita nem salva; Descartar libera e leva o foco ao título", async () => {
+    const key = "nexhub.draft.7.page.5";
+    const content = { title: "Cópia", loginOnly: false, doc: pageDoc([textNode("txt00009", "Da cópia")]) };
+    localStorage.setItem(key, JSON.stringify({ version: 8, savedAt: Date.now() - 60_000, doc: content }));
+    const { el, calls } = await open({
+      "GET /site/pages/5": () => json(200, detail(pageDoc([textNode("txt00001", "Do servidor")]))),
+    });
+    await until(() => text(el).includes(EDITOR_TEXT.decideRecovery));
+    const title = () => el.querySelector<HTMLInputElement>(".nx-editor-settings input[required]");
+    const palette = () => el.querySelector("[data-palette-item]");
+    expect(palette()).toBeNull();
+    expect(title()?.readOnly).toBe(true);
+    expect(buttonByText(EDITOR_TEXT.save, el)?.disabled).toBe(true);
+    click(buttonByText(EDITOR_TEXT.save, el));
+    await flush();
+    expect(localStorage.getItem(key)).not.toBeNull();
+
+    click(buttonByText("Descartar", el));
+    await flush();
+    expect(localStorage.getItem(key)).toBeNull();
+    expect(palette()).not.toBeNull();
+    expect(title()?.readOnly).toBe(false);
+    expect(buttonByText(EDITOR_TEXT.save, el)?.disabled).toBe(false);
+    expect(document.activeElement).toBe(el.querySelector(".nx-editor h1"));
+    expect(calls.filter((c) => c.startsWith("PUT "))).toEqual([]);
+  });
+
   it("descarta a cópia local que não passa na validação do esquema atual", async () => {
     const bad = pageDoc([{ id: "txt00009", type: "Text", props: { content: "<b>html</b>" } }]);
     const copy = {
-      version: 9,
+      version: 8, // sobre a versão de outra pessoa: nada recuperado, nada a confirmar
       savedAt: Date.now() - 60_000,
       doc: { title: "Serviços (cópia)", loginOnly: false, doc: bad },
     };
@@ -333,5 +440,7 @@ describe("EditorScreen (T090)", () => {
     await until(() => text(el).includes(EDITOR_TEXT.recoveredInvalid));
     expect(el.querySelector("[data-canvas]")?.textContent).toContain("Do servidor");
     expect(el.querySelector("h1")?.textContent).toBe("Editar: Serviços");
+    expect(localStorage.getItem("nexhub.draft.7.page.5")).toBeNull();
+    expect(text(el)).not.toContain("até você clicar em Salvar");
   });
 });

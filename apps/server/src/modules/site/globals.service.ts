@@ -1,4 +1,5 @@
 import type { GlobalDraft, GlobalKey, PublishBody } from "@nexhub/shared/schemas/site";
+import { type Doc, validateDoc } from "@nexhub/shared/site/doc";
 import {
   countNavItems,
   emptyNav,
@@ -14,18 +15,21 @@ import { AppError } from "../../core/http/errors.ts";
 import type { CoreContext } from "../../core/modules/types.ts";
 import type { AccessService } from "../service-contracts.ts";
 import type { ContentFailure, ContentIssue } from "./content.ts";
-import { SiteContentError } from "./errors.ts";
+import { createDocSupport, type PageWarning, pageIdsOf } from "./doc-support.ts";
+import { SiteContentError, type ThemeRef } from "./errors.ts";
 import { siteInternals } from "./index.ts";
-import type { Actor, PageWarning, UserRef } from "./pages.service.ts";
-import type { GlobalRow, RefTarget } from "./repo.ts";
+import type { Actor, UserRef } from "./pages.service.ts";
+import type { GlobalRow, GlobalVersionRow, RefTarget } from "./repo.ts";
 
 /**
  * Serviço dos documentos globais do site (T114; data-model.md, "Transições" e "Auditoria";
- * contracts/api.md, "Menu, cabeçalho, rodapé e tema"). Nesta etapa, só o menu (`nav`).
+ * contracts/api.md, "Menu, cabeçalho, rodapé e tema"). O tema ainda não é atendido.
  *
  * - Ler, salvar (manual e automático) e publicar são iguais para toda chave. O que muda por
- *   documento fica num `GlobalHandler`: validação, avisos e referências. Cabeçalho, rodapé e tema
- *   entram com um handler próprio e a chave em `SUPPORTED_GLOBALS` (que também cria as rotas).
+ *   documento fica num `GlobalHandler`: validação, leitura, avisos e referências. O tema entra com
+ *   um handler próprio e a chave em `SUPPORTED_GLOBALS` (que também cria as rotas).
+ * - Cabeçalho e rodapé são documentos de nós, como as páginas: só os blocos da FR-025, contraste
+ *   com o tema **publicado** ao salvar e ao publicar, e o tema atual na resposta.
  * - Sem dono, área nem revisão: a permissão (`GLOBAL_RESOURCES`) é conferida pela guarda da rota.
  * - Publicação, nesta ordem: `draftRev` (`409 rev_mismatch`), `version` (`409 version_mismatch`)
  *   e documento (`400`). O repositório reconfere os dois primeiros dentro da transação.
@@ -41,10 +45,10 @@ export const GLOBAL_RESOURCES = {
 } as const satisfies Record<GlobalKey, string>;
 
 /** Chaves já atendidas pelo serviço e pelas rotas; as outras respondem `404`. */
-export const SUPPORTED_GLOBALS = ["nav"] as const satisfies readonly GlobalKey[];
+export const SUPPORTED_GLOBALS = ["nav", "header", "footer"] as const satisfies readonly GlobalKey[];
 export type SupportedGlobal = (typeof SUPPORTED_GLOBALS)[number];
 
-type GlobalDocs = { nav: NavDoc };
+type GlobalDocs = { nav: NavDoc; header: Doc; footer: Doc };
 export type GlobalWarning = PageWarning;
 
 export interface GlobalDetail<K extends SupportedGlobal = SupportedGlobal> {
@@ -58,17 +62,27 @@ export interface GlobalDetail<K extends SupportedGlobal = SupportedGlobal> {
     publishedBy: UserRef | null;
   } | null;
   warnings: GlobalWarning[];
+  /** Tema publicado (só cabeçalho e rodapé), para o editor conferir o contraste. */
+  theme?: ThemeRef;
   version: number;
 }
 
-type Checked<T> = { ok: true; doc: T } | ContentFailure;
+/** `warnings`: avisos da própria validação (campos incompletos, imagem inexistente). */
+type Checked<T> = { ok: true; doc: T; warnings: GlobalWarning[] } | ContentFailure;
 
 interface GlobalHandler<T> {
+  /** O documento depende do tema publicado (contraste): `theme` nas respostas. */
+  themed: boolean;
+  /** Rascunho guardado, para o painel. Não confere o contraste: o editor precisa abrir para corrigir. */
+  readDraft(raw: string): Checked<T>;
   /** Valida o documento; `publish` pode exigir mais que `draft`. */
   validate(input: unknown, level: "draft" | "publish"): Promise<Checked<T>>;
   /** Versão publicada para o painel; ilegível → o mesmo que o site público mostra. */
-  readLive(raw: string): T;
-  warnings(doc: T): GlobalWarning[];
+  readLive(live: GlobalVersionRow): T;
+  /** Documento como o painel o recebe (imagens e links resolvidos). */
+  present(doc: T): T;
+  /** Avisos dos links internos, pela situação atual das páginas de destino. */
+  linkWarnings(doc: T): GlobalWarning[];
   refs(doc: T): RefTarget[];
 }
 
@@ -154,7 +168,7 @@ function validateNav(input: unknown): Checked<NavDoc> {
   const structure = navStructureIssue(input);
   if (structure) return { ok: false, reason: "content_invalid", fields: [structure] };
   const parsed = navDocSchema.safeParse(input);
-  if (parsed.success) return { ok: true, doc: parsed.data };
+  if (parsed.success) return { ok: true, doc: parsed.data, warnings: [] };
   return {
     ok: false,
     reason: "content_invalid",
@@ -166,17 +180,46 @@ function validateNav(input: unknown): Checked<NavDoc> {
 
 export function createGlobalsService(ctx: CoreContext) {
   const { repo, content, editSessions } = siteInternals(ctx);
+  const docs = createDocSupport(ctx);
+
+  /** Cabeçalho ou rodapé. */
+  function layoutHandler(scope: "header" | "footer"): GlobalHandler<Doc> {
+    return {
+      themed: true,
+      readDraft(raw) {
+        const read = content.readForEdit(raw);
+        if (!read.ok) return read;
+        return validateDoc(read.doc, { scope, level: "draft", imageExists: docs.imageExists });
+      },
+      validate: (input, level) =>
+        level === "publish"
+          ? content.validatePublish(input, { scope })
+          : content.validateDraft(input, { scope }),
+      readLive: (live) => content.readForDisplay(live.doc, { kind: scope, id: live.id, scope }),
+      // o link para página indisponível fica como gravado: senão o rascunho não salvaria de novo
+      present: (doc) =>
+        content.resolveDoc(doc, { ...docs.resolver(pageIdsOf(doc), "login"), keepUnavailable: true }),
+      // aparecem em todas as páginas, inclusive para quem não entrou
+      linkWarnings: (doc) => docs.linkWarnings(doc, false),
+      refs: (doc) => content.refTargets(doc),
+    };
+  }
 
   const handlers: { [K in SupportedGlobal]: GlobalHandler<GlobalDocs[K]> } = {
+    header: layoutHandler("header"),
+    footer: layoutHandler("footer"),
     nav: {
+      themed: false,
+      readDraft: (raw) => validateNav(parseJson(raw)),
       // o menu não tem campos que só a publicação exija
       validate: async (input) => validateNav(input),
-      readLive(raw) {
-        const checked = validateNav(parseJson(raw));
+      readLive(live) {
+        const checked = validateNav(parseJson(live.doc));
         return checked.ok ? checked.doc : emptyNav();
       },
+      present: (doc) => doc,
       /** FR-024: destino despublicado, excluído ou nunca publicado (o item some do site). */
-      warnings(doc) {
+      linkWarnings(doc) {
         const live = new Set(repo.livePageLinks(navPageIds(doc)).map((p) => p.id));
         return navLeaves(doc)
           .filter(({ leaf }) => leaf.link.kind === "page" && !live.has(leaf.link.pageId))
@@ -229,36 +272,38 @@ export function createGlobalsService(ctx: CoreContext) {
 
   /** `GET /site/globals/:key`. */
   async function get<K extends SupportedGlobal>(key: K): Promise<GlobalDetail<K>> {
-    const handler = handlers[key];
+    const handler: GlobalHandler<GlobalDocs[K]> = handlers[key];
     const row = load(key);
-    // lido junto com a linha, antes do `await`: uma publicação no meio misturaria os dois estados
+    // sem `await` até a resposta: uma publicação no meio misturaria os dois estados
     const live = repo.liveGlobal(key);
-    const draft = await handler.validate(parseJson(row.draft_doc), "draft");
+    const draft = handler.readDraft(row.draft_doc);
     if (!draft.ok) throw new SiteContentError(draft);
     return {
       key,
-      draft: { doc: draft.doc, rev: row.draft_rev },
+      draft: { doc: handler.present(draft.doc), rev: row.draft_rev },
       live: live
         ? {
             number: live.number,
             rev: live.rev,
-            doc: handler.readLive(live.doc),
+            doc: handler.present(handler.readLive(live)),
             publishedAt: live.created_at,
             publishedBy: userRef(live.created_by),
           }
         : null,
-      warnings: handler.warnings(draft.doc),
+      warnings: [...draft.warnings, ...handler.linkWarnings(draft.doc)],
+      ...(handler.themed ? { theme: docs.currentTheme() } : {}),
       version: row.version,
     };
   }
 
   /** `PUT /site/globals/:key/draft` (manual ou automático, FR-017a). */
-  async function saveDraft(actor: Actor, key: SupportedGlobal, input: GlobalDraft) {
-    const handler = handlers[key];
+  async function saveDraft<K extends SupportedGlobal>(actor: Actor, key: K, input: GlobalDraft) {
+    const handler: GlobalHandler<GlobalDocs[K]> = handlers[key];
     const row = load(key);
     if (row.version !== input.version) throw versionMismatch();
+    const themeVersionId = handler.themed ? input.themeVersionId : undefined;
     const checked = await handler.validate(input.doc, "draft");
-    if (!checked.ok) throw new SiteContentError(checked);
+    if (!checked.ok) throw docs.contentError(checked, themeVersionId);
 
     const at = ctx.clock().toISOString();
     const rev = row.draft_rev + 1;
@@ -276,16 +321,23 @@ export function createGlobalsService(ctx: CoreContext) {
         audit(actor, key, "update", { rev, origem: "manual" });
       }
     });
-    return { version: row.version + 1, rev, savedAt: at, warnings: handler.warnings(checked.doc) };
+    const theme = docs.staleTheme(themeVersionId);
+    return {
+      version: row.version + 1,
+      rev,
+      savedAt: at,
+      warnings: [...checked.warnings, ...handler.linkWarnings(checked.doc)],
+      ...(theme ? { theme } : {}),
+    };
   }
 
   /** `POST /site/globals/:key/publish`. */
-  async function publish(
+  async function publish<K extends SupportedGlobal>(
     actor: Actor,
-    key: SupportedGlobal,
+    key: K,
     check: PublishBody,
   ): Promise<{ version: number; liveVersion: number }> {
-    const handler = handlers[key];
+    const handler: GlobalHandler<GlobalDocs[K]> = handlers[key];
     const row = load(key);
     if (row.draft_rev !== check.draftRev) throw revMismatch();
     if (row.version !== check.version) throw versionMismatch();

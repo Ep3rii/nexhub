@@ -1,4 +1,4 @@
-import { createContext, type ReactNode, use, useMemo } from "react";
+import { createContext, type ReactNode, use } from "react";
 import type { ImageDetail, ImageList, ImageUploaded, PageOption, SiteApi } from "../../api.ts";
 
 /**
@@ -11,6 +11,8 @@ export interface FieldServices {
   listImages: (signal?: AbortSignal) => Promise<ImageList>;
   getImage: (id: number, signal?: AbortSignal) => Promise<ImageDetail>;
   uploadImage: (file: Blob) => Promise<ImageUploaded>;
+  /** Perfil sem `site.pages: view`: os campos explicam em vez de oferecer páginas e imagens. */
+  pagesDenied?: boolean;
 }
 
 export function fieldServicesFrom(site: SiteApi): FieldServices {
@@ -33,12 +35,6 @@ export function FieldServicesProvider({
   children: ReactNode;
 }) {
   return <FieldServicesContext value={services}>{children}</FieldServicesContext>;
-}
-
-/** Provedor sobre o cliente do site já criado (o editor passa `useSiteApi()`). */
-export function SiteFieldServices({ site, children }: { site: SiteApi; children: ReactNode }) {
-  const services = useMemo(() => fieldServicesFrom(site), [site]);
-  return <FieldServicesProvider services={services}>{children}</FieldServicesProvider>;
 }
 
 export function useFieldServices(): FieldServices {

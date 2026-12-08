@@ -8,7 +8,7 @@ import type { SessionService, SettingsService } from "../src/modules/service-con
 import { IMAGE_GC_JOB_ID } from "../src/modules/site/images/gc.ts";
 import { SEED_HOME_SLUG } from "../src/modules/site/migrations/002.ts";
 import { createTestApp, TEST_PASSWORD, type TestApp, type TestSession } from "./helpers/app.ts";
-import { navDoc, pageDoc } from "./helpers/site-docs.ts";
+import { footerDoc, headerDoc, navDoc, pageDoc } from "./helpers/site-docs.ts";
 
 // T099 (SC-008): cada ação administrativa das US1–US4 gera exatamente um evento de auditoria
 // com o usuário, a ação e o resultado corretos. As ações só do terminal (setup, recuperação)
@@ -631,42 +631,38 @@ const IMAGE_AUDIT_CASES: PhaseCase[] = [
   },
 ];
 
-/** Salva o menu pela API, com a `version` atual. */
-async function saveNav(env: PhaseEnv, autosave: boolean) {
-  const nav = await okJson(await env.asAdmin("GET", "/site/globals/nav"), 200);
-  await okJson(
-    await env.asAdmin("PUT", "/site/globals/nav/draft", { doc: navDoc(), version: nav.version, autosave }),
-    200,
-  );
-}
+const GLOBAL_DOCS = { nav: () => navDoc(), header: () => headerDoc(), footer: () => footerDoc() };
 
-/** Menu (T112): salvamento manual, automático e publicação. */
-const NAV_AUDIT_CASES: PhaseCase[] = [
-  {
-    expected: { action: "site.nav.update", outcome: "success", username: "chefe" },
-    summary: { rev: 2, origem: "manual" },
-    run: (env) => saveNav(env, false),
-  },
-  {
-    expected: { action: "site.nav.update", outcome: "success", username: "chefe" },
-    summary: () => ({ rev: 3, origem: "auto", sessao: expect.stringMatching(/^[0-9a-z]{12}$/) }),
-    run: (env) => saveNav(env, true),
-  },
-  {
-    expected: { action: "site.nav.publish", outcome: "success", username: "chefe" },
-    summary: { versao: 2, rev: 3 },
-    async run(env) {
-      const nav = await okJson(await env.asAdmin("GET", "/site/globals/nav"), 200);
-      await okJson(
-        await env.asAdmin("POST", "/site/globals/nav/publish", {
-          version: nav.version,
-          draftRev: nav.draft.rev,
-        }),
-        200,
-      );
+/** Menu, cabeçalho e rodapé (T112): salvamento manual, automático e publicação. */
+function globalAuditCases(key: keyof typeof GLOBAL_DOCS): PhaseCase[] {
+  const path = `/site/globals/${key}`;
+  const current = async (env: PhaseEnv) => okJson(await env.asAdmin("GET", path), 200);
+  const save = async (env: PhaseEnv, autosave: boolean) => {
+    const { version } = await current(env);
+    const body = { doc: GLOBAL_DOCS[key](), version, autosave };
+    await okJson(await env.asAdmin("PUT", `${path}/draft`, body), 200);
+  };
+  return [
+    {
+      expected: { action: `site.${key}.update`, outcome: "success", username: "chefe" },
+      summary: { rev: 2, origem: "manual" },
+      run: (env) => save(env, false),
     },
-  },
-];
+    {
+      expected: { action: `site.${key}.update`, outcome: "success", username: "chefe" },
+      summary: () => ({ rev: 3, origem: "auto", sessao: expect.stringMatching(/^[0-9a-z]{12}$/) }),
+      run: (env) => save(env, true),
+    },
+    {
+      expected: { action: `site.${key}.publish`, outcome: "success", username: "chefe" },
+      summary: { versao: 2, rev: 3 },
+      async run(env) {
+        const { version, draft } = await current(env);
+        await okJson(await env.asAdmin("POST", `${path}/publish`, { version, draftRev: draft.rev }), 200);
+      },
+    },
+  ];
+}
 
 /**
  * Seção `site.*` (FR-035): cada história acrescenta aqui as ações que cria, na ordem em que podem
@@ -674,7 +670,13 @@ const NAV_AUDIT_CASES: PhaseCase[] = [
  * `site.nav|header|footer.update` (manual e automática) e `.publish` (T112); `.restore` (T137);
  * tema, seções salvas e modelos (T155). Documentos válidos vêm de `./helpers/site-docs.ts`.
  */
-const SITE_AUDIT_CASES: PhaseCase[] = [...PAGE_AUDIT_CASES, ...IMAGE_AUDIT_CASES, ...NAV_AUDIT_CASES];
+const SITE_AUDIT_CASES: PhaseCase[] = [
+  ...PAGE_AUDIT_CASES,
+  ...IMAGE_AUDIT_CASES,
+  ...globalAuditCases("nav"),
+  ...globalAuditCases("header"),
+  ...globalAuditCases("footer"),
+];
 
 /**
  * Seção `directory.*` (FR-035): departamentos, sistemas, categorias, visibilidade e a importação

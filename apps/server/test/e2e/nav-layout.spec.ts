@@ -1,4 +1,17 @@
+import type { Doc } from "@nexhub/shared/site/doc";
 import { expect, type Page, test } from "@playwright/test";
+import {
+  buttonNode,
+  footerContactsNode,
+  footerDoc,
+  headerDoc,
+  linkBarNode,
+  pageDoc,
+  pageLink,
+  sectionNode,
+  siteLogoNode,
+  textNode,
+} from "../helpers/site-docs.ts";
 import { restoreAdminPassword } from "./editor-helpers.ts";
 import {
   api,
@@ -8,10 +21,12 @@ import {
   publishPage,
   seedAccounts,
   withAdminApi,
+  withApi,
+  withDb,
 } from "./helpers.ts";
 
-// T113, parte do menu (quickstart 19 e 20; US3, FR-023, FR-024, FR-037): o Editor monta o menu pela
-// tela, pré-visualiza e publica, e o site mostra. Cabeçalho e rodapé entram com a T117.
+// T113 (quickstart 19, 20 e 21; US3, FR-023 a FR-026, FR-037): o Editor muda o menu, o cabeçalho e o
+// rodapé pela tela, pré-visualiza e publica, e o site mostra.
 
 test.describe.configure({ mode: "serial" });
 
@@ -23,6 +38,8 @@ const PAGES = [
 ] as const;
 const LINK = { label: "Portal externo", url: "https://exemplo.gov.br/" } as const;
 const ids: number[] = [];
+/** Cabeçalho e rodapé de antes deste spec (os outros specs esperam os da semente). */
+const original = new Map<"header" | "footer", Doc>();
 
 const tree = (page: Page) => page.getByRole("tree", { name: "Menu do site" });
 const treeItem = (page: Page, name: string | RegExp) => tree(page).getByRole("treeitem", { name });
@@ -45,6 +62,12 @@ async function openMenuEditor(page: Page) {
 
 test.beforeAll(async () => {
   await restoreAdminPassword("e2e");
+  for (const key of ["header", "footer"] as const) {
+    const row = withDb("e2e", (db) =>
+      db.prepare("SELECT draft_doc FROM site_globals WHERE key = ?").get(key),
+    ) as { draft_doc: string };
+    original.set(key, JSON.parse(row.draft_doc) as Doc);
+  }
   await withAdminApi("e2e", async (s) => {
     await seedAccounts(s);
     await publishGlobal(s, "nav", { v: 1, items: [] });
@@ -54,7 +77,10 @@ test.beforeAll(async () => {
 
 // os outros specs esperam o site sem menu e sem estas páginas
 test.afterAll(async () => {
-  await withAdminApi("e2e", (s) => publishGlobal(s, "nav", { v: 1, items: [] }));
+  await withAdminApi("e2e", async (s) => {
+    await publishGlobal(s, "nav", { v: 1, items: [] });
+    for (const [key, doc] of original) await publishGlobal(s, key, doc);
+  });
   for (const id of ids) await unpublish(id);
 });
 
@@ -151,4 +177,159 @@ test("item de página despublicada some do site e avisa no painel (cenário 20)"
   await openMenuEditor(page);
   await expect(treeItem(page, /Ramais.*aponta para uma página indisponível/)).toBeVisible();
   await expect(treeItem(page, /Protocolo.*indisponível/)).toHaveCount(0);
+});
+
+/** Com a prévia aberta: confere o conteúdo, volta ao "Layout" e publica. */
+async function checkPreviewAndPublish(page: Page, part: "cabeçalho" | "rodapé", expected: string) {
+  await expect(page.getByRole("heading", { level: 1, name: `Pré-visualizar ${part}` })).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Pré-visualização" }).getByText(expected).first(),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Voltar para o layout" }).click();
+  await page.getByRole("button", { name: `Publicar ${part}` }).click();
+  await expect(page.getByText(/(Cabeçalho|Rodapé) publicado \(versão \d+\)/).first()).toBeVisible();
+}
+
+async function openLayout(page: Page) {
+  await login(page, editor.username, editor.password);
+  await page
+    .getByRole("navigation", { name: "Menu do painel" })
+    .getByRole("link", { name: "Layout", exact: true })
+    .click();
+  await expect(page.getByRole("heading", { level: 1, name: "Layout do site" })).toBeVisible();
+}
+
+test("telefone do rodapé e texto do cabeçalho publicados aparecem em duas páginas (cenário 19)", async ({
+  page,
+  browser,
+}) => {
+  await withApi("e2e", editor.username, editor.password, async (s) => {
+    await publishGlobal(s, "footer", footerDoc([sectionNode([[footerContactsNode()], []])]));
+    // cabeçalho: só o rascunho muda
+    const { version } = await api<{ version: number }>(s, "GET", "/site/globals/header");
+    const doc = headerDoc([sectionNode([[siteLogoNode()], [textNode("Aviso do cabeçalho")]])]);
+    await api(s, "PUT", "/site/globals/header/draft", { doc, version });
+  });
+  await openLayout(page);
+
+  // o cabeçalho abre no mesmo editor, com a paleta restrita
+  await page.getByRole("link", { name: "Editar cabeçalho" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Editar cabeçalho" })).toBeVisible();
+  await expect(page.getByText("O cabeçalho aceita só os blocos abaixo.")).toBeVisible();
+  await page.getByRole("link", { name: "Voltar para o layout" }).click();
+
+  // rodapé: troca o número do telefone
+  await page.getByRole("link", { name: "Editar rodapé" }).click();
+  await page
+    .getByRole("tree", { name: "Estrutura do rodapé" })
+    .getByRole("treeitem", { name: /^Rodapé e contatos/ })
+    .click();
+  const number = page.getByLabel("Número", { exact: true }).first();
+  await expect(number).toHaveValue("(61) 3333-4444");
+  await number.fill("(61) 3333-9999");
+  await number.press("Tab");
+
+  const visitor = await browser.newContext({ locale: "pt-BR" });
+  try {
+    const site = await visitor.newPage();
+    await site.goto(`/#/p/${PAGES[0].slug}`);
+    await expect(site.getByRole("contentinfo")).toContainText("(61) 3333-4444");
+    await expect(site.getByText("Aviso do cabeçalho")).toHaveCount(0);
+    await site.evaluate("globalThis.semRecarregar = true");
+
+    const bar = page.getByRole("toolbar", { name: "Ações do editor" });
+    await bar.getByRole("button", { name: "Salvar", exact: true }).click();
+    await expect(page.getByText(/^Salvo às/).first()).toBeVisible();
+    await bar.getByText("Pré-visualizar", { exact: true }).click();
+    await checkPreviewAndPublish(page, "rodapé", "(61) 3333-9999");
+    await page.getByRole("link", { name: "Pré-visualizar cabeçalho" }).click();
+    await checkPreviewAndPublish(page, "cabeçalho", "Aviso do cabeçalho");
+
+    for (const p of [PAGES[2], PAGES[0]]) {
+      await site.evaluate(`location.hash = "#/p/${p.slug}"`);
+      await expect(site.getByRole("heading", { level: 1, name: p.title })).toBeVisible();
+      await expect(site.getByRole("contentinfo")).toContainText("(61) 3333-9999");
+      await expect(site.getByRole("banner")).toContainText("Aviso do cabeçalho");
+    }
+    expect(await site.evaluate("globalThis.semRecarregar")).toBe(true);
+  } finally {
+    await visitor.close();
+  }
+});
+
+test("página excluída some do menu, do botão e do rodapé, e a página do botão ainda salva (cenário 21)", async ({
+  page,
+  request,
+}) => {
+  const { target, source } = await withApi("e2e", editor.username, editor.password, async (s) => {
+    const target = await publishPage(s, { title: "Alvo do link", slug: "menu-alvo" });
+    const source = await publishPage(s, {
+      title: "Página com botão",
+      slug: "menu-botao",
+      doc: pageDoc([
+        sectionNode([[textNode("Texto que fica"), buttonNode("Ir ao alvo", pageLink(target.id))]]),
+      ]),
+    });
+    ids.push(source.id);
+    await publishGlobal(s, "nav", {
+      v: 1,
+      items: [{ id: "navalvo0001", label: "Alvo no menu", link: { kind: "page", pageId: target.id } }],
+    });
+    await publishGlobal(
+      s,
+      "footer",
+      footerDoc([
+        sectionNode([
+          [
+            textNode("Rodapé que fica"),
+            linkBarNode("Links", [{ label: "Alvo no rodapé", link: pageLink(target.id) }]),
+          ],
+        ]),
+      ]),
+    );
+    const refs = await api<{ incoming: Array<{ kind: string; where: string }> }>(
+      s,
+      "GET",
+      `/site/pages/${target.id}/refs`,
+    );
+    const live = refs.incoming.filter((r) => r.where === "live").map((r) => r.kind);
+    expect(live.sort()).toEqual(["footer", "nav", "page"]);
+    return { target, source };
+  });
+  const site = async () =>
+    JSON.stringify([
+      await (await request.get("/api/v1/public/chrome")).json(),
+      await (await request.get("/api/v1/public/pages/menu-botao")).json(),
+    ]);
+  const before = await site();
+  expect(before).toContain("Alvo no menu");
+  expect(before).toContain('"slug":"menu-alvo"');
+
+  await withApi("e2e", editor.username, editor.password, async (s) => {
+    const p = await api<{ version: number }>(s, "GET", `/site/pages/${target.id}`);
+    await api(s, "DELETE", `/site/pages/${target.id}?version=${p.version}`);
+  });
+  expect(await site()).not.toContain("menu-alvo");
+  await page.goto("/#/p/menu-botao");
+  await expect(page.getByText("Texto que fica")).toBeVisible();
+  await expect(page.getByText("Rodapé que fica")).toBeVisible();
+  for (const name of ["Alvo no menu", "Ir ao alvo", "Alvo no rodapé"])
+    await expect(page.getByRole("link", { name })).toHaveCount(0);
+
+  // regressão: com o link quebrado, a página reaberta no editor continua podendo ser salva
+  await login(page, editor.username, editor.password);
+  await page.goto(`/#/admin/site/paginas/${source.id}/editar`);
+  await expect(page.getByText("Há links para páginas indisponíveis").first()).toBeVisible();
+  await page
+    .getByRole("tree", { name: "Estrutura da página" })
+    .getByRole("treeitem", { name: /^Botão/ })
+    .click();
+  const label = page.getByLabel("Rótulo do botão");
+  await label.fill("Botão mudado");
+  await label.press("Tab");
+  await page
+    .getByRole("toolbar", { name: "Ações do editor" })
+    .getByRole("button", { name: "Salvar", exact: true })
+    .click();
+  await expect(page.getByText(/^Salvo às/).first()).toBeVisible();
 });

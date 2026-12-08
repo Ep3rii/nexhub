@@ -1,4 +1,5 @@
 import { pageReturnSchema, previewSchema } from "@nexhub/shared/schemas/site";
+import { unresolveDoc } from "@nexhub/shared/site/unresolve";
 import { describe, expect, it } from "vitest";
 import { createTestApp, type GrantSpec, type TestApp } from "../../../test/helpers/app.ts";
 import {
@@ -287,6 +288,45 @@ describe("páginas: salvar", () => {
     const id = await newPage(pages, admin, "beneficios");
     const res = await save(pages, admin, id, { doc: pageDoc([sectionNode([[imageNode(4242)]])]) });
     expect(res.warnings.map((w) => w.kind)).toContain("image_missing");
+  });
+
+  it("rascunho com link para página despublicada, excluída ou nunca publicada é lido e salvo de novo", async () => {
+    const { pages, repo, admin } = await setup();
+    const open = await publishedPage(pages, admin, "aberta");
+    const off = await publishedPage(pages, admin, "despublicada");
+    const gone = await publishedPage(pages, admin, "excluida");
+    const never = await newPage(pages, admin, "nunca-publicada");
+    const id = await newPage(pages, admin, "origem");
+    const richLink = textNode();
+    richLink.props = {
+      content: {
+        v: 1,
+        blocks: [{ t: "p", c: [{ t: "link", link: pageLink(gone), c: [{ t: "text", text: "no texto" }] }] }],
+      },
+    };
+    const doc = pageDoc([
+      ...[open, off, gone, never].map((target) => buttonNode(`Página ${target}`, pageLink(target))),
+      richLink,
+    ]);
+    await save(pages, admin, id, { doc });
+    await pages.unpublish(admin, off, repo.page(off)?.version ?? 0);
+    await pages.delete(admin, gone, repo.page(gone)?.version ?? 0);
+
+    // o que o painel envia de volta é o documento gravado, com os mesmos destinos e avisos
+    const got = await pages.get(admin, id);
+    const back = unresolveDoc(got.draft.doc);
+    const saved = await save(pages, admin, id, { doc: back });
+    expect(back).toEqual(doc);
+    const broken = ["nodes[1]", "nodes[2]", "nodes[3]", "nodes[4]"].map((path) => [path, "broken_link"]);
+    expect(got.warnings.map((w) => [w.path, w.kind])).toEqual(broken);
+    expect(saved.warnings.map((w) => [w.path, w.kind])).toEqual(broken);
+    expect(got.draft.doc.nodes.slice(0, 4).map((n) => n.props.link)).toEqual([
+      { kind: "page", pageId: open, slug: "aberta" },
+      { kind: "page", pageId: off },
+      { kind: "page", pageId: gone },
+      { kind: "page", pageId: never },
+    ]);
+    expect(repo.refsFrom({ kind: "page_draft", id }).map((r) => r.id)).toEqual([open, off, gone, never]);
   });
 });
 

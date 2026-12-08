@@ -43,7 +43,7 @@ test.describe.configure({ mode: "serial" });
 const ADMIN_PASSWORD = "maracuja-na-varanda-58";
 const SITE = "Nexhub E2E";
 /** Texto do rodapé da semente (migração 002 do `site`). */
-const SEED_FOOTER_TEXT = "Intranet institucional.";
+const SEED_FOOTER_TEXT = "Portal interno institucional.";
 const IMAGES = join(import.meta.dirname, "..", "fixtures", "images");
 const fixture = (name: string) => readFileSync(join(IMAGES, name));
 

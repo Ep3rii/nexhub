@@ -5,7 +5,7 @@ import type { AuthUser, CoreContext } from "../../src/core/modules/types.ts";
 import { storeImage } from "../../src/modules/site/images/store.ts";
 import { siteInternals } from "../../src/modules/site/index.ts";
 import { SEED_HOME_SLUG } from "../../src/modules/site/migrations/002.ts";
-import { navDoc, pageDoc } from "../helpers/site-docs.ts";
+import { footerDoc, headerDoc, navDoc, pageDoc } from "../helpers/site-docs.ts";
 import type { RouteFixtures } from "./routes.ts";
 
 /** Página inicial da semente (publicada, versão 1), usada pelas rotas de histórico. */
@@ -40,11 +40,11 @@ function latestImageVersion(ctx: CoreContext): number {
   return row?.version ?? 1;
 }
 
-/** Menu da semente, com a `version` e o `draft_rev` atuais (lido a cada chamada da varredura). */
-function navState(ctx: CoreContext): { version: number; draftRev: number } {
-  const nav = siteInternals(ctx).repo.global("nav");
-  if (!nav) throw new Error("fixture: menu da semente ausente");
-  return { version: nav.version, draftRev: nav.draft_rev };
+/** Global da semente, com a `version` e o `draft_rev` atuais (lido a cada chamada da varredura). */
+function globalState(ctx: CoreContext, key: "nav" | "header" | "footer") {
+  const row = siteInternals(ctx).repo.global(key);
+  if (!row) throw new Error(`fixture: global ${key} da semente ausente`);
+  return { version: row.version, draftRev: row.draft_rev };
 }
 
 /** Contador dos endereços criados pelas fixtures (único dentro de cada app de teste). */
@@ -176,13 +176,31 @@ export const SITE_ROUTE_FIXTURES = {
     expect: 200,
     setup: (ctx) => ({ id: String(seedHome(ctx).id) }),
   },
-  // menu (T112); cabeçalho, rodapé e tema entram com as rotas deles
+  // menu, cabeçalho e rodapé (T112); o tema entra com as rotas dele
   "GET /site/globals/nav": { expect: 200 },
   "PUT /site/globals/nav/draft": {
-    body: (ctx: CoreContext) => ({ doc: navDoc(), version: navState(ctx).version }),
+    body: (ctx: CoreContext) => ({ doc: navDoc(), version: globalState(ctx, "nav").version }),
     expect: 200,
   },
-  "POST /site/globals/nav/publish": { body: (ctx: CoreContext) => navState(ctx), expect: 200 },
+  "POST /site/globals/nav/publish": { body: (ctx: CoreContext) => globalState(ctx, "nav"), expect: 200 },
+  "GET /site/globals/header": { expect: 200 },
+  "PUT /site/globals/header/draft": {
+    body: (ctx: CoreContext) => ({ doc: headerDoc(), version: globalState(ctx, "header").version }),
+    expect: 200,
+  },
+  "POST /site/globals/header/publish": {
+    body: (ctx: CoreContext) => globalState(ctx, "header"),
+    expect: 200,
+  },
+  "GET /site/globals/footer": { expect: 200 },
+  "PUT /site/globals/footer/draft": {
+    body: (ctx: CoreContext) => ({ doc: footerDoc(), version: globalState(ctx, "footer").version }),
+    expect: 200,
+  },
+  "POST /site/globals/footer/publish": {
+    body: (ctx: CoreContext) => globalState(ctx, "footer"),
+    expect: 200,
+  },
   // imagens (T074): o corpo JSON da varredura não é imagem → `400 unsupported_type` (o envio
   // real, com os bytes, fica em test/media-access.test.ts)
   "POST /site/images": { body: {}, expect: 400 },

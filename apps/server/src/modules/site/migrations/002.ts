@@ -84,7 +84,7 @@ export const SEED_FOOTER_DOC = {
     {
       id: "seedftrtxt1",
       type: "Text",
-      props: text(p("Intranet institucional.")),
+      props: text(p("Portal interno institucional.")),
     },
   ],
 };

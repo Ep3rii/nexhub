@@ -31,15 +31,23 @@ import { DEFAULT_PREVIEW_WIDTH, PREVIEW_WIDTHS, type PreviewWidth, widthClass } 
  * Quando o documento veio de um rascunho gravado (`draftRev`), a prévia bem-sucedida guarda esse
  * `draftRev` para "Publicar" (previewed-rev.ts): publica-se o que se viu.
  *
+ * Com `target` `header` ou `footer` (layout, T117), `doc` é o cabeçalho ou o rodapé: o servidor o
+ * devolve no lugar dele, e o corpo é a página de exemplo (`sample`), só exibida.
+ *
  * Links internos não navegam (o painel ficaria para trás); links externos abrem em outra aba,
  * como no site.
  */
 
 export type PreviewGlobals = "draft" | "live";
+export type PreviewTarget = "page" | "header" | "footer";
 export type PreviewAs = "anonymous" | "login";
 
 export interface PreviewViewProps {
-  /** Documento `page` ou `section` a pré-visualizar (rascunho ou versão). */
+  /** O que `doc` é (padrão: o corpo da página). */
+  target?: PreviewTarget;
+  /** Corpo exibido quando `doc` é o cabeçalho ou o rodapé. */
+  sample?: Doc;
+  /** Documento `page` ou `section` (ou o do `target`) a pré-visualizar (rascunho ou versão). */
   doc: Doc;
   /** Título exibido no `<h1>` da página, como no site. */
   title: string;
@@ -68,6 +76,13 @@ const GLOBALS_OPTIONS: ReadonlyArray<{ value: PreviewGlobals; label: string }> =
   { value: "live", label: "Publicados" },
   { value: "draft", label: "Rascunhos" },
 ];
+
+/** Os globais que a opção troca: o que está em `doc` aparece sempre como enviado. */
+const GLOBALS_LEGEND: Record<PreviewTarget, string> = {
+  page: "Menu, cabeçalho e rodapé",
+  header: "Menu e rodapé",
+  footer: "Menu e cabeçalho",
+};
 
 /** Avisos da resposta em texto (os do documento trazem `message`; os outros, só o tipo). */
 const WARNING_TEXT: Record<string, string> = {
@@ -120,6 +135,8 @@ function Choice<T extends string>({
 }
 
 export function PreviewView({
+  target = "page",
+  sample,
   doc,
   title,
   isHome = false,
@@ -160,12 +177,13 @@ export function PreviewView({
     setState({ kind: "loading" });
     site
       // o rascunho lido pelo editor vem resolvido; a pré-visualização recebe o formato gravado
-      .preview({ target: "page", doc: unresolve(doc), globals, as }, { signal: ctrl.signal })
+      .preview({ target, doc: unresolve(doc), globals, as }, { signal: ctrl.signal })
       .then((res) => {
         if (ctrl.signal.aborted) return;
         setState({ kind: "ready", res });
-        // um global só foi visto em rascunho com a opção "Rascunhos"; a página vem sempre em `doc`
-        const seen = rememberKey?.startsWith("page:") || globals === "draft";
+        // o menu só foi visto em rascunho com a opção "Rascunhos"; a página, o cabeçalho e o rodapé
+        // vêm sempre em `doc`
+        const seen = rememberKey?.startsWith("page:") || rememberKey === target || globals === "draft";
         if (seen && rememberKey !== undefined && draftRev !== undefined && userId !== null) {
           rememberPreviewedRev(rememberKey, draftRev, userId);
         }
@@ -175,13 +193,13 @@ export function PreviewView({
         setState({ kind: "error", ...describeError(err) });
       });
     return () => ctrl.abort();
-  }, [site, doc, globals, as, retry, rememberKey, draftRev, userId]);
+  }, [site, target, doc, globals, as, retry, rememberKey, draftRev, userId]);
 
   const res = state.kind === "ready" ? state.res : null;
+  const body = target === "page" ? res?.doc : sample;
   const sheets = useMemo(
-    () =>
-      res ? previewCss({ theme: res.theme, header: res.header, footer: res.footer, body: res.doc }) : null,
-    [res],
+    () => (res ? previewCss({ theme: res.theme, header: res.header, footer: res.footer, body }) : null),
+    [res, body],
   );
 
   // links internos (`#/…`) não saem do painel; externos abrem em outra aba e e-mail/telefone
@@ -211,7 +229,7 @@ export function PreviewView({
         />
         <Choice legend="Ver como" name={`${baseId}-como`} options={AS_OPTIONS} value={as} onChange={setAs} />
         <Choice
-          legend="Menu, cabeçalho e rodapé"
+          legend={GLOBALS_LEGEND[target]}
           name={`${baseId}-globais`}
           options={GLOBALS_OPTIONS}
           value={globals}
@@ -278,7 +296,7 @@ export function PreviewView({
             <div className="nx-main flex w-full flex-1 flex-col">
               <article className="nx-page flex flex-col">
                 <h1 className={isHome ? "sr-only" : `${titleClass} px-4 pt-6`}>{title}</h1>
-                {renderDoc(res.doc, ctx)}
+                {renderDoc(body, ctx)}
               </article>
             </div>
             <Footer doc={res.footer} ctx={ctx} />

@@ -29,6 +29,7 @@ test("entra, vê o painel de administrador e sai", async ({ page }) => {
     /^Aguardando publicação/,
     "Imagens",
     "Menu",
+    "Layout",
     "Usuários",
     "Perfis e permissões",
     "Áreas",

@@ -20,9 +20,14 @@ export type EditorModel = {
   state: EditorState;
   index: TreeIndex;
   run: (command: EditorCommand) => CommandResult;
+  /** Só ver (sem permissão, ou com uma recuperação por decidir): `run` recusa edições, e o canvas e a Estrutura não mostram os controles de mover. */
+  readOnly: boolean;
 };
 
-export function useEditorModel(initial: Doc, env: EditorEnv): EditorModel {
+/** Comandos que não editam o documento. */
+const VIEW_COMMANDS: ReadonlySet<EditorCommand["type"]> = new Set(["select", "markSaved", "load"]);
+
+export function useEditorModel(initial: Doc, env: EditorEnv & { readOnly?: boolean }): EditorModel {
   const [state, dispatch] = useReducer(editorReducer, initial, createEditorState);
   // Estado e ambiente mais recentes: comandos seguidos no mesmo evento enxergam um ao outro.
   const latest = useRef(state);
@@ -30,6 +35,8 @@ export function useEditorModel(initial: Doc, env: EditorEnv): EditorModel {
   envRef.current = env;
 
   const run = useCallback((command: EditorCommand): CommandResult => {
+    if (envRef.current.readOnly && !VIEW_COMMANDS.has(command.type))
+      return { ok: false, reason: "not_allowed", message: "O documento está aberto só para leitura." };
     const result = applyCommand(latest.current, command, envRef.current);
     if (result.ok && result.state !== latest.current) {
       latest.current = result.state;
@@ -39,7 +46,8 @@ export function useEditorModel(initial: Doc, env: EditorEnv): EditorModel {
   }, []);
 
   const index = useMemo(() => buildIndex(state.doc), [state.doc]);
-  return useMemo(() => ({ state, index, run }), [state, index, run]);
+  const readOnly = env.readOnly === true;
+  return useMemo(() => ({ state, index, run, readOnly }), [state, index, run, readOnly]);
 }
 
 const EditorModelContext = createContext<EditorModel | null>(null);

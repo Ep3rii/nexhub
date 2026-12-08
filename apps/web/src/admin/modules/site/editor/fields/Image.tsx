@@ -102,30 +102,39 @@ export function ImageInput({
       ) : (
         <p className="text-sm text-ink-700">Imagem nº {formatNumber(value)}</p>
       )}
+      {services.pagesDenied && (
+        <p className="text-sm text-ink-700">
+          Seu perfil não pode ver as imagens do site, por isso não dá para escolher imagens aqui.
+        </p>
+      )}
       <div className="flex flex-wrap gap-2">
-        <Button variant="secondary" disabled={disabled || busy} onClick={() => setOpen(true)}>
-          <Images aria-hidden="true" className="size-4" />
-          Escolher da biblioteca
-        </Button>
-        <label
-          htmlFor={fileId}
-          className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-md border border-ink-400 bg-white px-4 py-2 text-sm font-medium text-ink-900 hover:bg-ink-100 focus-within:outline-2"
-        >
-          <ImagePlus aria-hidden="true" className="size-4" />
-          {busy ? "Enviando…" : "Enviar imagem"}
-          <input
-            ref={fileRef}
-            id={fileId}
-            type="file"
-            accept={ACCEPT_ATTRIBUTE}
-            className="sr-only"
-            disabled={disabled || busy}
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (file) void upload(file);
-            }}
-          />
-        </label>
+        {services.pagesDenied ? null : (
+          <>
+            <Button variant="secondary" disabled={disabled || busy} onClick={() => setOpen(true)}>
+              <Images aria-hidden="true" className="size-4" />
+              Escolher da biblioteca
+            </Button>
+            <label
+              htmlFor={fileId}
+              className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-md border border-ink-400 bg-white px-4 py-2 text-sm font-medium text-ink-900 hover:bg-ink-100 focus-within:outline-2"
+            >
+              <ImagePlus aria-hidden="true" className="size-4" />
+              {busy ? "Enviando…" : "Enviar imagem"}
+              <input
+                ref={fileRef}
+                id={fileId}
+                type="file"
+                accept={ACCEPT_ATTRIBUTE}
+                className="sr-only"
+                disabled={disabled || busy}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) void upload(file);
+                }}
+              />
+            </label>
+          </>
+        )}
         {optional && value !== null && (
           <Button
             variant="ghost"

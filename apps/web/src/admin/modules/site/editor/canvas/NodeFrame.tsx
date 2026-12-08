@@ -61,7 +61,7 @@ function FrameView({
   isDropTarget,
   children,
 }: FrameViewProps) {
-  const { state, run } = useEditor();
+  const { state, run, readOnly } = useEditor();
   const { width, focusNode } = useCanvas();
   const selected = state.selection === node.id;
   const hidden = hiddenAt(node.responsive, width);
@@ -133,7 +133,7 @@ function FrameView({
         >
           {typeLabel}
         </button>
-        {handleRef && (
+        {handleRef && !readOnly && (
           <button
             ref={handleRef}
             type="button"
@@ -145,7 +145,7 @@ function FrameView({
             <GripVertical aria-hidden="true" className="size-4" />
           </button>
         )}
-        <NodeActionsMenu nodeId={node.id} nodeLabel={label} focusNode={focusNode} />
+        {readOnly ? null : <NodeActionsMenu nodeId={node.id} nodeLabel={label} focusNode={focusNode} />}
       </div>
       {hidden && (
         <span className="nx-ed-chrome pointer-events-none absolute bottom-1 left-1 z-10 inline-flex items-center gap-1 rounded bg-ink-900 px-1.5 py-0.5 font-sans text-xs font-medium text-white">
@@ -171,13 +171,14 @@ function DraggableFrame({
   label: string;
   children: ReactNode;
 }) {
+  const { readOnly } = useEditor();
   const drag = useNodeDrag({
     id: node.id,
     type,
     label,
     parentId: entry?.parentId ?? null,
     index: entry?.index ?? 0,
-    disabled: entry === undefined,
+    disabled: entry === undefined || readOnly,
   });
   return (
     <FrameView

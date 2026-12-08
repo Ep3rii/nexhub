@@ -1,8 +1,8 @@
-import type { Doc } from "@nexhub/shared/site/doc";
 import { type ReactNode, useEffect, useState } from "react";
 import { describeError } from "../../../api/client.ts";
 import { useSession } from "../../../session.tsx";
-import { docSchema, useSiteApi } from "../api.ts";
+import { useSiteApi } from "../api.ts";
+import { EMPTY_SAMPLE, homeSample, type Sample } from "../preview/home-sample.ts";
 import { Notice } from "../preview/Notice.tsx";
 import { PreviewView } from "../preview/PreviewView.tsx";
 
@@ -13,26 +13,14 @@ import { PreviewView } from "../preview/PreviewView.tsx";
  * com um link já indisponível nela, que não volta ao formato gravado), o corpo fica vazio.
  */
 
-type Sample = { title: string; isHome: boolean; doc: Doc };
 type State =
   | { kind: "loading" }
   | { kind: "ready"; rev: number; sample: Sample }
   | { kind: "error"; message: string; reference: string | undefined };
 
-const SAMPLE: Sample = {
-  title: "Página de exemplo",
-  isHome: false,
-  doc: { format: 1, scope: "page", types: {}, nodes: [] },
-};
-
-const homeSchema = {
-  parse(value: unknown): Sample {
-    const page = (value as { page?: { title?: unknown; doc?: unknown } } | null)?.page;
-    const doc = docSchema.parse(page?.doc);
-    if (JSON.stringify(doc).includes('"kind":"unavailable"')) return SAMPLE;
-    return { title: String(page?.title ?? ""), isHome: true, doc };
-  },
-};
+/** O corpo volta ao servidor, que recusa um link `unavailable`. */
+const sendable = (sample: Sample): Sample =>
+  JSON.stringify(sample.doc).includes('"kind":"unavailable"') ? EMPTY_SAMPLE : sample;
 
 export default function NavPreviewScreen(): ReactNode {
   const site = useSiteApi();
@@ -42,12 +30,9 @@ export default function NavPreviewScreen(): ReactNode {
   useEffect(() => {
     const ctrl = new AbortController();
     const signal = ctrl.signal;
-    Promise.all([
-      site.globals.get("nav", { signal }),
-      api.get("/public/pages/home", homeSchema, { signal }).catch(() => SAMPLE),
-    ])
+    Promise.all([site.globals.get("nav", { signal }), homeSample(api, signal)])
       .then(([nav, sample]) => {
-        if (!signal.aborted) setState({ kind: "ready", rev: nav.draft.rev, sample });
+        if (!signal.aborted) setState({ kind: "ready", rev: nav.draft.rev, sample: sendable(sample) });
       })
       .catch((err: unknown) => {
         if (!signal.aborted) setState({ kind: "error", ...describeError(err) });

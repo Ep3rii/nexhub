@@ -1,6 +1,6 @@
 import type { Doc, DocScope } from "@nexhub/shared/site/doc";
 import { type MigrateOptions, migrateDoc, type NewerType } from "@nexhub/shared/site/migrations";
-import { EDITOR_TEXT as T } from "./i18n.ts";
+import { type EditorText, editorText } from "./i18n.ts";
 
 /**
  * Abertura de um documento no editor (T090; FR-013; contracts/blocks.md, "Versões de formato e
@@ -28,15 +28,16 @@ export type OpenedDoc =
 const isObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 
-function invalid(lines: string[]): OpenedDoc {
+function invalid(T: EditorText, lines: string[]): OpenedDoc {
   return { ok: false, kind: "invalid", title: T.invalidDoc, lines, newer: [] };
 }
 
 /** Converte `raw` ao formato atual para editar no escopo `scope` (padrão `page`). */
 export function openDoc(raw: unknown, scope: DocScope = "page", opts: MigrateOptions = {}): OpenedDoc {
+  const T = editorText(scope);
   if (!isObject(raw) || raw.format !== 1 || !isObject(raw.types) || !Array.isArray(raw.nodes))
-    return invalid([]);
-  if (raw.scope !== scope) return invalid([T.wrongScope]);
+    return invalid(T, []);
+  if (raw.scope !== scope) return invalid(T, [T.wrongScope]);
   const result = migrateDoc(raw, { ...opts, mode: "edit" });
   if (!result.ok) {
     const lines = result.fields.map((f) => f.message);
@@ -48,7 +49,7 @@ export function openDoc(raw: unknown, scope: DocScope = "page", opts: MigrateOpt
         lines: [T.newerFormatBody, ...lines],
         newer: result.newer,
       };
-    return invalid(lines);
+    return invalid(T, lines);
   }
   return { ok: true, doc: result.doc as Doc, migrated: result.changed };
 }

@@ -11,7 +11,7 @@ import type { AdminScreen } from "../index.ts";
  * Permissões (data-model, "Permissões"; contracts/api.md): a lista de páginas e a biblioteca de
  * imagens pedem `site.pages: view`; "Aguardando publicação" pede `site.pages: publish`, porque a
  * fila e o contador só mostram o que a pessoa pode publicar (FR-020a). O editor de menu (T116) pede
- * `site.navigation: view`.
+ * `site.navigation: view`; o layout (cabeçalho e rodapé, T117), `site.layout: view`.
  */
 
 const SITE_GROUP = "Site";
@@ -27,6 +27,21 @@ const PagePreviewScreen = lazy(() => import("./preview/PagePreviewScreen.tsx"));
 const NavScreen = lazy(() => import("./nav/NavScreen.tsx"));
 const NavPreviewScreen = lazy(() => import("./nav/NavPreviewScreen.tsx"));
 const PageEditorScreen = lazy(() => import("./editor/index.tsx"));
+const LayoutPage = lazy(() => import("./layout/LayoutPage.tsx"));
+const HeaderEditorScreen = lazy(async () => ({
+  default: (await import("./layout/LayoutEditorScreens.tsx")).HeaderEditorScreen,
+}));
+const FooterEditorScreen = lazy(async () => ({
+  default: (await import("./layout/LayoutEditorScreens.tsx")).FooterEditorScreen,
+}));
+const HeaderPreviewScreen = lazy(async () => ({
+  default: (await import("./layout/LayoutPreviewScreens.tsx")).HeaderPreviewScreen,
+}));
+const FooterPreviewScreen = lazy(async () => ({
+  default: (await import("./layout/LayoutPreviewScreens.tsx")).FooterPreviewScreen,
+}));
+
+const LAYOUT_VIEW = { resource: "site.layout", action: "view" } as const;
 
 export const SITE_SCREENS: AdminScreen[] = [
   {
@@ -94,6 +109,39 @@ export const SITE_SCREENS: AdminScreen[] = [
     title: "Pré-visualizar menu",
     requires: { resource: "site.navigation", action: "view" },
     Component: NavPreviewScreen,
+  },
+  {
+    path: "/admin/site/layout",
+    title: "Layout do site",
+    menu: "Layout",
+    group: SITE_GROUP,
+    requires: LAYOUT_VIEW,
+    Component: LayoutPage,
+  },
+  // fora do menu: abertas pela tela "Layout" e pelo editor
+  {
+    path: "/admin/site/layout/cabecalho/editar",
+    title: "Editar cabeçalho",
+    requires: LAYOUT_VIEW,
+    Component: HeaderEditorScreen,
+  },
+  {
+    path: "/admin/site/layout/rodape/editar",
+    title: "Editar rodapé",
+    requires: LAYOUT_VIEW,
+    Component: FooterEditorScreen,
+  },
+  {
+    path: "/admin/site/layout/cabecalho/previa",
+    title: "Pré-visualizar cabeçalho",
+    requires: LAYOUT_VIEW,
+    Component: HeaderPreviewScreen,
+  },
+  {
+    path: "/admin/site/layout/rodape/previa",
+    title: "Pré-visualizar rodapé",
+    requires: LAYOUT_VIEW,
+    Component: FooterPreviewScreen,
   },
   {
     // fora do menu: aberta pelo editor e pelas ações da página (T091, FR-018)
