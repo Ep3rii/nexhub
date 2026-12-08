@@ -16,7 +16,8 @@ import type { Context } from "hono";
 import { idParam, readJson, requireSession } from "../../core/http/app.ts";
 import { AppError } from "../../core/http/errors.ts";
 import type { AppEnv, Router } from "../../core/modules/types.ts";
-import type { Actor, DirectoryService } from "./service.ts";
+import type { DirectoryActor } from "./actor.ts";
+import type { DirectoryService } from "./service.ts";
 
 /**
  * Rotas `/directory/*` do painel (T131; contracts/api.md, "Diretório"): categorias, departamentos,
@@ -30,7 +31,7 @@ const CREATE = { access: { resource: "directory.entries", action: "create" } } a
 const EDIT = { access: { resource: "directory.entries", action: "edit" } } as const;
 const DELETE = { access: { resource: "directory.entries", action: "delete" } } as const;
 
-const actorOf = (c: C): Actor => ({ user: requireSession(c).user, ip: c.get("ip") });
+const actorOf = (c: C): DirectoryActor => ({ user: requireSession(c).user, ip: c.get("ip") });
 const versionOf = (c: C) => directoryVersionQuerySchema.parse(c.req.query()).version;
 
 export function directoryRoutes(r: Router, s: DirectoryService): void {

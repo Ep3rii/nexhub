@@ -233,14 +233,13 @@ export function createDirectoryRepo(db: () => DatabaseSync) {
       collection: DirectoryCollection,
       scope: { kind?: DirectoryKind | undefined; categoryId?: number | null | undefined },
     ): number[] {
-      const table = TABLES[collection];
-      const rows =
-        collection === "categories"
-          ? prepare(`SELECT id FROM ${table} WHERE kind = ?`).all(scope.kind ?? null)
-          : scope.categoryId === undefined
-            ? prepare(`SELECT id FROM ${table}`).all()
-            : prepare(`SELECT id FROM ${table} WHERE category_id IS ?`).all(scope.categoryId);
-      return (rows as Array<{ id: number }>).map((r) => r.id);
+      const selectIds = `SELECT id FROM ${TABLES[collection]}`;
+      const toIds = (rows: unknown[]): number[] => (rows as Array<{ id: number }>).map((row) => row.id);
+      if (collection === "categories") {
+        return toIds(prepare(`${selectIds} WHERE kind = ?`).all(scope.kind ?? null));
+      }
+      if (scope.categoryId === undefined) return toIds(prepare(selectIds).all());
+      return toIds(prepare(`${selectIds} WHERE category_id IS ?`).all(scope.categoryId));
     },
 
     /** Posição = índice na lista. Só muda (e só sobe a `version` de) quem trocou de posição. */

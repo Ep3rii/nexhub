@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  departmentCreateSchema,
-  departmentPatchSchema,
-  directoryVisibilityUpdateSchema,
-  systemCreateSchema,
-} from "./directory.ts";
+import { departmentCreateSchema, departmentPatchSchema, systemCreateSchema } from "./directory.ts";
+import { directoryVisibilityUpdateSchema } from "./directory-visibility.ts";
 
 // T126: esquemas do diretório, usados pelo formulário, pelo CSV e pelo `PUT /directory/visibility`.
 
