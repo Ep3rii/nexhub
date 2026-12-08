@@ -28,6 +28,7 @@ test("entra, vê o painel de administrador e sai", async ({ page }) => {
     // o contador da fila de revisão (T077) só aparece com páginas aguardando
     /^Aguardando publicação/,
     "Imagens",
+    "Menu",
     "Usuários",
     "Perfis e permissões",
     "Áreas",

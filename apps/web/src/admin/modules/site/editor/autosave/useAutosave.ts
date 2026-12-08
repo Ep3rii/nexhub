@@ -183,6 +183,8 @@ export function useAutosave<C, B>(options: AutosaveOptions<C, B>): Autosave<C> {
 
   const versionRef = useRef(options.initialVersion);
   const [version, setVersion] = useState(options.initialVersion);
+  /** Base da cópia recuperada sobre a versão de outra pessoa, até um salvamento ser aceito. */
+  const recoveredBase = useRef<number | null>(null);
   const [savedAt, setSavedAt] = useState<number | null>(() => toMs(options.serverSavedAt));
   const [saving, setSaving] = useState(false);
   /** Conta os envios terminados: recomeça o ciclo mesmo quando "salvando" nem chega à tela. */
@@ -237,7 +239,8 @@ export function useAutosave<C, B>(options: AutosaveOptions<C, B>): Autosave<C> {
     const o = opts.current;
     if (!o.storageKey || !o.dirty || recoveryRef.current) return;
     const result = writeDraft(storage(), o.storageKey, {
-      version: versionRef.current,
+      // sem confirmar e reabrindo, a recuperação tem de avisar de novo que substitui
+      version: recoveredBase.current ?? versionRef.current,
       savedAt: now(),
       doc: o.content,
     });
@@ -312,6 +315,7 @@ export function useAutosave<C, B>(options: AutosaveOptions<C, B>): Autosave<C> {
       try {
         const result = await promise;
         versionRef.current = result.version;
+        recoveredBase.current = null;
         setVersion(result.version);
         setSavedAt(toMs(result.savedAt) ?? now());
         if (result.theme) opts.current.onTheme?.(result.theme);
@@ -436,7 +440,10 @@ export function useAutosave<C, B>(options: AutosaveOptions<C, B>): Autosave<C> {
     recoveryRef.current = null;
     setRecovery(null);
     // sobre a versão de outra pessoa: só grava quando a pessoa confirma (Salvar manual)
-    if (r.overwrites) setPause({ kind: "confirm" });
+    if (r.overwrites) {
+      recoveredBase.current = r.version;
+      setPause({ kind: "confirm" });
+    }
     return r.doc;
   }, [setPause]);
 

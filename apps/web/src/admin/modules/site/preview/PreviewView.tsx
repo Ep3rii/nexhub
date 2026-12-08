@@ -164,7 +164,9 @@ export function PreviewView({
       .then((res) => {
         if (ctrl.signal.aborted) return;
         setState({ kind: "ready", res });
-        if (rememberKey !== undefined && draftRev !== undefined && userId !== null) {
+        // um global só foi visto em rascunho com a opção "Rascunhos"; a página vem sempre em `doc`
+        const seen = rememberKey?.startsWith("page:") || globals === "draft";
+        if (seen && rememberKey !== undefined && draftRev !== undefined && userId !== null) {
           rememberPreviewedRev(rememberKey, draftRev, userId);
         }
       })

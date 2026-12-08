@@ -30,16 +30,18 @@ export interface AutosaveNoticesProps {
   onReload?: () => void;
   /** "Ir para o primeiro" bloco com contraste insuficiente (caminho do nó). */
   onGoTo?: (path: string) => void;
+  /** Texto do conflito (padrão: o da página). */
+  conflictText?: string;
 }
 
-export function AutosaveNotices({ autosave, onReload, onGoTo }: AutosaveNoticesProps) {
+export function AutosaveNotices({ autosave, onReload, onGoTo, conflictText }: AutosaveNoticesProps) {
   const { problem, localCopyFailed } = autosave;
   const first = problem?.kind === "contrast" ? problem.paths[0] : undefined;
   return (
     <>
       {problem?.kind === "conflict" && (
         <Alert variant="warning">
-          <p>{T.conflict}</p>
+          <p>{conflictText ?? T.conflict}</p>
           <Button variant="secondary" className="mt-2" onClick={onReload ?? (() => window.location.reload())}>
             {T.reload}
           </Button>

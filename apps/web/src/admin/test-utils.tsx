@@ -22,11 +22,16 @@ if (!("ResizeObserver" in globalThis)) {
 let root: Root | null = null;
 let host: HTMLElement | null = null;
 
-afterEach(() => {
+/** Desmonta a tela atual (para reabri-la no mesmo teste). */
+export function unmount() {
   act(() => root?.unmount());
   host?.remove();
   root = null;
   host = null;
+}
+
+afterEach(() => {
+  unmount();
   vi.unstubAllGlobals();
 });
 
