@@ -1,6 +1,7 @@
 import type { Action } from "@nexhub/shared";
 import { type ComponentType, lazy } from "react";
 import type { Params } from "../../router/index.ts";
+import { DIRECTORY_SCREENS } from "./directory/index.ts";
 import { SITE_SCREENS } from "./site/index.ts";
 
 /**
@@ -34,6 +35,7 @@ const AuditPage = lazy(() => import("./audit/AuditPage.tsx"));
 
 export const MODULE_SCREENS: AdminScreen[] = [
   ...SITE_SCREENS,
+  ...DIRECTORY_SCREENS,
   {
     path: "/admin/usuarios",
     title: "Usuários",

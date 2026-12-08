@@ -90,6 +90,8 @@ export interface RichTextFieldProps {
   onInput?: ((doc: TextDoc) => void) | undefined;
   /** Busca de páginas para links internos (`siteApi.pageOptions`); sem ela, só links externos. */
   loadPages?: LoadPages | undefined;
+  /** Perfil sem `site.pages: view`: o diálogo explica em vez de buscar páginas. */
+  pagesDenied?: boolean | undefined;
   hint?: string | undefined;
   error?: string | undefined;
   className?: string | undefined;
@@ -101,6 +103,7 @@ export function RichTextField({
   onCommit,
   onInput,
   loadPages,
+  pagesDenied,
   hint,
   error,
   className,
@@ -389,6 +392,7 @@ export function RichTextField({
           initial={linkEdit.range.link}
           text={linkEdit.text}
           loadPages={loadPages}
+          pagesDenied={pagesDenied}
           onApply={applyLink}
           onRemove={linkEdit.range.link ? dropLink : undefined}
           onClose={closeLink}

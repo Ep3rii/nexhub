@@ -1,8 +1,86 @@
+import type { AuthUser, CoreContext } from "../../src/core/modules/types.ts";
+import { createDirectoryService } from "../../src/modules/directory/service.ts";
 import type { RouteFixtures } from "./routes.ts";
 
 /**
- * Fixtures das rotas do módulo `directory` para a varredura de autorização (T044; research.md,
- * "Fixtures"; quickstart, cenário 8). A US4 registra aqui todas as rotas de `/directory/*` e
- * `GET /public/directory` (T122), inclusive a matriz da regra 10 de contracts/csv-diretorio.md.
+ * Fixtures das rotas do módulo `directory` para a varredura de autorização (T044, T122;
+ * research.md, "Fixtures"; quickstart, cenário 8): categorias, departamentos, sistemas, ordem e
+ * opções de área. O CSV (com a matriz da regra 10 de contracts/csv-diretorio.md), a visibilidade e
+ * `GET /public/directory` entram aqui com as rotas deles.
  */
-export const DIRECTORY_ROUTE_FIXTURES = {} satisfies RouteFixtures;
+
+/** Siglas e nomes únicos: cada chamada da varredura cria o próprio item (`version` 1). */
+let seq = 0;
+const next = (prefix: string) => `${prefix}-${++seq}`;
+
+const category = (ctx: CoreContext, user: AuthUser) => ({
+  id: String(
+    createDirectoryService(ctx).createCategory({ user }, { kind: "department", name: next("Categoria") }).id,
+  ),
+});
+const department = (ctx: CoreContext, user: AuthUser) => ({
+  id: String(
+    createDirectoryService(ctx).createDepartment({ user }, { name: "Varredura", acronym: next("V") }).id,
+  ),
+});
+const system = (ctx: CoreContext, user: AuthUser) => ({
+  id: String(
+    createDirectoryService(ctx).createSystem(
+      { user },
+      { name: next("Sistema"), url: "https://sistema.exemplo.gov.br" },
+    ).id,
+  ),
+});
+
+export const DIRECTORY_ROUTE_FIXTURES = {
+  "GET /directory/categories": { query: { kind: "department" }, expect: 200 },
+  "POST /directory/categories": {
+    body: () => ({ kind: "system", name: next("Categoria nova") }),
+    expect: 201,
+  },
+  "PATCH /directory/categories/:id": {
+    body: () => ({ name: next("Categoria alterada"), version: 1 }),
+    expect: 200,
+    setup: category,
+  },
+  "DELETE /directory/categories/:id": { query: { version: "1" }, expect: 204, setup: category },
+
+  "GET /directory/departments": { expect: 200 },
+  "POST /directory/departments": {
+    body: () => ({ name: "Departamento novo", acronym: next("N") }),
+    expect: 201,
+  },
+  "GET /directory/departments/:id": { expect: 200, setup: department },
+  "PATCH /directory/departments/:id": {
+    body: { active: false, version: 1 },
+    expect: 200,
+    setup: department,
+  },
+  "DELETE /directory/departments/:id": { query: { version: "1" }, expect: 204, setup: department },
+
+  "GET /directory/systems": { expect: 200 },
+  "POST /directory/systems": {
+    body: () => ({ name: next("Sistema novo"), url: "https://novo.exemplo.gov.br" }),
+    expect: 201,
+  },
+  "GET /directory/systems/:id": { expect: 200, setup: system },
+  "PATCH /directory/systems/:id": { body: { active: false, version: 1 }, expect: 200, setup: system },
+  "DELETE /directory/systems/:id": { query: { version: "1" }, expect: 204, setup: system },
+
+  "PUT /directory/:collection/order": {
+    params: { collection: "categories" },
+    body: (ctx: CoreContext) => ({
+      scope: { kind: "department" },
+      ids: createDirectoryService(ctx)
+        .listCategories("department")
+        .items.map((c) => c.id)
+        .reverse(),
+    }),
+    expect: 204,
+    setup(ctx, actor) {
+      category(ctx, actor);
+      return undefined;
+    },
+  },
+  "GET /directory/area-options": { expect: 200 },
+} satisfies RouteFixtures;

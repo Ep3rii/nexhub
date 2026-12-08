@@ -119,3 +119,20 @@ test("layout, editor do cabeçalho e prévia do rodapé sem violações", async 
   await expect(page.getByText("Portal interno institucional.").first()).toBeVisible();
   await expectNoViolations(page, "prévia do rodapé");
 });
+
+test("cadastro do diretório sem violações", async ({ page }) => {
+  for (const [path, heading] of [
+    ["departamentos", "Departamentos"],
+    ["departamentos/novo", "Novo departamento"],
+    ["sistemas", "Sistemas"],
+    ["sistemas/novo", "Novo sistema"],
+    ["categorias", "Categorias do diretório"],
+  ]) {
+    await page.goto(`/#/admin/diretorio/${path}`);
+    await expect(page.getByRole("heading", { level: 1, name: heading, exact: true })).toBeVisible();
+    await expectNoViolations(page, `diretório: ${path}`);
+  }
+  await page.getByRole("button", { name: "Nova categoria" }).click();
+  await expect(page.getByRole("dialog", { name: "Nova categoria" })).toBeVisible();
+  await expectNoViolations(page, "diretório: nova categoria");
+});

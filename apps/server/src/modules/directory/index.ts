@@ -1,12 +1,15 @@
 import type { ServerModule } from "../../core/modules/types.ts";
 import type { SessionService } from "../service-contracts.ts";
 import { m001 } from "./migrations/001.ts";
+import { directoryRoutes } from "./routes.ts";
+import { createDirectoryService } from "./service.ts";
 
 /**
  * Módulo `directory` (fase 002; data-model.md, "Permissões"): departamentos, sistemas,
  * categorias e visibilidade dos campos. Os `defaultGrants` valem só no primeiro registro do
- * recurso; o Editor recebe `delete: all` no diretório (P12, FR-034). Serviços, rotas e o
- * validador do bloco `Directory` entram nas tarefas seguintes.
+ * recurso; o Editor recebe `delete: all` no diretório (P12, FR-034). CSV,
+ * visibilidade dos campos, rota pública e validador do bloco `Directory` entram nas tarefas
+ * seguintes.
  */
 export function createDirectoryModule(): ServerModule {
   return {
@@ -50,6 +53,7 @@ export function createDirectoryModule(): ServerModule {
         },
       ],
     }),
+    routes: (r, ctx) => directoryRoutes(r, createDirectoryService(ctx)),
     onBoot(ctx) {
       // Demanda de login no site (research R15): algum campo do diretório visível só com login.
       ctx

@@ -1,3 +1,4 @@
+import { DIRECTORY_VISIBILITY_FIELDS } from "@nexhub/shared";
 import { describe, expect, it } from "vitest";
 import { createTestApp } from "../../../test/helpers/app.ts";
 import type { SessionService } from "../service-contracts.ts";
@@ -81,6 +82,18 @@ describe("módulo directory: registro", () => {
     expect(await counts()).toBe(1);
     const del = await t.request("DELETE", `/areas/${area.id}`, { session: admin });
     expect(del.status).toBe(409);
+  });
+
+  it("a lista fechada da visibilidade é a mesma no esquema e no banco", async () => {
+    const t = await createTestApp();
+    const rows = t.db.get().prepare("SELECT entity, field FROM directory_field_visibility").all() as Array<{
+      entity: string;
+      field: string;
+    }>;
+    const listed = Object.entries(DIRECTORY_VISIBILITY_FIELDS).flatMap(([entity, fields]) =>
+      fields.map((field) => `${entity}.${field}`),
+    );
+    expect(rows.map((r) => `${r.entity}.${r.field}`).sort()).toEqual(listed.sort());
   });
 
   it("demanda de login: algum campo com visibilidade login", async () => {
